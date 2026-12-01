@@ -401,6 +401,42 @@ function buildDungeonInitPayload(opts) {
     };
 }
 
+function enterDungeonHostFullscreen() {
+    try {
+        const fe = window.frameElement;
+        const parentW = (window.parent && window.parent.innerWidth) || window.innerWidth || 1024;
+        const shouldLift = (window.innerHeight < 680) || (parentW <= 768);
+        if (shouldLift && document.documentElement) {
+            document.documentElement.classList.add('dungeon-fullscreen-active');
+        }
+        if (fe && shouldLift && !window.__DUNGEON_FRAME_LIFTED__) {
+            window.__DUNGEON_PREV_FRAME_STYLE__ = fe.style.cssText || '';
+            window.__DUNGEON_FRAME_LIFTED__ = true;
+            fe.style.cssText = (window.__DUNGEON_PREV_FRAME_STYLE__ ? window.__DUNGEON_PREV_FRAME_STYLE__ + ';' : '') +
+                'position:fixed !important;inset:0 !important;left:0 !important;top:0 !important;' +
+                'width:100vw !important;height:100vh !important;height:100dvh !important;' +
+                'max-width:none !important;max-height:none !important;min-height:100dvh !important;' +
+                'z-index:99999 !important;margin:0 !important;border-radius:0 !important;background:#090605 !important;';
+        }
+    } catch (e) {}
+}
+
+function exitDungeonHostFullscreen() {
+    try {
+        if (document.documentElement) {
+            document.documentElement.classList.remove('dungeon-fullscreen-active');
+        }
+        const fe = window.frameElement;
+        if (fe && window.__DUNGEON_FRAME_LIFTED__) {
+            fe.style.cssText = window.__DUNGEON_PREV_FRAME_STYLE__ || '';
+            window.__DUNGEON_FRAME_LIFTED__ = false;
+            window.__DUNGEON_PREV_FRAME_STYLE__ = '';
+        }
+    } catch (e) {}
+}
+window.enterDungeonHostFullscreen = enterDungeonHostFullscreen;
+window.exitDungeonHostFullscreen = exitDungeonHostFullscreen;
+
 // 显示地牢独立HTML弹窗小游戏（兼容本地HTTP与SillyTavern CDN srcdoc加载）
 async function showDungeonGame(opts) {
     if (typeof updateDungeonUI === 'function') updateDungeonUI();
@@ -456,6 +492,7 @@ async function showDungeonGame(opts) {
         iframe.src = `dungeon.html?${params.toString()}`;
     }
 
+    enterDungeonHostFullscreen();
     modal.style.display = 'block';
     if (window.GameSceneBridge) window.GameSceneBridge.notify('dungeon-open');
 }

@@ -1209,6 +1209,7 @@ function setupMessageListeners() {
                 try { window.__dungeonActiveBatchStream.abort(); } catch (e) {}
                 window.__dungeonActiveBatchStream = null;
             }
+            if (typeof window.exitDungeonHostFullscreen === 'function') window.exitDungeonHostFullscreen();
             const modal = document.getElementById('dungeon-modal');
             const iframe = document.getElementById('dungeon-iframe');
             if (modal) modal.style.display = 'none';
@@ -1271,54 +1272,78 @@ function setupMessageListeners() {
             const reqId = p.reqId;
             const epochKey = p.epochKey || '';
             const packKey = p.packKey || '';
+            const stripThink = (txt) => String(txt || '')
+                .replace(/<(think|thinking|thought)\b[^>]*>[\s\S]*?<\/\1>/gi, '')
+                .replace(/<(think|thinking|thought)\b[^>]*>[\s\S]*$/gi, '')
+                .trim();
+            const callQuietCompat = async (ctx, promptText) => {
+                try {
+                    const outObj = await ctx.generateQuietPrompt({ quietPrompt: promptText, quietToLoud: false, skipWIAN: true });
+                    if (typeof outObj === 'string' && outObj.trim()) return outObj;
+                } catch (_e) {}
+                const outLegacy = await ctx.generateQuietPrompt(promptText, false, true);
+                return typeof outLegacy === 'string' ? outLegacy : '';
+            };
             const favVal = (typeof npcFavorability === 'object' && npcFavorability && p.npcId) ? (npcFavorability[p.npcId] ?? 50) : (p.favor ?? 50);
             const rawCtx = (typeof summary_Small === 'string' && summary_Small) ? summary_Small.slice(-500) : (p.storyContext || '');
             const bystanderInfo = (Array.isArray(p.bystanders) && p.bystanders.length > 0) ? p.bystanders.join('、') : '无';
             const modeGuide = p.mode === '惩戒'
                 ? '当前为「宗门惩戒模式」，台词须体现家法威压下角色身份反差、傲气动摇或委屈认罚，绝不写情欲高潮。'
                 : '当前为「暗室调教模式」，严格贴合当前阶段与好感度描写呼吸紊乱、羞耻抗拒或沉沦失神，绝不能在后阶段说初阶清纯台词。';
-            const sysPrompt = `你是《姬侠传》地牢小游戏的即时台词现编引擎。${modeGuide}请只输出严格合法的 JSON 对象（不要任何多余说明或 Markdown 围栏），结构如下：{"guard":["外围抚触/试探反应1","反应2"],"sweet":["绝妙力道/命中破绽时的失声反应1","反应2"],"warn":["低快感直摸敏感区或警戒飙升时的怒斥1","怒斥2"],"deep":["当前阶段深入手法(指交/口舌/玉势/合欢或家法攻心)反应1","反应2"],"bystander":"旁观者此刻的一句简短神态描写（若无旁观者则空字符串）"}。每条台词 25~52 字，古风细腻，用「」括起角色说的话。`;
+            const sysPrompt = `你是《姬侠传》地牢小游戏的即时台词现编引擎。${modeGuide}直接输出最终结果，不要输出思考过程或 <think> 标签。请只输出严格合法的 JSON 对象（不要任何多余说明或 Markdown 围栏），结构如下：{"guard":["外围抚触/试探反应1","反应2"],"sweet":["绝妙力道/命中破绽时的失声反应1","反应2"],"warn":["低快感直摸敏感区或警戒飙升时的怒斥1","怒斥2"],"deep":["当前阶段深入手法(指交/口舌/玉势/合欢或家法攻心)反应1","反应2"],"bystander":"旁观者此刻的一句简短神态描写（若无旁观者则空字符串）"}。每条台词 25~52 字，古风细腻，用「」括起角色说的话。`;
             const userPrompt = `受刑角色：${p.npcName}（${p.npcDesc || ''}，好感：${favVal}）\n在场旁观：${bystanderInfo}\n当前模式与阶段：${p.mode} · 第${p.stage}阶段（${p.stageDesc || ''}）\n上阶段经过：${p.summary || '刚步入暗室'}\n近期主线前情：${rawCtx || '天山派日常相处后被带入暗室'}\n请立即生成本阶段专属 JSON 反应包：`;
 
             if (window.__dungeonActiveBatchStream && typeof window.__dungeonActiveBatchStream.abort === 'function') {
                 try { window.__dungeonActiveBatchStream.abort(); } catch (e) {}
                 window.__dungeonActiveBatchStream = null;
             }
-            let rawText = '';
-            try {
-                const th = (typeof window !== 'undefined' && window.parent && window.parent.TavernHelper) || (typeof window !== 'undefined' && window.TavernHelper);
-                if (typeof apiService !== 'undefined' && apiService && typeof apiService.sendMessagesStream === 'function' && apiService.getConfig().endpoint && apiService.getConfig().apiKey) {
-                    rawText = await new Promise((resolve, reject) => {
-                        const handle = apiService.sendMessagesStream(
-                            [{ role: 'system', content: sysPrompt }, { role: 'user', content: userPrompt }],
-                            {
-                                onToken: () => {},
-                                onThinking: () => {},
-                                onComplete: (full) => { window.__dungeonActiveBatchStream = null; resolve(full || ''); },
-                                onError: (err) => { window.__dungeonActiveBatchStream = null; reject(err); }
-                            },
-                            { task: 'event', maxOutputTokens: 520 }
-                        );
-                        window.__dungeonActiveBatchStream = handle;
-                    });
-                } else if (th && typeof th.generateRaw === 'function') {
-                    rawText = await th.generateRaw({
-                        ordered_prompts: [
-                            { role: 'system', content: sysPrompt },
-                            { role: 'user', content: userPrompt }
-                        ],
-                        should_stream: false,
-                        max_tokens: 520
-                    });
-                } else if (typeof window !== 'undefined' && window.parent && window.parent.SillyTavern && typeof window.parent.SillyTavern.getContext === 'function') {
-                    const ctx = window.parent.SillyTavern.getContext();
-                    if (ctx && typeof ctx.generateQuietPrompt === 'function') {
-                        rawText = await ctx.generateQuietPrompt(sysPrompt + '\n' + userPrompt, false, false);
-                    }
-                }
-            } catch (err) {
-                console.warn('[Dungeon] Stage AI micro-batch skipped:', err);
+            window.__dungeonBatchLatestReqId = reqId;
+            if (window.__dungeonBatchInFlight) {
+                try { await Promise.race([window.__dungeonBatchInFlight, new Promise(r => setTimeout(r, 1500))]); } catch (_e) {}
+                if (window.__dungeonBatchLatestReqId !== reqId) return;
             }
+            let rawText = '';
+            const runBatch = (async () => {
+                try {
+                    const th = (typeof window !== 'undefined' && window.parent && window.parent.TavernHelper) || (typeof window !== 'undefined' && window.TavernHelper);
+                    if (typeof apiService !== 'undefined' && apiService && typeof apiService.sendMessagesStream === 'function' && apiService.getConfig().endpoint && apiService.getConfig().apiKey) {
+                        rawText = await new Promise((resolve, reject) => {
+                            const handle = apiService.sendMessagesStream(
+                                [{ role: 'system', content: sysPrompt }, { role: 'user', content: userPrompt }],
+                                {
+                                    onToken: () => {},
+                                    onThinking: () => {},
+                                    onComplete: (full) => { window.__dungeonActiveBatchStream = null; resolve(full || ''); },
+                                    onError: (err) => { window.__dungeonActiveBatchStream = null; reject(err); }
+                                },
+                                { task: 'event', maxOutputTokens: 1600 }
+                            );
+                            window.__dungeonActiveBatchStream = handle;
+                        });
+                    } else if (th && typeof th.generateRaw === 'function') {
+                        rawText = await th.generateRaw({
+                            ordered_prompts: [
+                                { role: 'system', content: sysPrompt },
+                                { role: 'user', content: userPrompt }
+                            ],
+                            should_stream: false,
+                            max_tokens: 1600
+                        });
+                    } else if (typeof window !== 'undefined' && window.parent && window.parent.SillyTavern && typeof window.parent.SillyTavern.getContext === 'function') {
+                        const ctx = window.parent.SillyTavern.getContext();
+                        if (ctx && typeof ctx.generateQuietPrompt === 'function') {
+                            rawText = await callQuietCompat(ctx, sysPrompt + '\n' + userPrompt);
+                        }
+                    }
+                } catch (err) {
+                    console.warn('[Dungeon] Stage AI micro-batch skipped:', err);
+                }
+            })();
+            window.__dungeonBatchInFlight = runBatch;
+            try { await runBatch; } finally {
+                if (window.__dungeonBatchInFlight === runBatch) window.__dungeonBatchInFlight = null;
+            }
+            const cleanBatch = stripThink(rawText);
             if (iframe && iframe.contentWindow) {
                 iframe.contentWindow.postMessage({
                     type: 'dungeon-llm-batch-reply',
@@ -1328,8 +1353,8 @@ function setupMessageListeners() {
                     npcId: p.npcId,
                     mode: p.mode,
                     stage: p.stage,
-                    rawText: String(rawText || '').trim(),
-                    ok: !!String(rawText || '').trim()
+                    rawText: cleanBatch,
+                    ok: !!cleanBatch
                 }, '*');
             }
             return;
@@ -1341,13 +1366,25 @@ function setupMessageListeners() {
             const p = event.data.payload || {};
             const reqId = p.reqId;
             const epochKey = p.epochKey || '';
+            const stripThink = (txt) => String(txt || '')
+                .replace(/<(think|thinking|thought)\b[^>]*>[\s\S]*?<\/\1>/gi, '')
+                .replace(/<(think|thinking|thought)\b[^>]*>[\s\S]*$/gi, '')
+                .trim();
+            const callQuietCompat = async (ctx, promptText) => {
+                try {
+                    const outObj = await ctx.generateQuietPrompt({ quietPrompt: promptText, quietToLoud: false, skipWIAN: true });
+                    if (typeof outObj === 'string' && outObj.trim()) return outObj;
+                } catch (_e) {}
+                const outLegacy = await ctx.generateQuietPrompt(promptText, false, true);
+                return typeof outLegacy === 'string' ? outLegacy : '';
+            };
             const favVal = (typeof npcFavorability === 'object' && npcFavorability && p.npcId) ? (npcFavorability[p.npcId] ?? 50) : (p.favor ?? 50);
             const rawCtx = (typeof summary_Small === 'string' && summary_Small) ? summary_Small.slice(-450) : (p.storyContext || '');
             const bystanderInfo = (Array.isArray(p.bystanders) && p.bystanders.length > 0) ? ('，在场旁观：' + p.bystanders.join('、')) : '';
             const modeGuide = p.mode === '惩戒'
                 ? '当前为「宗门惩戒模式」，重在描写家法审讯威压下她傲气动摇、咬唇硬撑或委屈认错的身份反差，不要写情欲绝顶。'
                 : '当前为「暗室调教模式」，重在结合好感度与当前阶段精准描写她在抚触/秘器/合欢下的羞赧抗拒、呼吸紊乱或身心防线融化。';
-            const sysPrompt = `你是《姬侠传》地牢小游戏的即时台词与身体反应生成器。${modeGuide}请用第二人称“你”写1~2句细腻的古风神态/身体反应描写，并紧跟一句该角色此刻开口说的台词（用「」括起，总计60~110字，不要输出XML标签或多余解释）。`;
+            const sysPrompt = `你是《姬侠传》地牢小游戏的即时台词与身体反应生成器。${modeGuide}直接输出最终台词，不要输出思考过程或 <think> 标签。请用第二人称“你”写1~2句细腻的古风神态/身体反应描写，并紧跟一句该角色此刻开口说的台词（用「」括起，总计60~110字，不要输出XML标签或多余解释）。`;
             const userPrompt = `角色：${p.npcName}（${p.npcDesc || ''}，好感：${favVal}${bystanderInfo}）\n当前模式：${p.mode}（第${p.stage}阶段）\n实时状态：${p.summary}\n主线前情：${rawCtx || '天山派暗室'}\n请立刻给出她此刻的一句身体反应与台词：`;
 
             if (window.__dungeonActiveStream && typeof window.__dungeonActiveStream.abort === 'function') {
@@ -1365,15 +1402,16 @@ function setupMessageListeners() {
                             {
                                 onToken: (tok) => {
                                     fullBuf += tok;
-                                    if (iframe && iframe.contentWindow) {
-                                        iframe.contentWindow.postMessage({ type: 'dungeon-llm-reply', reqId: reqId, epochKey: epochKey, text: fullBuf, streaming: true }, '*');
+                                    const cleanLive = stripThink(fullBuf);
+                                    if (cleanLive && iframe && iframe.contentWindow) {
+                                        iframe.contentWindow.postMessage({ type: 'dungeon-llm-reply', reqId: reqId, epochKey: epochKey, text: cleanLive, streaming: true }, '*');
                                     }
                                 },
                                 onThinking: () => {},
                                 onComplete: (full) => { window.__dungeonActiveStream = null; resolve(full || fullBuf); },
                                 onError: (err) => { window.__dungeonActiveStream = null; reject(err); }
                             },
-                            { task: 'event', maxOutputTokens: 240 }
+                            { task: 'event', maxOutputTokens: 900 }
                         );
                         window.__dungeonActiveStream = handle;
                     });
@@ -1384,24 +1422,25 @@ function setupMessageListeners() {
                             { role: 'user', content: userPrompt }
                         ],
                         should_stream: false,
-                        max_tokens: 240
+                        max_tokens: 900
                     });
                 } else if (typeof window !== 'undefined' && window.parent && window.parent.SillyTavern && typeof window.parent.SillyTavern.getContext === 'function') {
                     const ctx = window.parent.SillyTavern.getContext();
                     if (ctx && typeof ctx.generateQuietPrompt === 'function') {
-                        replyText = await ctx.generateQuietPrompt(sysPrompt + '\n' + userPrompt, false, false);
+                        replyText = await callQuietCompat(ctx, sysPrompt + '\n' + userPrompt);
                     }
                 }
             } catch (err) {
                 console.warn('[Dungeon] Live LLM dialogue fallback:', err);
             }
-            if (!replyText || !String(replyText).trim()) {
+            replyText = stripThink(replyText);
+            if (!replyText) {
                 replyText = p.mode === '惩戒'
                     ? `铜灯火光摇曳，${p.npcName}腕间红绳紧绷，咬唇强撑着最后一丝傲气（屈服${p.kaikan}/1000，剩余防线${p.teikou}/100）：「唔……休想拿门规逼我低头……」`
                     : `铜灯火光摇曳，${p.npcName}在暗红丝绳的束缚中呼吸急促（感度${p.kando}%，剩余防线${p.teikou}/100）：「唔……你这般施为，究竟还要欺负到几时……」`;
             }
             if (iframe && iframe.contentWindow) {
-                iframe.contentWindow.postMessage({ type: 'dungeon-llm-reply', reqId: reqId, epochKey: epochKey, text: String(replyText).trim(), streaming: false }, '*');
+                iframe.contentWindow.postMessage({ type: 'dungeon-llm-reply', reqId: reqId, epochKey: epochKey, text: replyText, streaming: false }, '*');
             }
             return;
         }
@@ -1409,6 +1448,7 @@ function setupMessageListeners() {
             if (event.data._dungeonHandled) return;
             event.data._dungeonHandled = true;
             const p = event.data.payload || {};
+            if (typeof window.exitDungeonHostFullscreen === 'function') window.exitDungeonHostFullscreen();
             const modal = document.getElementById('dungeon-modal');
             const iframe = document.getElementById('dungeon-iframe');
             if (modal) modal.style.display = 'none';
@@ -1443,6 +1483,10 @@ function setupMessageListeners() {
             checkAllValueRanges();
             updateAllDisplays();
             if (typeof updateDungeonUI === 'function') updateDungeonUI();
+            if (typeof syncGameDataFromVariables === 'function') syncGameDataFromVariables();
+            if (typeof saveGameData === 'function') {
+                try { await saveGameData(); } catch (e) {}
+            }
 
             const year = Math.floor((currentWeek - 1) / 48) + 1;
             const remainingWeeks = (currentWeek - 1) % 48;

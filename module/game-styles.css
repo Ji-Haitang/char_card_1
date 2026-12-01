@@ -3508,6 +3508,27 @@ body.gal-over-3d-turn #main-viewport .slg-layer-container {
 }
 
 /* 手机窄屏/竖屏下地牢独立弹窗自动全屏展开（同时覆盖 index.html 与 SillyTavern 内联模板） */
+html.dungeon-fullscreen-active,
+html.dungeon-fullscreen-active body {
+    overflow: hidden !important;
+    height: 100% !important;
+}
+html.dungeon-fullscreen-active #dungeon-modal {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100vw !important;
+    height: 100vh !important;
+    height: 100dvh !important;
+    z-index: 4000 !important;
+    background: #090605 !important;
+    border-radius: 0 !important;
+}
+html.dungeon-fullscreen-active #dungeon-modal .farm-container,
+html.dungeon-fullscreen-active #dungeon-modal .farm-iframe {
+    width: 100% !important;
+    height: 100% !important;
+    border-radius: 0 !important;
+}
 @media (max-width: 768px), (orientation: portrait) {
     #dungeon-modal {
         position: fixed !important;
