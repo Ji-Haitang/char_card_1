@@ -27,6 +27,23 @@ body.layout-portrait #story-text .speech-replay-unit[data-speech-state='playing'
     background: #ae936344;
     text-decoration-style: solid;
 }
+.speech-round-choices {
+    display: grid;
+    gap: .25em;
+    padding: .3em .7em;
+}
+.speech-round-choices button {
+    text-align: start;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    background: transparent;
+    color: #654d37;
+    border: 0;
+    padding: .35em .5em;
+    cursor: pointer;
+}
+.speech-round-choices button[aria-pressed='true'] { background: #ad926633; }
 #speech-replay-status {
     padding: 3px 10px;
     font-size: 12px;

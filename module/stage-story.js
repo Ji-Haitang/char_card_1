@@ -91,7 +91,7 @@ const stageStory = (() => {
         for (const node of d.underlay) node.inert = false;
         area().classList.remove('stage-bubble','stage-full','stage-editing');
         body().classList.remove('stage-reading','stage-sight');
-        body().style.removeProperty('--stage-height'); body().style.removeProperty('--stage-top');
+        clearInputGeometry();
         presentationAdapter.release(d.lease);
     }
     // Only art and plain prose are frozen. No actions, event cards, drafts, audio or save fields.
@@ -189,10 +189,18 @@ const stageStory = (() => {
             }, {signal});
             function fitInput() {
                 const vv = window.visualViewport;
-                if (display.editing && vv) {body().style.setProperty('--stage-height',`${vv.height}px`);body().style.setProperty('--stage-top',`${vv.offsetTop}px`);}
-                else {body().style.removeProperty('--stage-height');body().style.removeProperty('--stage-top');}
+                if (!display.editing) {
+                    clearInputGeometry();
+                    return;
+                }
+                if (vv) {
+                    body().style.setProperty('--stage-height', `${vv.height}px`);
+                    body().style.setProperty('--stage-top', `${vv.offsetTop}px`);
+                }
             }
-            display.fitInput=fitInput; window.visualViewport?.addEventListener('resize',fitInput,{signal});window.visualViewport?.addEventListener('scroll',fitInput,{signal});
+            display.fitInput = fitInput;
+            window.visualViewport?.addEventListener('resize', fitInput, { signal });
+            window.visualViewport?.addEventListener('scroll', fitInput, { signal });
             display.media=stageStoryMedia.attach({signal,read:()=>{
                 const record=_getAssistantTurns().at(-1-storyHistoryOffset);
                 return {record,source:storyHistoryOffset?record?.content:book.source,plan:book.plan,page:isStoryExpanded?null:book.pages[book.index],enabled:!display.editing && !mediaContext.isBusy()};
@@ -231,11 +239,29 @@ const stageStory = (() => {
         const card=id('stage-event-tail').querySelector('.show'), scroll=wrapper();
         if (card) scroll.scrollTop+=card.getBoundingClientRect().top-scroll.getBoundingClientRect().top;
     }
+    function clearInputGeometry() {
+        for (const key of ['--stage-height', '--stage-top', '--stage-layout-height', '--stage-layout-top']) {
+            body().style.removeProperty(key);
+        }
+    }
     function toggleInput() {
         if (!display || storyHistoryOffset || inputBlocked() || mediaContext.isBusy()) return;
-        if (!display.editing) display.readScroll=wrapper().scrollTop;
-        display.editing=!display.editing;sync();display.fitInput();
-        if (display.editing) (id('free-action-input').disabled?id('regenerate-btn'):id('free-action-input')).focus(); else id('stage-input').focus();
+        if (!display.editing) {
+            display.readScroll = wrapper().scrollTop;
+            // 聚焦原输入框之前记录舞台可用高度；键盘只改变裁切区和输入栏的位置。
+            const stage = id('main-viewport');
+            const height = stage.closest('.container').getBoundingClientRect().height;
+            body().style.setProperty('--stage-layout-height', `${height}px`);
+            body().style.setProperty('--stage-layout-top', `${stage.getBoundingClientRect().top}px`);
+        }
+        display.editing = !display.editing;
+        sync();
+        display.fitInput();
+        let target = id('stage-input');
+        if (display.editing) {
+            target = id('free-action-input').disabled ? id('regenerate-btn') : id('free-action-input');
+        }
+        target.focus({ preventScroll: true });
     }
     function sightsee() {
         if (!display || choice() || mediaContext.isBusy()) return;

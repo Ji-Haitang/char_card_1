@@ -48,9 +48,11 @@ test('PROMPT_CORE_110 renders GAL script rules, permanent 【ID；情绪】 mark
         assert.ok(rendered.includes('台词行总字数占<MAIN_TEXT>正文总字数的比例大于50%'),label);
         assert.ok(rendered.includes('标记顺序: 段落正文【ID；说话语气】|场景名|时间|NPC名:表情;NPC名:表情|NSFW行为'),label);
         assert.ok(rendered.includes('归属不明或不在列表的临时人物填UNKNOWN，勿借用他人ID'),label);
-        assert.ok(rendered.includes('说话语气取值: 1-24字中文短句，说明如何说出该句'),label);
-        assert.ok(rendered.includes('以"性爱中，"开头续写气息、停顿或克制程度'),label);
-        assert.ok(rendered.includes('暧昧、调情、裸露、单纯接吻、旁观禁用"性爱中，"作为开头，勿按{{NSFW行为}}字段判定是否明确发生性交/性刺激'),label);
+        assert.ok(rendered.includes('最多24字（含标点和前缀）') && rendered.includes('哪里停、哪个词读重、声音怎样收放'),label);
+        assert.ok(rendered.includes('NARRATOR和USER固定填“平叙”'),label);
+        assert.ok(rendered.includes('从双方有意撩拨开始到事后余韵结束') && rendered.includes('按本句发生时刻选择一个阶段前缀'), label);
+        assert.ok(rendered.includes('“前戏中，”') && rendered.includes('“接近高潮，”') && rendered.includes('“高潮刚过，”'), label);
+        assert.ok(rendered.includes('只写一句可直接听到的语速、气息、停顿、颤声、哭腔或呻吟处理') && rendered.includes('旁观、打断或仅谈论他人时不用'), label);
         assert.ok(rendered.includes('用户输入中没有明确时间跨度描述时，默认本回合首段到末段的时间跨度不超过2小时'),label);
         assert.ok(rendered.includes('<SUMMARY>') && rendered.includes('<SIDE_NOTE>'),label);
     }
@@ -62,7 +64,10 @@ test('stripInlineSpeechMarkers strips line-end 【ID；情绪】 on non-TTS disp
     const uiSrc=await readFile(new URL('../module/game-ui.js',import.meta.url),'utf8');
     const m=/const INLINE_SPEECH_MARKER_RE[\s\S]*?^function _buildHistoryPages/m.exec(uiSrc);
     assert.ok(m,'stripInlineSpeechMarkers helper present in game-ui.js');
-    const strip=vm.runInNewContext(m[0].replace(/\nfunction _buildHistoryPages$/,'')+'\nstripInlineSpeechMarkers');
+    const ctx = vm.createContext({ npcs: { D: {}, M: {} } });
+    vm.runInContext(await readFile(new URL('../module/speech/plan.js', import.meta.url), 'utf8'), ctx);
+    ctx.speechService = { projectDialogue: ctx.speechPlan.projectDialogue };
+    const strip = vm.runInContext(m[0].replace(/\nfunction _buildHistoryPages$/, '') + '\nstripInlineSpeechMarkers', ctx);
     const raw=[
         '山风拂过石阶，檐角铜铃轻响。【NARRATOR；平静】|山门|08:00|萧白瑚:平静|none',
         '「早课快迟了，还不快走？」【D；轻快】|山门|08:05|萧白瑚:微笑|none',
@@ -74,10 +79,10 @@ test('stripInlineSpeechMarkers strips line-end 【ID；情绪】 on non-TTS disp
         '山风拂过石阶，檐角铜铃轻响。|山门|08:00|萧白瑚:平静|none',
         '「早课快迟了，还不快走？」|山门|08:05|萧白瑚:微笑|none',
         '「这就来。」|山门|08:06|萧白瑚:微笑|none',
-        '纯正文行也带标记。',
+        '纯正文行也带标记。【M;低声】',
         '书中写着\\【D；欣喜】|山门|08:10|萧白瑚:平静|none',
     ].join('\n'));
-    assert.equal(strip('「先别急。」【D；轻', {streaming:true}),'「先别急。」');
-    assert.equal(strip('「先别急。」【NARR', {streaming:true}),'「先别急。」');
+    assert.equal(strip('「先别急。」【D；轻', {streaming:true}),'「先别急。」【D；轻');
+    assert.equal(strip('「先别急。」【NARR', {streaming:true}),'「先别急。」【NARR');
     assert.equal(strip('普通书名【天山剑谱】', {streaming:true}),'普通书名【天山剑谱】');
 });

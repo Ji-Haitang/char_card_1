@@ -1,3 +1,22 @@
+/* 编辑时让原输入栏使用键盘上方的宽度，地图本身仍按原 16:9 布局。 */
+body.layout-landscape.stage-reading #main-viewport > .stage-bubble.stage-editing {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: auto;
+    top: calc(var(--stage-top, 0px) + var(--stage-height, 100dvh));
+    transform: translateY(-100%);
+    max-height: var(--stage-height, 100dvh);
+    overflow-y: auto;
+    box-sizing: border-box;
+}
+body.stage-reading #main-viewport .stage-editing .free-action-row :is(#free-action-send-btn, #regenerate-btn) {
+    flex: 0 0 clamp(64px, 12vw, 116px) !important;
+}
+/* 只消除 WebView 默认触摸底色，保留选区、插入光标和键盘焦点环。 */
+:root {
+    -webkit-tap-highlight-color: transparent;
+}
 /* The original story column and dock return to their original homes outside the landscape stage. */
 #stage-tools,.story-area > .stage-line,#stage-book,#stage-backdrop { display:none !important }
 body.stage-sight #main-viewport > .stage-bubble {display:none !important}

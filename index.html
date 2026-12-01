@@ -84,7 +84,7 @@
     <link rel="stylesheet" href="module/game-styles-beautify.css?v=ui-click-title-2" id="beautify-css">
     <link rel="stylesheet" href="module/scene3d-host.css">
     <!-- 布局迭代层：视窗右下角控制面板、文本区输入栏、横屏（左右分栏）布局 -->
-    <link rel="stylesheet" href="module/game-styles-layout.css?v=stage-story-p4">
+    <link rel="stylesheet" href="module/game-styles-layout.css?v=scene-snapshot-20261129">
     <link rel="stylesheet" href="module/mobile-density-overrides.css">
     <!-- 字体文件较大且 file:// 协议下会被浏览器 CORS 拦截，故仅在线/WebView 环境加载（双击打开时回退本地楷体） -->
     <script>
@@ -105,9 +105,9 @@
     <link rel="stylesheet" href="module/dialog-panel.css?v=1">
     <link rel="stylesheet" href="module/side-quest-panel.css?v=4">
     <link rel="stylesheet" href="ui/profile-folio.css">
-    <link rel="stylesheet" href="ui/stage-story.css?v=toolbar-order">
-    <link rel="stylesheet" href="ui/speech/playback.css?v=stage-story-p4">
-    <link rel="stylesheet" href="ui/speech/settings.css?v=stage-story-p4">
+    <link rel="stylesheet" href="ui/stage-story.css?v=scene-snapshot-20261129">
+    <link rel="stylesheet" href="ui/speech/playback.css?v=portrait-replay-20261129">
+    <link rel="stylesheet" href="ui/speech/settings.css?v=restore-defaults-20261129">
     <!-- 全局滚动条皮肤（古风/扁平）：须保持为最后一个样式表 -->
     <link rel="stylesheet" href="module/scrollbar-skin.css?v=1">
     <script src="module/inventory-panel.js?v=1" defer></script>
@@ -519,15 +519,9 @@
                         <button class="gs-tab" data-tab="summary" onclick="gsSelectTab('summary')">总结管理</button>
                         <button class="gs-tab" data-tab="recall" onclick="gsSelectTab('recall')">召回管理</button>
                         <button class="gs-tab" data-tab="prompts" onclick="gsSelectTab('prompts')">提示词管理</button>
-                        <button class="gs-tab" data-tab="speech" onclick="gsSelectTab('speech')">语音配置</button>
                     </div>
                     <!-- 右侧内容区 -->
                     <div class="gs-panel-wrap">
-                        <div class="gs-panel" id="gs-panel-speech">
-                            <h3>语音配置</h3>
-                            <button type="button" id="speech-single-open" class="modal-btn" onclick="speechUI.openSingle()">单NPC单句测试</button>
-                            <div id="speech-panel-root"></div>
-                        </div>
                         <!-- 通用设置 -->
                         <div class="gs-panel active" id="gs-panel-switches">
                             <h3>通用设置</h3>
@@ -1261,17 +1255,17 @@
     <script src="module/game-state.js"></script>
     <!-- 舞台素材规则（场景图/立绘/CG/地点匾）唯一来源：galPresentation.renderLayers 与横屏阅卷共用 -->
     <script src="module/gal-scene-resources.js?v=stage-unify-20261118c"></script>
-    <script src="module/game-ui.js?v=inline-marker-strip"></script>
+    <script src="module/game-ui.js?v=speech-view-20261201"></script>
     <script src="module/profile-folio.js"></script>
     <script src="module/game-helpers.js?v=stage-story-p4"></script>
-    <script src="module/game-events.js?v=stage-story-p4"></script>
+    <script src="module/game-events.js?v=bounty-return-1"></script>
     <script src="module/special-event.js"></script>
     <script src="module/game-skills.js?v=stage-unify-20261118c"></script>
     
     <!-- 独立前端新增模块 -->
     <script src="module/variable-system.js"></script>
     <script src="module/template-engine.js"></script>
-    <script src="module/prompt-data-core.js"></script>
+    <script src="module/prompt-data-core.js?v=intimate-stages-20261129a"></script>
     <script src="module/prompt-data-npc.js"></script>
     <script src="module/prompt-data-actions.js"></script>
     <script src="module/prompt-data-extra.js"></script>
@@ -1280,8 +1274,8 @@
     <script src="module/api-service.js?v=stage-unify-20261118c"></script>
     <script src="module/worldbook-engine.js"></script>
     <script src="module/custom-worldbook.js"></script>
-    <script src="module/prompt-builder.js"></script>
-    <script src="module/response-parser.js"></script>
+    <script src="module/prompt-builder.js?v=scene-snapshot-20261129"></script>
+    <script src="module/response-parser.js?v=side-note-boundary-1"></script>
     <script src="module/vendor/jsonrepair.min.js"></script>
     <script src="module/json-repair-helper.js"></script>
     <script src="module/summary-history-service.js"></script>
@@ -1303,31 +1297,31 @@
     <script src="module/side-quest-service.js?v=stage-unify-20261118c"></script>
     <script src="module/side-quest-runner.js?v=stage-unify-20261118c"></script>
     <script src="module/side-quest-panel.js?v=task-info-1"></script>
-    <script src="module/pipeline.js?v=inline-marker-no-inject"></script>
+    <script src="module/pipeline.js?v=scene-snapshot-20261129"></script>
     
     <!-- UI 模块 -->
-    <script src="ui/config-modal.js?v=config-save-2"></script>
+    <script src="ui/config-modal.js?v=ai-speech-settings-1201"></script>
     <script src="ui/prompt-manager-modal.js"></script>
     <script src="module/bgm-manager.js"></script>
     <script src="module/scene3d-bridge.js?v=stage-story-p4"></script>
     <script src="module/media-context.js?v=stage-story-p4"></script>
     <script src="module/illustration-http.js?v=stage-unify-20261118c"></script>
     <script src="module/speech/msgpack.js?v=stage-unify-20261118c"></script>
-    <script src="module/speech/provider.js?v=stage-unify-20261118c"></script>
-    <script src="module/speech/plan.js?v=stage-unify-20261118c"></script>
+    <script src="module/speech/provider.js?v=intimate-stages-20261129a"></script>
+    <script src="module/speech/plan.js?v=speech-view-20261201"></script>
     <script src="module/speech/config.js?v=stage-unify-20261118c"></script>
     <script src="module/speech/store.js?v=stage-unify-20261118c"></script>
-    <script src="module/speech/playback.js?v=stage-unify-20261118c"></script>
-    <script src="module/speech/runtime.js?v=stage-story-p4"></script>
-    <script src="module/speech/service.js?v=stage-unify-20261118c"></script>
+    <script src="module/speech/playback.js?v=scene-snapshot-20261129"></script>
+    <script src="module/speech/runtime.js?v=ai-speech-settings-1201"></script>
+    <script src="module/speech/service.js?v=speech-view-20261201"></script>
 
     <script src="module/presentation-adapter.js?v=stage-story-p4"></script>
     <script src="module/presentation-plan.js?v=stage-unify-20261118c"></script>
 
-    <script src="ui/speech/settings.js?v=stage-story-p4"></script>
-    <script src="ui/speech/playback.js?v=stage-story-p4"></script>
-    <script src="module/stage-story-media.js?v=stage-story-p5"></script>
-    <script src="module/stage-story.js?v=toolbar-order"></script>
+    <script src="ui/speech/settings.js?v=ai-speech-settings-1201"></script>
+    <script src="ui/speech/playback.js?v=portrait-replay-20261129"></script>
+    <script src="module/stage-story-media.js?v=stage-voice-20261129"></script>
+    <script src="module/stage-story.js?v=scene-snapshot-20261129"></script>
 
     <script>
         // 记录原始渲染环境状态
@@ -1841,20 +1835,9 @@ const outPut = `
                 // 先过滤thinking标签内容
                 slgModeContent = removeThinkingContent(slgModeContent);
                 
-                // 提取正文：从第一个汉字、# 或 * 开始到第一个<为止
-                // 扩展的Unicode范围支持更多中文字符（包括繁体）
-                const mainTextMatch = slgModeContent.match(/[#*\u4e00-\u9fff\u3400-\u4dbf...][^<]*/);
-                if (mainTextMatch) {
-                    const startIndex = slgModeContent.indexOf(mainTextMatch[0]);
-                    const endIndex = slgModeContent.indexOf('<', startIndex);
-                    const mainText = endIndex > -1 
-                        ? slgModeContent.substring(startIndex, endIndex) 
-                        : slgModeContent.substring(startIndex);
-                    
-                    console.log(`成功捕捉到正文（通过汉字/#/*特征）`);
-                    localState.currentStoryText = mainText.trim();
-                }
-                
+                const mainText = responseParser.extractMainText(slgModeContent);
+                if (mainText) localState.currentStoryText = mainText;
+
                 // 新增：提取SUMMARY内容
                 // const summaryMatch = slgModeContent.match(/<SUMMARY>([\s\S]*?)<\/SUMMARY>/);
                 if (!localState.summarySmallUpdateApplied) {   
@@ -1982,26 +1965,10 @@ const outPut = `
                     }
                 }
                 
-                // 提取JSON：从第一个{开始到下一个<为止（如果没有<则到结尾）
-                const jsonStartIndex = slgModeContent.indexOf('{');
-                if (jsonStartIndex > -1 && !localState.turnUpdateApplied) {
-                    const jsonEndIndex = slgModeContent.indexOf('<', jsonStartIndex);
-                    const jsonText = jsonEndIndex > -1 
-                        ? slgModeContent.substring(jsonStartIndex, jsonEndIndex)
-                        : slgModeContent.substring(jsonStartIndex);
-                    
-                    try {
-                        console.log(`成功捕捉到JSON（通过{特征）`);
-                        let llmResponse = jsonText.trim();
-                        console.log(`提取的JSON文本：${llmResponse}`);
-                        
-                        if (typeof llmResponse === 'string') {
-                            llmResponse = JSON.parse(llmResponse);
-                        }
-                        parseLLMResponse(llmResponse, localState.currentStoryText);
-                    } catch (error) {
-                        console.error('解析SIDE_NOTE失败:', error);
-                    }
+                // 纸条或台词里的示例属于阅读内容，只有正式旁注可以推进游戏。
+                if (!localState.turnUpdateApplied) {
+                    const sideNote = responseParser.extractSideNoteJson(slgModeContent);
+                    if (sideNote) parseLLMResponse(sideNote, localState.currentStoryText);
                 }
             }
         }
@@ -3124,7 +3091,11 @@ const outPut = `
                 `事件描述: ${currentBattleEvent.事件描述}<br>` +
                 `战斗结果: 放弃战斗，选择避开`;
 
-            hideBattleEvent();
+            if (currentBattleType === 'bounty') {
+                leaveBountyEncounter(false);
+            } else {
+                hideBattleEvent();
+            }
 
             await handleMessageOutput(resultMessage);
 
@@ -4805,7 +4776,6 @@ function buildSaveName() {
             document.querySelectorAll('#game-settings-modal .gs-panel').forEach(p => {
                 p.classList.toggle('active', p.id === 'gs-panel-' + tabId);
             });
-            if(tabId==='speech'&&typeof speechUI!=='undefined')speechUI.render(document.getElementById('speech-panel-root'));
             if (tabId === 'prompts' && typeof promptManagerModal !== 'undefined') {
                 promptManagerModal.render(document.getElementById('gs-prompt-manager-root'));
             }
@@ -5938,8 +5908,22 @@ function buildSaveName() {
             if (e.target === this) {
                 // 支线战斗强退按败走处理（确认文案区分），推进 loseNext
                 const _isSidequestBattle = (currentBattleType === 'sidequest');
-                const _quitTip = _isSidequestBattle ? '确定要退出战斗吗？强行离开将被视为败走。' : '确定要退出战斗吗？';
-                if (confirm(_quitTip)) {
+                const bountyFight = currentBattleType === 'bounty';
+                let question = '确定要退出战斗吗？';
+                if (_isSidequestBattle) question = '确定要退出战斗吗？强行离开将被视为败走。';
+                if (bountyFight) question = '退出后悬赏目标将逃脱，本次悬赏结束。确定退出吗？';
+                if (confirm(question)) {
+                    if (bountyFight) {
+                        // 战斗页持有已用道具；从遮罩退出也沿用原退战回执与一次战报。
+                        const frame = document.getElementById('battle-iframe');
+                        if (typeof frame.contentWindow?.exitBattle === 'function') {
+                            frame.contentWindow.exitBattle('quit');
+                        } else {
+                            // 战斗页仍在加载，尚无道具消耗；走同一个退出处理入口。
+                            window.postMessage({ type: 'battle-exit', result: 'quit' }, location.origin);
+                        }
+                        return;
+                    }
                     this.style.display = 'none';
                     if (typeof bgmManager !== 'undefined' && typeof bgmManager.onBattleEnd === 'function') {
                         bgmManager.onBattleEnd();

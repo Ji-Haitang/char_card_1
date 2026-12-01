@@ -1,3 +1,30 @@
+#speech-panel-root .speech-voice-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem 1rem;
+    margin-top: 1.25rem;
+}
+#speech-panel-root .speech-voice-heading h4 { margin: 0; }
+#speech-restore-dialog {
+    box-sizing: border-box;
+    width: min(25rem, 88vw);
+    max-height: 85dvh;
+    overflow: auto;
+    margin: auto;
+    padding: clamp(1rem, 4vmin, 1.6rem);
+    border: 8px solid transparent;
+    border-image: url('../../assets/image/static/边框-fill.png') 4% fill / 8px stretch;
+    background: #f5efdf;
+    color: #342d25;
+    font-family: var(--font-serif, serif);
+    box-shadow: 0 .5rem 2rem #1e180d55;
+}
+#speech-restore-dialog::backdrop { background: #211c1680; }
+#speech-restore-title { display: block; text-align: center; font-size: 1.2rem; letter-spacing: .08em; }
+#speech-restore-note { line-height: 1.65; margin: .8rem 0 1rem; }
+#speech-restore-dialog .speech-restore-actions { display: flex; justify-content: center; gap: .8rem; }
 #speech-round-controls {
     border-top: 1px solid #a9916644;
     margin-top: 12px;

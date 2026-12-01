@@ -20,10 +20,17 @@ const stageStoryMedia = (() => {
         }
         function sync() {
             const v=read(), key=JSON.stringify([v.record?.id,v.source,v.page,v.enabled]);
-            if (key!==identity) {stop();identity=key;}
+            if (key !== identity) {
+                stop();
+                identity = key;
+                // 进句时只查本机录音，全文和编辑界面不自动开口。
+                if (v.page && v.enabled && !document.hidden && (v.record?.roundSpeech || v.record?.singleSpeech)) {
+                    void play(true);
+                }
+            }
             button.disabled=!v.enabled;
         }
-        async function play() {
+        async function play(automatic = false) {
             if (active) {stop();return;}
             sync();const v=read();if (!v.enabled) return;
             const m=v.record,n=++epoch,ctx=mediaContext.capture();
@@ -43,7 +50,11 @@ const stageStoryMedia = (() => {
                     if (hit && fits(hit.unit)) clips=[{turnId:hit.turnId,unitId:hit.unitId,load:()=>hit.clip.blob}];
                 }
                 if (!valid()) return;
-                if (!clips.length) {stop();status.textContent=v.page?'没有对应这句的录音，可在全文中重听':'这段没有本机录音';return;}
+                if (!clips.length) {
+                    stop();
+                    if (!automatic) status.textContent = v.page ? '没有对应这句的录音，可在全文中重听' : '这段没有本机录音';
+                    return;
+                }
                 async function piece(i) {
                     if (!valid()) return;
                     if (!clips[i]) {stop();return;}
@@ -54,7 +65,7 @@ const stageStoryMedia = (() => {
                 await piece(0);
             } catch(err) {if(valid()){stop();status.textContent=err.message;}}
         }
-        button.addEventListener('click',play,{signal});
+        button.addEventListener('click', () => play(false), {signal});
         document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();},{signal});
         window.addEventListener('speech-cache-change',stop,{signal});
         signal.addEventListener('abort',stop,{once:true});

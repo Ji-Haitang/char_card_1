@@ -1,3 +1,4 @@
+import { openAiConfig, openDock } from './speech-settings-actions.mjs';
 // Pending audio blocks new game mutations at their real entry points, not merely disabled buttons.
 // Original roll confirmation, reader actions, settings decisions, commit and SIDE_NOTE all execute unchanged.
 import assert from 'node:assert/strict';import path from 'node:path';import {mkdir,readFile,writeFile} from 'node:fs/promises';
@@ -9,7 +10,7 @@ const marked='公开第一句待办对白。【D；轻声】|演武场|20:00|萧
 const event={事件类型:'选项事件',事件描述:'公开已提交事件',选项一:{描述:'公开事件选项',奖励:'金钱+10',成功率:'100%'}};
 const reply='<MAIN_TEXT>'+marked+'</MAIN_TEXT><SUMMARY>公开待办门控摘要。</SUMMARY><SIDE_NOTE>'+JSON.stringify({时间:'20:00',用户:{位置变动:'none'},当前NPC:{萧白瑚:{好感变化:'上升'}},随机事件:event})+'</SIDE_NOTE>';
 const server=await startTestServer({gameRoot:workspace}),browser=await launchBrowser(),checks=[];let session;
-async function clickReady(p,selector){const el=await p.waitForSelector(selector,{visible:true});await el.scrollIntoView();await p.waitForFunction(selector=>{const b=document.querySelector(selector),r=b?.getBoundingClientRect();return b&&!b.disabled&&!b.closest('[inert]')&&r.width>0&&r.height>0&&b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))&&!document.getAnimations().some(a=>Number.isFinite(a.effect?.getComputedTiming().endTime)&&(a.pending||a.playState==='running'));},{timeout:15000},selector);await el.click();}
+async function clickReady(p,selector){const el=await p.waitForSelector(selector,{visible:true});await el.scrollIntoView();await p.waitForFunction(selector=>{const b=document.querySelector(selector),r=b?.getBoundingClientRect();return b&&!b.disabled&&!b.closest('[inert]')&&r.width>0&&r.height>0&&b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))&&!document.getAnimations().some(a=>Number.isFinite(a.effect?.getComputedTiming().endTime)&&(a.pending||a.playState==='running'));},{timeout:15000},selector).catch(error => { throw Error(`玩家操作未命中 ${selector}: ${error.message}`); });await el.click();}
 async function business(p){return p.evaluate(()=>({ap:actionPoints,mood:playerMood,stats:structuredClone(playerStats),favor:structuredClone(npcFavorability),location:userLocation,week:currentWeek,npcs:structuredClone(currentNpcLocations),history:storageService.loadUIConversation()}));}
 async function dismiss(p){if(await p.$eval('#modal',n=>getComputedStyle(n).display!=='none'))await clickReady(p,'#modal button[onclick="closeModal()"]');}
 try{
@@ -40,13 +41,17 @@ try{
    }
    await p.evaluate(()=>executeRollAction('练武','yanwuchang',false));await dismiss(p);assert.deepEqual(await business(p),before,'direct entry cannot bypass the synchronous check');
    await clickReady(p,'#stage-book');await clickReady(p,'#stage-input');await p.type('#free-action-input','仍保留的输入');await clickReady(p,'#free-action-send-btn');await dismiss(p);assert.equal(await p.$eval('#free-action-input',n=>n.value),'仍保留的输入');assert.deepEqual(await business(p),before);
-    await clickReady(p,'#viewport-dock-gear');await clickReady(p,'#viewport-dock-menu [onclick*="attribute-dropdown"]');await clickReady(p,'#attribute-dropdown [onclick="showPlayerStats()"]');await clickReady(p,'#player-stats-scene [data-dialog-close]');await p.waitForFunction(()=>stageStory.reading());assert.equal(await p.evaluate(()=>userLocation),before.location);
-    await clickReady(p,'#viewport-dock-gear');await clickReady(p,'#viewport-dock-menu .be-seal-system');await clickReady(p,'#system-dropdown button:first-child');await clickReady(p,'.gs-tab[data-tab="speech"]');await p.waitForSelector('#sr-resume',{visible:true});
+    // 输入态保留草稿；收起编辑器后从阅读态打开菜单，检查待办不拦只读面板。
+    await clickReady(p, '#stage-input');
+    await openDock(p);
+    await clickReady(p,'#viewport-dock-menu [onclick*="attribute-dropdown"]');await clickReady(p,'#attribute-dropdown [onclick="showPlayerStats()"]');await clickReady(p,'#player-stats-scene [data-dialog-close]');await p.waitForFunction(()=>stageStory.reading());assert.equal(await p.evaluate(()=>userLocation),before.location);
+    await openAiConfig(p);
+    await p.waitForSelector('#sr-resume', { visible: true });
    assert.deepEqual(await p.evaluate(()=>['sr-resume','sr-silent','sr-discard'].map(id=>document.getElementById(id).disabled)),[false,false,false]);
    assert.equal(await p.evaluate(()=>__pending.main),1,'blocked actions did not request the main model');
    if(mode==='discard'){
     await clickReady(p,'#sr-discard');await p.waitForFunction(()=>speechRound.pendingState().phase==='discarded'&&!speechRound.pendingState().pending);
-    await clickReady(p,'#game-settings-modal button[onclick="closeGameSettings()"]');
+    await clickReady(p,'#api-config-modal .cfg-footer button');
     await clickReady(p,'#stage-operation');await p.waitForFunction(()=>!stageStory.reading());
     await clickReady(p,'#yanwuchang-scene .scene-btn');
     const expected=await p.evaluate(()=>{const state=__scene3dTest.rng().state;const one=(Math.imul(1664525,state)+1013904223)>>>0,two=(Math.imul(1664525,one)+1013904223)>>>0;

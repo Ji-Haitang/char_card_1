@@ -32,8 +32,9 @@ function storyUi(globals = {}) {
   const scene = box.dom.document.createElement('div'); scene.id = 'map-scene'; scene.className = 'scene active';
   box.dom.viewport.appendChild(scene);
   box.run(uiSource.slice(uiSource.indexOf('function _slgLayerOptsGm1()'), uiSource.indexOf('// 更新日期显示')));
+  box.run(uiSource.slice(uiSource.indexOf('const INLINE_SPEECH_MARKER_RE'), uiSource.indexOf('function _buildHistoryPages')));
   box.run(uiSource.slice(uiSource.indexOf('function updateStoryText(text)'), uiSource.indexOf('\n// =========================================================================', uiSource.indexOf('function updateStoryDisplay()'))));
-  box.run(uiSource.slice(uiSource.indexOf('function doGoToPage(pageNum)'), uiSource.indexOf('// 显示弹窗', uiSource.indexOf('function doGoToPage(pageNum)'))));
+  box.run(uiSource.slice(uiSource.indexOf('function doGoToPage('), uiSource.indexOf('// 显示弹窗', uiSource.indexOf('function doGoToPage('))));
   return box;
 }
 

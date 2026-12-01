@@ -170,7 +170,7 @@ function showConfigModal() {
     var innerHtml =
         '<h3 class="cfg-title" id="api-config-title">API 配置</h3>' +
         '<div class="cfg-scroll-body">' +
-        '<p class="cfg-hint">请输入您的 API 信息。支持 OpenAI 兼容格式与 Gemini API。密钥仅保存在浏览器本地。主 API、副 API、向量化记忆三部分各自保存，互不影响。</p>' +
+        '<p class="cfg-hint">请输入您的 API 信息。支持 OpenAI 兼容格式与 Gemini API。密钥仅保存在浏览器本地。各部分配置分别保存，互不影响。</p>' +
 
         // ===== 主 API 设置 =====
         '<div id="cfg-primary-section" class="cfg-section" oninput="_cfgMarkDirty(\'primary\')" onchange="_cfgMarkDirty(\'primary\')">' +
@@ -223,6 +223,8 @@ function showConfigModal() {
         _cfgSectionActions('embedding', '向量设置') +
         '</div>' +
 
+        '<section class="cfg-section"><h4 class="cfg-section-title">语音配置</h4><div id="speech-panel-root">语音设置未载入。</div></section>' +
+
         // 安全提示
         '<div class="cfg-notice">⚠️ API Key 保存在浏览器本地，请求时会发送给 API 服务；启用代理时也会经过该代理。仅使用可信服务，推荐 HTTPS，HTTP 会明文传输密钥和内容。</div>' +
 
@@ -251,6 +253,12 @@ function showConfigModal() {
     _updateSecondaryState();
 
     var modal = document.getElementById('api-config-modal');
+    // 可选语音模块加载失败时，玩家仍可配置正文 API。
+    if (typeof speechUI !== 'undefined') {
+        speechUI.render(modal.querySelector('#speech-panel-root'), function (dirty) {
+            _cfgDirty.speech = dirty;
+        });
+    }
     modal.setAttribute('role', 'dialog');
     modal.setAttribute('aria-modal', 'true');
     modal.setAttribute('aria-labelledby', 'api-config-title');
@@ -372,7 +380,7 @@ function _readSecondaryTasks() {
 // 主 API / 副 API / 向量设置各自独立保存，互不影响；底部只保留「关闭」。
 
 var _cfgDirty = { primary: false, secondary: false, embedding: false };
-var _CFG_SECTION_NAMES = { primary: '主 API', secondary: '副 API', embedding: '向量设置' };
+var _CFG_SECTION_NAMES = { primary: '主 API', secondary: '副 API', embedding: '向量设置', speech: '语音配置' };
 
 function _cfgSectionActions(section, label) {
     return '<div class="cfg-section-actions">' +

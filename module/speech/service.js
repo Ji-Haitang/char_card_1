@@ -177,8 +177,8 @@ var speechService = (function () {
                 }
             }
             turn.renderVersion = 'drama3-v1';
-            turn.model = provider.model;
-            turn.renderHash = await renderHash(plan.units, provider.model);
+            turn.model = await speechDrama3.recordingModel(settings.provider, plan.units, plan.nsfwScene);
+            turn.renderHash = await renderHash(plan.units, turn.model);
             check();
             var existing = await speechStore.listTurns(turn.workspaceId);
             check();
@@ -212,11 +212,12 @@ var speechService = (function () {
             for (const [index,unit] of units.entries()) {
                 check();
                 var voice = settings.voices[unit.speakerId];
+                const model = speechDrama3.modelForDirection(settings.provider, unit.emotion, plan.nsfwScene);
                 var spoken = speechDrama3.composeText(unit.text, unit.emotion || '');
                 var cacheKey = await speechPlan.hash(
                     JSON.stringify([
                         speechDrama3.provider,
-                        provider.model,
+                        model,
                         account,
                         identities.get(unit.speakerId),
                         voice.version,
@@ -239,7 +240,7 @@ var speechService = (function () {
                     ]);
                     if (!unsaved || unsaved.key !== pendingKey) {
                         var audio = await speechDrama3.synthesize(
-                            settings.provider,
+                            { ...settings.provider, model },
                             {
                                 text: unit.text,
                                 direction: unit.emotion || '',
@@ -298,6 +299,7 @@ var speechService = (function () {
     }
     // The game-facing entry: storage/provider objects stay within the speech feature.
     return {
+        projectDialogue: speechPlan.projectDialogue,
         getConfig: getConfig,
         saveConfig: saveConfig,
         prepare: prepare,

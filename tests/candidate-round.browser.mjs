@@ -16,8 +16,11 @@ const server = await startTestServer({ gameRoot: workspace }),
 const bytes = [...(await readFile(path.join(fixturesRoot, 'audio/silence.mp3')))];
 try {
     for (const [name, ids, expected] of [
+        ['narrator-empty', ['D', 'NARRATOR', 'M'], 2],
         ['mixed', ['D', 'OUTSIDER', 'UNKNOWN', 'M'], 2],
         ['silent', ['UNKNOWN', 'OUTSIDER'], 0],
+        ['device-silent', [...Array(10).fill(null), ...Array(11).fill('USER'), ...Array(11).fill('UNKNOWN')], 0],
+        ['long-direction', [null, 'D', 'M'], 2],
         ['many', Array(25).fill('D'), 25],
         ['large-silent', Array(65).fill('D'), 0],
         ['off', ['D'], 0],
@@ -52,7 +55,15 @@ try {
                         { id: 'before', role: 'assistant', content: source, createdAt: 1 },
                     ]);
                     applyLayoutMode(1);
+                    const preset = name === 'narrator-empty' ? 'xiajin' : 'ny';
+                    const npcNote = '<NPCInformationD>萧白瑚曾在山门值守。</NPCInformationD>';
+                    customWorldbook.upsert('1', {
+                        name: '公开人物补充',
+                        keywords: '公开行动',
+                        content: npcNote,
+                    });
                     apiService.updateConfig({
+                        promptPreset: preset,
                         endpoint: 'https://model.example/v1',
                         apiKey: 'fixture',
                         model: 'fixture',
@@ -72,10 +83,17 @@ try {
                         },
                     });
                     await speechRound.savePreferences({ enabled: name !== 'off' });
-                    const rows = ids.map(
-                        (id, i) =>
-                            `「公开第${i + 1}句。」【${id}；自然】|山门|12:30|萧白瑚:平静;玄天青:平静|none`,
-                    );
+                    const rows = ids.map((id, i) => {
+                        let direction = '自然';
+                        if (name === 'long-direction' && id === 'D') {
+                            direction = '长'.repeat(25);
+                        }
+                        if (id === 'NARRATOR') {
+                            direction = '';
+                        }
+                        const marker = id ? `【${id}；${direction}】` : '';
+                        return `「公开第${i + 1}句。」${marker}|山门|12:30|萧白瑚:平静;玄天青:平静|none`;
+                    });
                     window.__counts = { main: 0, voice: 0, side: 0, cue: false };
                     const real = window.fetch;
                     window.fetch = async (url, opts) => {
@@ -84,11 +102,16 @@ try {
                         if (u.searchParams.get('target')?.startsWith('https://model.example/')) {
                             __counts.main++;
                             const reqMessages = JSON.parse(opts.body).messages;
+                            // 在实际出站消息检查资料归属，不把预设构建器的中间值当成请求。
+                            __counts.roles = reqMessages.map(message => message.role);
+                            __counts.noteSlots = reqMessages.flatMap((message, index) =>
+                                message.content.includes(npcNote) ? [index] : []
+                            );
                             __counts.cue = reqMessages.some((m) =>
                                 m.content.includes('本轮准备配音：'),
                             );
                             __counts.formatCue = reqMessages.some((m) =>
-                                m.content.includes('说话语气取值: 1-24字中文短句') && m.content.includes('以"性爱中，"开头'),
+                                m.content.includes('NPC台词的说话语气') && m.content.includes('不根据第五字段判定'),
                             );
                             return Response.json({
                                 choices: [
@@ -155,6 +178,11 @@ try {
                     stamp: last.roundSpeech?.status,
                 };
             });
+            const xiajin = name === 'narrator-empty';
+            assert.deepEqual(got.roles, xiajin
+                ? ['system', 'user', 'assistant', 'user']
+                : ['system', 'user', 'assistant', 'user', 'assistant', 'user']);
+            assert.deepEqual(got.noteSlots, [xiajin ? 1 : 0]);
             assert.equal(got.main, 1);
             assert.equal(got.side, 1);
             assert.equal(got.history, 3);

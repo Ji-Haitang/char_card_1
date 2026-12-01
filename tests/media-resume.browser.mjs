@@ -62,8 +62,7 @@ async function clickReady(p,selector){
 async function settings(p){
     await clickReady(p,'#viewport-dock-gear');
     await clickReady(p,'#viewport-dock-menu button[onclick="toggleDropdown(\'system-dropdown\')"]');
-    await clickReady(p,'#system-dropdown button[onclick="showGameSettings()"]');
-    await clickReady(p,'.gs-tab[data-tab="speech"]');
+    await clickReady(p, '#system-dropdown button[onclick="showConfigModal()"]');
     await p.waitForSelector('#sr-resume',{visible:true});
 }
 

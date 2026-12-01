@@ -1274,6 +1274,8 @@ var promptBuilder = (function() {
                     ' | RecalledMemories: ' + recalledMemories.length +
                     ' | Token估算: ' + actualTokens + '/' + assembled.totalAvailable);
 
+        // 配音沿用这次模板展开的场景，不在响应到达后重读 BGM 或存档。
+        if (params.onSpeechScene) params.onSpeechScene(_templateGameData.enamor == 1);
         return messages;
     }
 

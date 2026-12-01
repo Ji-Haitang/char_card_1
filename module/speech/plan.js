@@ -30,6 +30,34 @@ var speechPlan = (function () {
             ]),
         );
     }
+    function projectDialogue(body, direction, speaker) {
+        // 仅处理与实名末标相印证的导演词，不从普通叙述或台词中搜词删除。
+        const prefixMark = typeof speechDrama3 === 'undefined' ? '' : speechDrama3.intimateStagePrefix(direction);
+        if (!prefixMark) return body;
+        const quote = /^(\s*)(.*?)([「“])(.+)([」”])(\s*)$/u.exec(body);
+        if (!quote) return body;
+        const [, indent, prefix, open, words, close, space] = quote;
+        if ((open === '「' ? '」' : '”') !== close) return body;
+        if (prefix.trim() === `【${speaker}；${direction}】`) {
+            return indent + open + words + close + space;
+        }
+        // 引语内部只接受句首有括号、逐字复制整条指导的情况；正常说出的词保留。
+        if (!prefix.trim()) {
+            for (const duplicate of [`（${direction}）`, `(${direction})`, `【${direction}】`]) {
+                if (words.startsWith(duplicate) && words.slice(duplicate.length).trim()) {
+                    return indent + open + words.slice(duplicate.length).trimStart() + close + space;
+                }
+            }
+        }
+        const labels = [direction, prefixMark];
+        for (const label of labels) {
+            const forms = [label, `（${label}）`, `(${label})`, `【${label}】`];
+            if (forms.includes(prefix.trim())) {
+                return indent + open + words + close + space;
+            }
+        }
+        return body;
+    }
     function documentFor(text) {
         var source = String(text || '')
             .replace(/\r\n?/g, '\n')
@@ -45,6 +73,16 @@ var speechPlan = (function () {
     }
     /** inline-v1: one segment per line; body ends with 【speakerId；emotion】. */
     async function fromMainText(text, characters, options) {
+        const projected = await parseMarkedText(text, characters, options, true);
+        const expected = options?.expectedSourceHash;
+        if (expected && projected.sourceHash !== expected) {
+            // 旧录音按当时的正文与位置定位；只有原摘要吻合才采用旧结果。
+            const original = await parseMarkedText(text, characters, options, false);
+            if (original.sourceHash === expected) return original;
+        }
+        return projected;
+    }
+    async function parseMarkedText(text, characters, options, projectDirections) {
         if (options && ['length', 'MAX_TOKENS'].includes(options.finishReason))
             throw new Error('主回复被截断，未编排语音');
         var rawSource = String(text || ''),
@@ -66,10 +104,11 @@ var speechPlan = (function () {
                     return line;
                 }
                 var hint = /(^|[^\\])【[^【】]*[；;]/.test(body);
-                var mark =
-                    /【([A-Z][A-Z0-9_]{0,31})；([^【】；;|<>\x00-\x1f]{1,24})】([ \t]*)$/u.exec(
-                        body,
-                    );
+                // 整轮模式容忍超长语气：保留明确的说话人，只丢弃不合规格的导演词。
+                const pattern = options?.roundProjection
+                    ? /【([A-Z][A-Z0-9_]{0,31})[；;]([^【】；;|<>\x00-\x1f]*)】([ \t]*)$/u
+                    : /【([A-Z][A-Z0-9_]{0,31})；([^【】；;|<>\x00-\x1f]{1,24})】([ \t]*)$/u;
+                const mark = pattern.exec(body);
                 if (!mark || (mark.index > 0 && body[mark.index - 1] === '\\')) {
                     if (hint) issues.push({ sourceLine: sourceLine, reason: 'invalid-marker' });
                     return line;
@@ -77,10 +116,14 @@ var speechPlan = (function () {
                 var spoken = body.slice(0, mark.index),
                     speaker = mark[1],
                     emotion = mark[2].trim();
+                if (projectDirections && ids.has(speaker) && speaker !== 'USER') {
+                    spoken = projectDialogue(spoken, emotion, speaker);
+                }
                 if (
                     /(^|[^\\])【[^【】]*[；;]/.test(spoken) ||
                     !spoken.trim() ||
-                    !emotion ||
+                    // 旁白不参与整轮合成，空语气不应挡住同轮 NPC 的对白。
+                    (!emotion && !(options?.roundProjection && speaker === 'NARRATOR')) ||
                     !(ids.has(speaker) || ['USER', 'NARRATOR', 'UNKNOWN'].includes(speaker) || options?.roundProjection === true)
                 ) {
                     issues.push({ sourceLine: sourceLine, reason: 'invalid-segment' });
@@ -95,7 +138,7 @@ var speechPlan = (function () {
                     start: start,
                     end: end,
                     text: spoken.slice(start, end),
-                    emotion: emotion,
+                    emotion: Array.from(emotion).length <= 24 ? emotion : '',
                     speakerId: ['NARRATOR', 'UNKNOWN'].includes(speaker) ? null : speaker,
                     kind:
                         speaker === 'NARRATOR'
@@ -182,6 +225,7 @@ var speechPlan = (function () {
         renderHash: renderHash,
         documentFor: documentFor,
         fromMainText: fromMainText,
+        projectDialogue: projectDialogue,
         singleInstruction: singleInstruction,
         directionInstruction: directionInstruction,
         speakable: speakable,
@@ -280,7 +324,10 @@ var speechRoundPlan = (function () {
         characters = structuredClone(characters);
         options = structuredClone(options || {});
         // Completion gates synthesis, not text cleanup: preserve the same clean projection on truncation.
-        var parsed = await speechPlan.fromMainText(rawSource, characters, {roundProjection:true}),
+        var parsed = await speechPlan.fromMainText(rawSource, characters, {
+                roundProjection: true,
+                expectedSourceHash: options.expectedSourceHash,
+            }),
             issues = parsed.issues.slice(),
             candidates = [];
         if (!['stop', 'STOP', 'end_turn', 'tool_calls'].includes(options.finishReason))
@@ -294,21 +341,7 @@ var speechRoundPlan = (function () {
             maxClips < 0
         )
             issues.push({ reason: 'invalid-budget' });
-        var labelled = new Set(
-            parsed.units.map(function (u) {
-                return u.sourceLine;
-            }),
-        );
-        speechPlan.documentFor(rawSource).blocks.forEach(function (block) {
-            if (
-                !labelled.has(block.sourceLine) &&
-                !issues.some(function (issue) {
-                    return issue.sourceLine === block.sourceLine;
-                })
-            ) {
-                issues.push({ sourceLine: block.sourceLine, reason: 'line-unmarked' });
-            }
-        });
+        // 无标正文仍属于阅读帧；只从已解析出归属的行编排声音，不要求玩家重生成。
         var ids = new Set(
             characters.map(function (c) {
                 return c.id;
@@ -359,9 +392,15 @@ var speechRoundPlan = (function () {
                 }
                 var first = block.start + unit.start - block.leading,
                     last = block.start + unit.end - block.leading;
+                // 回听旧录音时保留原范围，避免按新断句查找不存在的缓存。
+                let leadPattern;
                 if (options.dialogueScope === 'quoted-lead-v1') {
-                    // 已知 NPC 行偶尔混入冒号引出的动作旁白。只收窄本句录音，不改阅读帧或原文。
-                    const lead = /^[^「」\n]+[：:]\s*(?=「[^「」]+」$)/u.exec(unit.text);
+                    leadPattern = /^[^「」\n]+[：:]\s*(?=「[^「」]+」$)/u;
+                } else if (options.dialogueScope === 'quoted-lead-v2') {
+                    leadPattern = /^[^「」“”\n]+[：:]\s*(?=(?:「[^「」]+」|“[^“”]+”)$)/u;
+                }
+                if (leadPattern) {
+                    const lead = leadPattern.exec(unit.text);
                     if (lead) first += lead[0].length;
                 }
                 ranges.forEach(function (range) {

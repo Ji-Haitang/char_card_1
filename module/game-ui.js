@@ -736,7 +736,7 @@ const galPresentation = (() => {
         get state() { return state; },
         get index() { return index; },
         enter, goto, gotoSlg, exit, onCommit, reset, isPlaying,
-        renderLayers, clearLayers, sceneUrlFor, cnNumber,
+        renderLayers, clearLayers, sceneUrlFor, cgKeyOf, cnNumber,
         whenSettled: () => chain, // Drain the existing queue before a reading host acquires the shared curtain.
     });
 })();
@@ -945,32 +945,35 @@ function _getAssistantTurns() {
     }
 }
 
-// 剥离每行正文末尾（第一个“|”前或纯正文行末）的【ID；情绪】配音标记；供未开启 TTS 的流式预览、提交归一化与历史回看复用
-const INLINE_SPEECH_MARKER_RE = /【([A-Z][A-Z0-9_]{0,31})[；;]([^【】；;|<>\x00-\x1f]{1,24})】([ \t]*)$/u;
-function stripInlineSpeechMarkers(text, options) {
-    if (!text || typeof text !== 'string') return text;
-    const streaming = !!(options && options.streaming);
-    return text.replace(/\r\n?/g, '\n').split('\n').map((line, index, list) => {
+// 纯文字和流式半行缺少台本结构，保留原文。读取旧档也使用这条规则。
+const INLINE_SPEECH_MARKER_RE = /【([A-Z][A-Z0-9_]{0,31})[；;]([^【】；;|<>\x00-\x1f]*)】([ \t]*)$/u;
+function inlineSpeechMarker(body) {
+    const mark = INLINE_SPEECH_MARKER_RE.exec(body);
+    if (!mark || body[mark.index - 1] === '\\') return null;
+    const id = mark[1];
+    const reserved = ['USER', 'NARRATOR', 'UNKNOWN'].includes(id);
+    if (!reserved && !Object.hasOwn(npcs, id)) return null;
+    if (!mark[2].trim() && id !== 'NARRATOR') return null;
+    return mark;
+}
+
+function stripInlineSpeechMarkers(text) {
+    if (typeof text !== 'string') return text;
+    return text.replace(/[^\r\n]+/g, function (line) {
         const fields = line.split('|');
-        if (fields.length !== 1 && fields.length !== 5) return line;
-        let body = fields[0];
-        const mark = INLINE_SPEECH_MARKER_RE.exec(body);
-        if (mark && !(mark.index > 0 && body[mark.index - 1] === '\\')) {
-            const spoken = body.slice(0, mark.index);
-            if (spoken.trim()) {
-                fields[0] = spoken + mark[3];
-                return fields.join('|');
-            }
-        }
-        // 流式最末行尚未闭合“】”且无“|”时，隐藏半截配音标记尾巴（如“……【A；平”或“……【NARR”）
-        if (streaming && index === list.length - 1 && fields.length === 1) {
-            const partial = /【(?:[A-Z][A-Z0-9_]{0,31}[；;][^【】；;|<>\x00-\x1f]{0,24}|[A-Z][A-Z0-9_]{0,31})$/u.exec(body);
-            if (partial && !(partial.index > 0 && body[partial.index - 1] === '\\') && body.slice(0, partial.index).trim()) {
-                return body.slice(0, partial.index);
-            }
-        }
-        return line;
-    }).join('\n');
+        if (fields.length !== 5 || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(fields[2].trim())) return line;
+        const body = fields[0];
+        const mark = inlineSpeechMarker(body);
+        if (!mark) return line;
+        const spoken = body.slice(0, mark.index);
+        // 两个连续的合法末标有歧义，避免提交和回看各删一次。
+        if (!spoken.trim() || inlineSpeechMarker(spoken)) return line;
+        const dialogue = Object.hasOwn(npcs, mark[1]) && mark[1] !== 'USER'
+            ? speechService.projectDialogue(spoken, mark[2].trim(), mark[1])
+            : spoken;
+        fields[0] = dialogue + mark[3];
+        return fields.join('|');
+    });
 }
 
 // 把一回合 assistant 原文渲染为与当时观看体验一致的分页 HTML（不含事件描述页/图层逻辑）：
@@ -1202,6 +1205,50 @@ function updateStoryText(text) {
 }
 
 // 修改 updateStoryDisplay 函数
+// 竖屏两种视图共用同一份正文分页；画面仍使用原帧。
+let portraitSpread = null;
+function layoutPortraitSpread(element, wrapper) {
+    if (isStoryExpanded ||
+        !document.body.classList.contains('layout-portrait') || storyPages.length < 2 ||
+        storySpeechPages.length !== storyPages.length || !slgModeData.length) return null;
+
+    const style = getComputedStyle(element);
+    const width = element.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    const height = wrapper.clientHeight - (document.getElementById('page-indicator')?.offsetHeight || 0);
+    if (!(width > 0 && height > 0)) return null;
+    const geometry = [cgContentEnabled, width, height, style.fontFamily, style.fontSize, style.lineHeight, style.letterSpacing].join('|');
+    if (portraitSpread?.source === storyPages && portraitSpread.geometry === geometry) return portraitSpread.pages;
+
+    // 只测纯文本，避免测量时重复加载图片或注册原控件。预留一行给段落间距和阅读留白。
+    const probe = document.createElement('div');
+    Object.assign(probe.style, {position:'absolute', visibility:'hidden', pointerEvents:'none',
+        width:width+'px', fontFamily:style.fontFamily, fontSize:style.fontSize, lineHeight:style.lineHeight,
+        letterSpacing:style.letterSpacing, whiteSpace:'pre-wrap', overflowWrap:'anywhere', textIndent:'2em'});
+    wrapper.append(probe);
+    const line = parseFloat(style.lineHeight) || parseFloat(style.fontSize)*1.6;
+    const budget = Math.min(height-line, line*8);
+    const pages = [];
+    let used = 0;
+    try {
+        storySpeechPages.forEach((entry,i) => {
+            const frame = slgModeData[i], prev = slgModeData[i-1];
+            probe.textContent = entry.text.replace(/<br\s*\/?\s*>/gi,'\n');
+            const cost = probe.offsetHeight + 0.45*line;
+            // 同一画面可以容纳多段对白；事件、地点和实际展示的 CG 切换各自保留边界。
+            const eventBoundary = entry.event || storySpeechPages[i - 1]?.event;
+            const pictureChanged = galPresentation.cgKeyOf(frame) !== galPresentation.cgKeyOf(prev);
+            if (!i || eventBoundary || pictureChanged || frame?.scene !== prev?.scene || used + cost > budget) {
+                pages.push({first:i,last:i});
+                used = cost;
+            } else {
+                pages[pages.length-1].last = i;
+                used += cost;
+            }
+        });
+    } finally { probe.remove(); }
+    portraitSpread = {source:storyPages, geometry, pages};
+    return pages;
+}
 function updateStoryDisplay() {
     if (typeof stageStory !== 'undefined' && stageStory.beforeDisplay()) return;
     const storyElement = document.getElementById('story-text');
@@ -1216,6 +1263,10 @@ function updateStoryDisplay() {
     // GameMode 0 演出中：图层由 galPresentation 维护，这里不清、只同步页码；goto 内部按 G19 判定是否播翻页纸
     const stageReading = typeof stageStory !== 'undefined' && stageStory.reading();
     const readingLease = typeof presentationAdapter !== 'undefined' && presentationAdapter.blocksOriginal();
+    const spreads = layoutPortraitSpread(storyElement, storyWrapper);
+    const pageIndex = spreads ? spreads.findIndex(p => p.first <= currentPage && p.last >= currentPage) : currentPage;
+    const spread = spreads?.[pageIndex];
+    const pageCount = spreads?.length ?? storyPages.length;
     const galPlaying = GameMode === 0 && galPresentation.isPlaying();
     if (!readingLease && galPlaying) {
         galPresentation.goto(currentPage);
@@ -1288,7 +1339,7 @@ function updateStoryDisplay() {
         }
     } else {
         // 分页模式
-        storyElement.innerHTML = storyPages[currentPage] || '';
+        storyElement.innerHTML = spread ? storyPages.slice(spread.first, spread.last + 1).join('') : storyPages[currentPage] || '';
         storyElement.classList.remove('expanded');
         if (expandBtn) expandBtn.innerHTML = '▼ 展开全文';
         // 分页态隐藏历史页码输入框/跳转按钮
@@ -1305,7 +1356,7 @@ function updateStoryDisplay() {
         
         // GameMode 0 且本轮有演出帧：正文中间 1/3 点击 = 进入 GAL 演出（G2），单页时也要挂点击
         const galEnterable = GameMode === 0 && Array.isArray(slgModeData) && slgModeData.length > 0;
-        const multiPage = storyPages.length > 1;
+        const multiPage = pageCount > 1;
         // 翻页控件逻辑
         if (multiPage || galEnterable) {
             if (storyWrapper) storyWrapper.style.cursor = 'pointer';
@@ -1334,12 +1385,12 @@ function updateStoryDisplay() {
             if (pageIndicator) {
                 pageIndicator.style.display = 'flex';
                 pageIndicator.innerHTML = '';
-                for (let i = 0; i < storyPages.length; i++) {
+                for (let i = 0; i < pageCount; i++) {
                     const dot = document.createElement('span');
-                    dot.className = 'page-dot' + (i === currentPage ? ' active' : '');
+                    dot.className = 'page-dot' + (i === pageIndex ? ' active' : '');
                     dot.onclick = (e) => {
                         e.stopPropagation();
-                        doGoToPage(i);
+                        doGoToPage(spreads ? spreads[i].first : i, !!spreads);
                     };
                     pageIndicator.appendChild(dot);
                 }
@@ -1347,11 +1398,11 @@ function updateStoryDisplay() {
             
             if (prevBtn) {
                 prevBtn.style.display = 'block';
-                prevBtn.disabled = currentPage === 0;
+                prevBtn.disabled = pageIndex === 0;
             }
             if (nextBtn) {
                 nextBtn.style.display = 'block';
-                nextBtn.disabled = currentPage === storyPages.length - 1;
+                nextBtn.disabled = pageIndex === pageCount - 1;
             }
         } else {
             if (!galEnterable) {
@@ -1407,7 +1458,7 @@ function updateStoryDisplay() {
 
         const shouldShowByMode = stageReading ? isStoryExpanded && storyHistoryOffset === 0 : isStoryExpanded
             ? (hasBattle || hasRandom || hasSqChoice)
-            : ((storyPages && storyPages.length > 0) && currentPage === storyPages.length - 1 && (hasBattle || hasRandom || hasSqChoice));
+            : ((storyPages && storyPages.length > 0) && (spread?.last ?? currentPage) === storyPages.length - 1 && (hasBattle || hasRandom || hasSqChoice));
 
         if (randomContainer) {
             randomContainer.classList.toggle('show', shouldShowByMode && hasRandom);
@@ -1443,7 +1494,7 @@ function updateStoryDisplay() {
     } catch (e) {}
     
     if (typeof speechPlaybackUI !== 'undefined') speechPlaybackUI.render(storyElement, {
-        source:currentStoryText, pages:storySpeechPages, pageIndex:currentPage, expanded:isStoryExpanded, historyOffset:storyHistoryOffset
+        source:currentStoryText, pages:storySpeechPages, pageIndex:currentPage, spread, expanded:isStoryExpanded, historyOffset:storyHistoryOffset
     });
     if (typeof stageStory !== 'undefined') stageStory.sync();
     storyElement.style.opacity = '0';
@@ -1653,17 +1704,26 @@ function updateSideQuestStatusBar() {
 }
 
 // 翻页函数（注意函数名改为doXXX避免冲突）
-function doGoToPage(pageNum) {
+function doGoToPage(pageNum, stayInOperation = false) {
     if (pageNum >= 0 && pageNum < storyPages.length) {
         if (pageNum !== currentPage && typeof speechService !== 'undefined') speechService.stop();
         currentPage = pageNum;
         // GameMode 0 且本轮有演出帧：翻页（正文左右 1/3 / 箭头 / 页码点）即进入演出；已在演出中则 enter 退化为 goto，
         // 展开态不响应。事件描述页越界由控制器 clamp 到末帧。生成中只翻正文、不进演出。
-        if (GameMode === 0 && !isStoryExpanded && Array.isArray(slgModeData) && slgModeData.length > 0 && !_turnBusy()) {
+        if (!stayInOperation && GameMode === 0 && !isStoryExpanded && Array.isArray(slgModeData) && slgModeData.length > 0 && !_turnBusy()) {
             galPresentation.enter({ source: 'page', pageIndex: Math.min(currentPage, slgModeData.length - 1), curtain: true });
         }
         updateStoryDisplay();
     }
+}
+
+function stepStoryPage(direction) {
+    const el = document.getElementById('story-text');
+    const pages = layoutPortraitSpread(el, el.parentElement);
+    if (!pages) return doGoToPage(currentPage + direction);
+    const at = pages.findIndex(p => p.first <= currentPage && p.last >= currentPage);
+    const next = pages[at + direction];
+    if (next) doGoToPage(next.first, true);
 }
 
 function doPrevPage() {
@@ -1677,7 +1737,7 @@ function doPrevPage() {
         }
         return;
     }
-    doGoToPage(currentPage - 1);
+    stepStoryPage(-1);
 }
 
 function doNextPage() {
@@ -1690,7 +1750,7 @@ function doNextPage() {
         }
         return;
     }
-    doGoToPage(currentPage + 1);
+    stepStoryPage(1);
 }
 
 // 切换展开/收起

@@ -184,6 +184,7 @@ var speechReplay = (function () {
             )
                 return null;
             plan = await speechPlan.fromMainText(saved.rawSource, characters, {
+                expectedSourceHash: saved.sourceHash,
                 finishReason: saved.finishReason,
             });
             if (

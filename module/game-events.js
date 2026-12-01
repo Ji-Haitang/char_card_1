@@ -207,6 +207,21 @@ function hideBattleEvent() {
     battleEvent = 0;
 }
 
+// 战前避开只结束本次相遇；开战后的胜、败、退出才结束接单。
+function leaveBountyEncounter(battleSettled) {
+    if (battleSettled) {
+        activeBounty = null;
+        lastBountyAcceptWeek = currentWeek;
+    }
+    currentBattleType = null;
+    currentBattleReward = null;
+    hideBattleEvent();
+    hideRandomEvent();
+    inputEnable = 1;
+    syncGameDataFromVariables();
+    updateFreeActionInputState();
+}
+
 // 应用战斗奖励
 function applyBattleReward(reward) {
     if (!reward) return;
@@ -758,6 +773,9 @@ function setupMessageListeners() {
             showModal(message);
         }
         else if (event.data.type === 'battle-exit') {
+            // 关闭的战场已经交还控制权；迟到的重复回执不能消耗下一张事件卡。
+            const battleModal = document.getElementById('battle-modal');
+            if (battleModal.style.display === 'none') return;
             // 战斗结束：恢复战斗前的BGM（SR 链路因 bgmManager 未定义而自动跳过）
             if (typeof bgmManager !== 'undefined' && typeof bgmManager.onBattleEnd === 'function') {
                 bgmManager.onBattleEnd();
@@ -956,13 +974,9 @@ function setupMessageListeners() {
                         dropText = `获得掉落：${dropResult.itemName}`;
                     }
 
-                    activeBounty = null;
-                    lastBountyAcceptWeek = currentWeek;  // 兜底：战斗跨周结算时按结算周记额度
-                    currentBattleType = null;
+                    leaveBountyEncounter(true);
                     checkAllValueRanges();
                     updateAllDisplays();
-                    syncGameDataFromVariables();
-                    hideBattleEvent();
 
                     const reportSettled = await handleMessageOutput(
                         `时间：第${_boYear}年第${_boMonth}月第${_boWeek}周<br>` +
@@ -977,11 +991,7 @@ function setupMessageListeners() {
                     }
                 } else if (result === 'defeat' || result === 'quit') {
                     // 悬赏失败/放弃：清空任务，不可重复挑战
-                    activeBounty = null;
-                    lastBountyAcceptWeek = currentWeek;  // 兜底：战斗跨周结算时按结算周记额度
-                    currentBattleType = null;
-                    syncGameDataFromVariables();
-                    hideBattleEvent();
+                    leaveBountyEncounter(true);
                     await handleMessageOutput(
                         `时间：第${_boYear}年第${_boMonth}月第${_boWeek}周<br>` +
                         `季节：${_boSeason}<br>` +
@@ -989,6 +999,8 @@ function setupMessageListeners() {
                         `悬赏目标：${_bountyEnemyName}<br>` +
                         `战斗结果: ${result === 'quit' ? '放弃战斗' : '落败，悬赏目标逃脱'}`);
                 }
+                // 战报可能带来新的待办；不再清理下一场的来源和报酬。
+                return;
             } else if (currentBattleType === 'sidequest') {
                 // 支线战斗结算：推进由 sideQuestService.settleBattle 确定性完成
                 // （victory→winNext，defeat/quit→loseNext，对齐 bounty 口径）

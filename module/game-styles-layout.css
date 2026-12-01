@@ -499,7 +499,19 @@ body.ui-style-ancient .story-expand-bar .story-history-page-input {
  * ============================================================ */
 body.layout-landscape { height:100%;overflow:hidden }
 body.layout-landscape .container { position:fixed;inset:var(--stage-top,0) 0 auto;height:var(--stage-height,100dvh);display:flex;align-items:center;justify-content:center;background:#080909;overflow:hidden }
-body.layout-landscape .viewport-wrapper { flex:0 0 auto;width:min(100vw,calc(var(--stage-height,100dvh) * 16 / 9));height:min(var(--stage-height,100dvh),calc(100vw * 9 / 16));max-width:none;margin:0;overflow:hidden }
+body.layout-landscape .viewport-wrapper {
+    flex: 0 0 auto;
+    width: min(100vw, calc(var(--stage-layout-height, 100dvh) * 16 / 9));
+    height: min(var(--stage-layout-height, 100dvh), calc(100vw * 9 / 16));
+    max-width: none;
+    margin: 0;
+    overflow: hidden;
+}
+/* 外层裁切键盘遮住的部分，画面仍留在键盘弹出前的位置。 */
+body.layout-landscape.stage-reading:has(.stage-editing) .viewport-wrapper {
+    align-self: flex-start;
+    margin-top: calc(var(--stage-layout-top, 0px) - var(--stage-top, 0px));
+}
 body.layout-landscape .viewport { width:100%;height:100%;margin:0;aspect-ratio:16 / 9 }
 body.layout-landscape .container > .story-area { display:none }
 

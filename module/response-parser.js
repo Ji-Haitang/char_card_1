@@ -67,13 +67,13 @@ var responseParser = (function() {
             return text.substring(contentStart).trim();
         }
 
-        // 回退策略：原有逻辑（兼容无 <MAIN_TEXT> 标签的旧格式）
-        var match = text.match(/[#*\u4e00-\u9fff\u3400-\u4dbf][^<]*/);
-        if (!match) return '';
-        var startIndex = text.indexOf(match[0]);
-        var endIndex = text.indexOf('<', startIndex);
-        var mainText = endIndex > -1 ? text.substring(startIndex, endIndex) : text.substring(startIndex);
-        return mainText.trim();
+        // 旧格式直接写正文，再接摘要与旁注。只读前缀，避免在幕后字段内寻找正文起点。
+        var legacyText = text.replace(/^<\s*slg[\s_]*mode\s*>/i, '');
+        var tagStart = legacyText.indexOf('<');
+        if (tagStart >= 0) {
+            legacyText = legacyText.slice(0, tagStart);
+        }
+        return legacyText.trim();
     }
 
     /**
@@ -120,16 +120,32 @@ var responseParser = (function() {
         return summaries;
     }
 
+    function findClosedSideNote(text) {
+        // 正文和摘要可以引用完整旁注示例。整块跳过，结算只读取独立且闭合的旁注。
+        var blockTag = /<[\s_]*(\/?)[\s_]*(main[\s_]*text|summary|side[\s_]*note)[\s_]*>/gi;
+        var activeBlock = '';
+        var contentStart = 0;
+        var match;
+        while ((match = blockTag.exec(text)) !== null) {
+            var name = match[2].replace(/[\s_]/g, '').toUpperCase();
+            if (!activeBlock && !match[1]) {
+                activeBlock = name;
+                contentStart = blockTag.lastIndex;
+            } else if (activeBlock === name && match[1]) {
+                if (name === 'SIDENOTE') {
+                    return text.slice(contentStart, match.index);
+                }
+                activeBlock = '';
+            }
+        }
+        return '';
+    }
+
     function extractSideNoteJson(text) {
-        text = removeThinkingContent(text);
-        if (!text) return null;
-        // 先提取 <SIDE_NOTE> 标签内的内容，避免被 MAIN_TEXT/SUMMARY 中的 { 干扰
-        var sideNoteMatch = text.match(/<[\s_]*[Ss][Ii][Dd][Ee][\s_]*[Nn][Oo][Tt][Ee][\s_]*>([\s\S]*?)(?:<[\s_]*\/[\s_]*[Ss][Ii][Dd][Ee][\s_]*[Nn][Oo][Tt][Ee][\s_]*>|$)/);
-        var searchText = sideNoteMatch ? sideNoteMatch[1] : text;
-        var jsonStartIndex = searchText.indexOf('{');
-        if (jsonStartIndex === -1) return null;
-        var jsonEndIndex = searchText.indexOf('<', jsonStartIndex);
-        var jsonText = jsonEndIndex > -1 ? searchText.substring(jsonStartIndex, jsonEndIndex) : searchText.substring(jsonStartIndex);
+        var sideNote = findClosedSideNote(removeThinkingContent(text));
+        var jsonStartIndex = sideNote.indexOf('{');
+        if (jsonStartIndex < 0) return null;
+        var jsonText = sideNote.slice(jsonStartIndex);
         // 修复 LLM 输出中文弯引号的问题：将中文对话引号替换为单引号，避免破坏 JSON 字符串结构
         // 注意：不能替换为 ASCII 双引号，否则会截断 JSON 字符串中的对话内容
         jsonText = jsonText.replace(/[\u201c\u201d\u2018\u2019]/g, "'");

@@ -4,24 +4,37 @@ var speechRoundUI = (function () {
     function owner() {
         return mediaContext.workspaceId();
     }
-    async function mount(root, workspaceId, current) {
+    async function mount(root, workspaceId, current, showAdvanced) {
         if (!root) return;
         root.textContent = '读取整轮朗读…';
         try {
-            var prefs = await speechRound.preferences(workspaceId),
-                draft = await speechRound.load(workspaceId);
+            const inGame = typeof pipeline !== 'undefined';
+            let prefs = await speechRound.preferences(workspaceId);
+            const draft = await speechRound.load(workspaceId);
             current();
             if (!root.isConnected) return;
             root.innerHTML =
-                '<h4>Fish 整轮朗读（横屏阅卷）</h4><p>同一主回复标记每段归属，声音准备完成后按原回合流程提交并展示。每轮按已绑定 NPC 的台词总字数计算预算；旁白、玩家和未绑定角色保留文字，不朗读。</p>' +
-                '<label><input type="checkbox" id="sr-enabled"> 后续正文启用整轮朗读</label><button type="button" class="modal-btn" id="sr-save">保存整轮选择</button>' +
+                '<label><input type="checkbox" id="sr-enabled"> 启用配音</label>' +
+                '<div id="sr-options" hidden><label>配音方式 <select id="sr-mode"><option value="round">整轮配音</option><option value="single">仅标记单句，手动试听</option></select></label>' +
+                '<label id="sr-target-label">测试角色 <select id="sr-target"></select></label></div>' +
                 '<p id="sr-status" role="status"></p><div id="sr-pending" hidden><p id="sr-description"></p><p id="sr-error"></p>' +
                 '<button type="button" class="modal-btn" id="sr-resume">继续准备</button><button type="button" class="modal-btn" id="sr-silent">本轮无声继续</button><button type="button" class="modal-btn" id="sr-discard">放弃待办</button></div>';
             var $ = function (id) {
                 return root.querySelector('#' + id);
             };
-            $('sr-enabled').checked = prefs.enabled;
-            const lastRound=storageService.loadUIConversation().filter(m=>m.role==='assistant').at(-1)?.roundSpeech;
+            for (const [id, npc] of Object.entries(npcs)) {
+                if (id !== 'USER') $('sr-target').add(new Option(npc.name, id));
+            }
+            function displayPreferences() {
+                $('sr-enabled').checked = prefs.enabled;
+                $('sr-options').hidden = !prefs.enabled;
+                $('sr-mode').value = prefs.mode;
+                $('sr-target-label').hidden = prefs.mode !== 'single';
+                if (prefs.targetNpcId) $('sr-target').value = prefs.targetNpcId;
+                showAdvanced(prefs.enabled);
+            }
+            displayPreferences();
+            const lastRound=inGame && storageService.loadUIConversation().filter(m=>m.role==='assistant').at(-1)?.roundSpeech;
             if(lastRound?.voiceFailures?.length){
                 const failed=lastRound.voiceFailures[0];
                 $('sr-status').textContent=failed.reason==='missing-reference'
@@ -34,29 +47,41 @@ var speechRoundUI = (function () {
                     throw new Error('工作区或设置页已经切换');
                 if (mediaContext.isBusy()) throw new Error('请先完成或停止当前准备');
             }
-            $('sr-save').onclick = async function () {
+            async function changePreferences() {
+                const toggle = $('sr-enabled');
+                const mode = $('sr-mode');
+                const target = $('sr-target');
+                toggle.disabled = true;
+                mode.disabled = true;
+                target.disabled = true;
                 try {
                     available();
-                    var enabled = $('sr-enabled').checked;
-                    if (
-                        enabled &&
-                        !prefs.enabled &&
-                        !confirm(
-                            '开启后，后续每轮会使用当前选择的 Fish 模型为已绑定NPC生成语音，按实际发送的台词＋表现描述UTF-8字节计费；本轮字数预算不等于费用上限。确认开启？',
-                        )
-                    ) {
-                        $('sr-enabled').checked = false;
-                        return;
+                    if (toggle.checked && mode.value === 'round' && (!prefs.enabled || prefs.mode !== 'round')) {
+                        if (!confirm('开启整轮配音后，后续正文会使用已保存的 Fish 配置生成角色语音，并按发送字节计费。确认开启？')) return;
                     }
-                    prefs = await speechRound.savePreferences({ enabled: enabled }, workspaceId);
+                    prefs = await speechRound.savePreferences({
+                        enabled: toggle.checked,
+                        mode: mode.value,
+                        targetNpcId: target.value,
+                    }, workspaceId);
                     current();
-                    $('sr-status').textContent = enabled
-                        ? '已开启后续整轮朗读；现有正文不补生成。'
-                        : '已关闭后续整轮朗读；已有待办仍可明确处理。';
+                    $('sr-status').textContent = '已保存，下次生成正文时生效。';
                 } catch (error) {
                     if (root.isConnected) $('sr-status').textContent = error.message;
+                } finally {
+                    displayPreferences();
+                    toggle.disabled = false;
+                    mode.disabled = false;
+                    target.disabled = false;
                 }
-            };
+            }
+            $('sr-enabled').onchange = changePreferences;
+            $('sr-mode').onchange = changePreferences;
+            $('sr-target').onchange = changePreferences;
+            if (!inGame && speechRound.pending(draft)) {
+                $('sr-status').textContent = '有一轮正文待处理，进入游戏后可在此继续或无声发布。';
+                return;
+            }
             if (speechRound.pending(draft)) {
                 var phases = {
                     draft: '待处理',
@@ -115,7 +140,7 @@ var speechRoundUI = (function () {
                                 options.adoptSettings = captured.fingerprint;
                             }
                         }
-                        if (typeof closeGameSettings === 'function') closeGameSettings();
+                        closeConfigModal();
                         await pipeline.resumeRoundSpeech(draft.id, options);
                     } catch (error) {
                         if (root.isConnected && root.getClientRects().length) {
@@ -145,7 +170,7 @@ var speechRoundUI = (function () {
                             return;
                         await speechRound.discard(draft.id);
                         current();
-                        await mount(root, workspaceId, current);
+                        await mount(root, workspaceId, current, showAdvanced);
                     } catch (error) {
                         if (root.isConnected) $('sr-status').textContent = error.message;
                     }
@@ -280,8 +305,6 @@ var speechSingleTest = (function () {
         node.innerHTML =
             '<div class="modal-content" style="max-width:720px;text-align:left"><h3>单句语音测试</h3>' +
             '<p>生成当前正文中所选NPC的第一条已标注台词，使用主回复提供的归属与表现描述。</p>' +
-            '<p><label><input id="sst-enabled" type="checkbox">让后续主回复附单句测试标记</label></p>' +
-            '<p><label>测试角色 <select id="sst-npc"></select></label> <button type="button" id="sst-save">保存测试选择（不联网）</button></p>' +
             '<p>连接与声线在“语音配置”保存。使用当前选择的 Fish 模型，简短表现描述随台词发送；本机录音可直接回放。</p>' +
             '<p>测试录音也占用最近10条本机缓存。停止不保证服务端取消或退款。</p>' +
             '<p id="sst-line"></p><p id="sst-emotion"></p><p id="sst-status" role="status">读取当前正文…</p>' +
@@ -301,12 +324,6 @@ var speechSingleTest = (function () {
             status = $('sst-status'),
             busy = false,
             selection = null;
-        chars().forEach(function (c) {
-            var option = document.createElement('option');
-            option.value = c.id;
-            option.textContent = c.name;
-            $('sst-npc').appendChild(option);
-        });
         function current(requireView) {
             if (
                 !node.isConnected ||
@@ -367,30 +384,15 @@ var speechSingleTest = (function () {
                 close();
             }
         });
-        $('sst-save').onclick = async function () {
-            try {
-                current(false);
-                var setting = {
-                    provider: 'fish-drama3',
-                    enabled: $('sst-enabled').checked,
-                    targetNpcId: $('sst-npc').value,
-                };
-                await speechStore.setSetting('single-test:' + workspaceId, setting);
-                current(false);
-                status.textContent = '已保存。只影响后续主回复，不重发当前正文或自动合成。';
-            } catch (e) {
-                error(e);
-            }
-        };
         function planForOne() {
-            return { sourceHash: selection.plan.sourceHash, units: [selection.unit], issues: [] };
+            return { sourceHash: selection.plan.sourceHash, units: [selection.unit], issues: [], nsfwScene: record.singleSpeech.nsfwScene === true };
         }
         async function loadSelection() {
             if (typeof storyHistoryOffset !== 'undefined' && storyHistoryOffset > 0)
                 throw new Error('本小节只测试最新正文，请先返回最新记录');
             if (!record || !record.singleSpeech || record.content !== currentStoryText)
                 throw new Error(
-                    '当前没有已提交的单句测试记录。先保存测试选择，再通过原行动入口生成新正文。',
+                    '当前没有已提交的单句测试记录。在 AI 配置中选择单句模式和角色，再生成新正文。',
                 );
             if (
                 storageService.loadUIConversation().filter(function (m) {
@@ -406,6 +408,7 @@ var speechSingleTest = (function () {
             )
                 throw new Error('本轮没有正常完成标志，未允许语音请求');
             var plan = await speechPlan.fromMainText(saved.rawSource, chars(), {
+                expectedSourceHash: saved.sourceHash,
                 finishReason: saved.finishReason,
             });
             current(true);
@@ -429,10 +432,10 @@ var speechSingleTest = (function () {
                 throw new Error('本小节只测试不超过240字的一条台词，不截断或拆成额外请求');
             const savedConfig = await speechService.getConfig(workspaceId);
             current(true);
-            const model = savedConfig.provider.model ?? 'drama-3';
+            const model = speechDrama3.modelForDirection(savedConfig.provider, unit.emotion, saved.nsfwScene);
             selection = { plan, unit, model, turnId: speechReplay.singleTurnId(record.id, model) };
             $('sst-line').textContent = `${npcs[unit.speakerId].name}（${model}）：${unit.text}`;
-            var cost = speechDrama3.estimate(unit.text, unit.emotion || '', Date.now(), savedConfig.provider.model);
+            var cost = speechDrama3.estimate(unit.text, unit.emotion || '', Date.now(), model);
             $('sst-emotion').textContent =
                 '表现描述：' +
                 unit.emotion +
@@ -500,9 +503,13 @@ var speechSingleTest = (function () {
                 $('sst-generate').disabled = true;
                 $('sst-play').disabled = true;
                 status.textContent = '正在处理这一句，不会自动重试…';
+                // 试听窗口可能早于另一个页面的关闭操作；发起付费请求前重读总开关。
+                const preferences = await speechRound.preferences(workspaceId);
+                current(true);
+                if (!preferences.enabled) throw new Error('配音已关闭，可回听本机录音。');
                 var settings = await speechService.getConfig(workspaceId);
                 current(true);
-                if ((settings.provider.model ?? 'drama-3') !== selection.model) {
+                if (speechDrama3.modelForDirection(settings.provider, selection.unit.emotion, record.singleSpeech.nsfwScene) !== selection.model) {
                     throw new Error('配音模型已更改，请重新打开单句测试再试听。');
                 }
                 if (!settings.voices?.[selection.unit.speakerId]?.speakerId)
@@ -532,18 +539,12 @@ var speechSingleTest = (function () {
             }
         };
         try {
-            var setting = await speechStore.getSetting('single-test:' + workspaceId);
-            current(false);
-            $('sst-enabled').checked =
-                setting?.enabled === true && setting?.provider === 'fish-drama3';
-            if (setting?.targetNpcId && npcs[setting.targetNpcId])
-                $('sst-npc').value = setting.targetNpcId;
             await loadSelection();
         } catch (e) {
             error(e);
         }
         if (node.isConnected && ticket === generation && owner() === workspaceId)
-            $('sst-enabled').focus();
+            $('sst-close').focus();
     }
     function invalidate() {
         if (checkView) checkView(false);
@@ -559,7 +560,7 @@ var speechSingleTest = (function () {
 var speechUI = (function () {
     'use strict';
     var serial = 0;
-    async function render(root) {
+    async function render(root, onDirtyChange) {
         if (!root) return;
         var ticket = ++serial,
             workspaceId = speechService.workspaceId(),
@@ -582,17 +583,22 @@ var speechUI = (function () {
             root.innerHTML =
                 '<style>#speech-panel-root form label{display:block;margin-bottom:6px}#speech-panel-root input:not([type=checkbox]),#speech-panel-root select,#speech-panel-root textarea{box-sizing:border-box;max-width:100%;width:100%}#speech-panel-root fieldset{min-width:0;margin:10px 0}#speech-panel-root .speech-voice-row{display:grid;grid-template-columns:minmax(0,1fr) 55px;gap:8px}#speech-panel-root p{overflow-wrap:anywhere}</style>' +
                 '<p class="gs-section-desc">Fish 配音：主回复同次提供台词归属与简短表现描述。整轮朗读默认关闭；连接与参考保存于本机，声音按相应按钮或开关生成。</p>' +
-                '<form id="speech-config-form" autocomplete="off"><label>Fish API Key <input name="apiKey" type="password" autocomplete="new-password"></label>' +
+                '<div id="speech-round-controls"></div><form id="speech-config-form" autocomplete="off"><label>Fish API Key <input name="apiKey" type="password" autocomplete="new-password"></label>' +
                 '<label>语速（0.5～2，默认1）<input name="speed" type="number" min="0.5" max="2" step="0.05"></label>' +
                 `<label>配音模型<select name="model">${modelOptions}</select></label>` +
+                '<div id="speech-route-option"><label><input id="speech-scene-d3" name="sceneD3" type="checkbox">亲密指导开启时整轮使用 Drama 3（含暧昧 BGM 触发）；其余回合仅明显情绪对白切换，愤怒除外。按实际模型计费。</label></div>' +
                 '<p>音频：MP3 / 44.1kHz。Fish Key保存在本机，合成使用当前玩家的账户。</p><p id="speech-connection-status" role="status"></p><p id="speech-price"></p>' +
-                '<h4>Fish声线 → 游戏角色</h4><p class="gs-section-desc">已预设14个公开声线ID，可按角色调整。留空取消该角色绑定；实际音色可用性以Fish返回为准。</p><div id="speech-voices"></div>' +
-                '<p><button type="submit" class="modal-btn">保存配置</button> <button type="button" id="speech-check" class="modal-btn">本地校验</button></p></form>' +
+                '<p><button type="submit" class="modal-btn">保存语音配置</button></p><p id="speech-status" role="status"></p>' +
+                '<div data-speech-advanced hidden><header class="speech-voice-heading"><h4>角色声线</h4><button id="speech-restore" type="button" class="modal-btn">恢复默认声线</button></header>' +
+                '<dialog id="speech-restore-dialog" aria-labelledby="speech-restore-title" aria-describedby="speech-restore-note"><strong id="speech-restore-title">恢复默认声线？</strong><p id="speech-restore-note">将本工作区的 14 个预设角色恢复为默认声线并立即保存。其他角色、配音设置和已有录音保持不变。</p><div class="speech-restore-actions"><button type="button" class="modal-btn" data-cancel autofocus>取消</button><button type="button" class="modal-btn" data-restore>确认恢复</button></div></dialog>' +
+                '<p class="gs-section-desc">已预设14个公开声线ID，可按角色调整。留空取消该角色绑定；实际音色可用性以Fish返回为准。</p><div id="speech-voices"></div>' +
+                '<p><button type="button" id="speech-check" class="modal-btn">本地校验</button></p></div></form><div data-speech-advanced hidden>' +
                 '<details><summary>高级：绑定本地参考音频</summary><p>可改用WAV/MP3/FLAC参考（≤10MiB），建议10～30秒干净语音，必须填写准确转录。仅本机保存；合成时才向Fish发送此参考。</p>' +
                 '<label>角色 <select id="speech-reference-npc"></select></label><label>参考音频 <input id="speech-reference-file" type="file" accept="audio/wav,audio/mpeg,audio/flac,.wav,.mp3,.flac"></label>' +
                 '<label>准确转录 <textarea id="speech-reference-text" rows="3"></textarea></label><button id="speech-reference-save" type="button" class="modal-btn">本机保存参考绑定</button></details>' +
-                '<p id="speech-status" role="status"></p><hr><p id="speech-cache-status"></p><button type="button" id="speech-clear" class="modal-btn">清除本机语音</button><hr><div id="speech-round-controls"></div>';
+                '<hr><p id="speech-cache-status"></p><button type="button" id="speech-clear" class="modal-btn">清除本机语音</button> <button type="button" class="modal-btn" id="speech-single-open">单句试听</button></div>';
             function showPrice() {
+                root.querySelector('#speech-route-option').hidden = field('model').value !== 's2.1-pro';
                 const quote = speechDrama3.estimate('示例', '', Date.now(), field('model').value);
                 root.querySelector('#speech-price').textContent = `台词及语气提示按 UTF-8 字节估算：$${quote.usdPerMillionBytes}/百万字节。` +
                     (quote.promotional ? `活动至2026-12-01 08:00 UTC，之后标准价 $${quote.standardUsdPerMillionBytes}。` : '');
@@ -602,6 +608,7 @@ var speechUI = (function () {
                     return form.elements.namedItem(name);
                 };
             field('model').value = settings.provider.model ?? speechDrama3.model;
+            field('sceneD3').checked = settings.provider.sceneD3 === true;
             field('model').onchange = showPrice;
             showPrice();
             field('apiKey').value = settings.provider.apiKey || '';
@@ -641,6 +648,34 @@ var speechUI = (function () {
                     referenceSelect.append(option);
                 });
             var status = root.querySelector('#speech-status');
+            const restoreButton = root.querySelector('#speech-restore');
+            const restoreDialog = root.querySelector('#speech-restore-dialog');
+            const confirmRestore = restoreDialog.querySelector('[data-restore]');
+            restoreButton.onclick = () => restoreDialog.showModal();
+            restoreDialog.querySelector('[data-cancel]').onclick = () => restoreDialog.close();
+            restoreDialog.onclose = () => restoreButton.focus();
+            confirmRestore.onclick = async function restoreDefaultVoices() {
+                confirmRestore.disabled = true;
+                try {
+                    current();
+                    const voices = speechVoiceDefaults.create();
+                    // 单独保存默认绑定，不提交表单里尚未保存的模型、密钥和语速。
+                    settings = await speechService.saveConfig({ voices }, workspaceId);
+                    current();
+                    for (const row of voiceInputs) {
+                        const binding = voices[row.id];
+                        if (!binding) continue;
+                        row.voice.value = binding.speakerId;
+                        row.version.value = binding.version;
+                    }
+                    status.textContent = '默认声线已恢复。';
+                } catch (error) {
+                    if (ticket === serial) status.textContent = error.message;
+                } finally {
+                    confirmRestore.disabled = false;
+                    restoreDialog.close();
+                }
+            };
             function values() {
                 current();
                 var next = {
@@ -649,9 +684,11 @@ var speechUI = (function () {
                         apiKey: field('apiKey').value.trim(),
                         speed: Number(field('speed').value),
                         model: field('model').value,
+                        sceneD3: field('model').value === 's2.1-pro' && field('sceneD3').checked,
                     },
                     voices: {},
                 };
+                if (voicesRoot.closest('[data-speech-advanced]').hidden) return next;
                 voiceInputs.forEach(function (row) {
                     var id = row.voice.value.trim(),
                         old = settings.voices?.[row.id];
@@ -665,12 +702,16 @@ var speechUI = (function () {
                 });
                 return next;
             }
+            form.oninput = function () {
+                if (onDirtyChange) onDirtyChange(true);
+            };
             form.onsubmit = async function (event) {
                 event.preventDefault();
                 try {
                     settings = await speechService.saveConfig(values(), workspaceId);
                     current();
-                    status.textContent = '配音模型和声线配置已保存到本机；请在下方单独确认启用朗读。';
+                    if (onDirtyChange) onDirtyChange(false);
+                    status.textContent = '配音模型和声线配置已保存到本机。';
                 } catch (e) {
                     if (ticket === serial) status.textContent = e.message;
                 }
@@ -747,11 +788,20 @@ var speechUI = (function () {
                     if (ticket === serial) status.textContent = e.message;
                 }
             };
+            const singleButton = root.querySelector('#speech-single-open');
+            singleButton.hidden = typeof pipeline === 'undefined';
+            singleButton.onclick = speechSingleTest.open;
+            function showAdvanced(enabled) {
+                for (const panel of root.querySelectorAll('[data-speech-advanced]')) {
+                    panel.hidden = !enabled;
+                }
+            }
             if (typeof speechRoundUI !== 'undefined')
                 await speechRoundUI.mount(
                     root.querySelector('#speech-round-controls'),
                     workspaceId,
                     current,
+                    showAdvanced,
                 );
         } catch (error) {
             if (ticket === serial) root.textContent = '语音设置读取失败：' + error.message;

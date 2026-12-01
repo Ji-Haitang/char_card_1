@@ -58,9 +58,22 @@ var speechRound = (function () {
         return 'round-draft:' + workspaceId;
     }
     async function preferences(workspaceId) {
-        var v = await speechStore.getSetting('round-speech:' + (workspaceId || owner()));
+        workspaceId = workspaceId || owner();
+        const stored = await speechStore.getSetting('round-speech:' + workspaceId);
+        // 旧版只启用单句的玩家保持手动试听，不能因迁移自动产生整轮费用。
+        let selected = stored;
+        let mode = stored?.mode || 'round';
+        if (!stored || (stored.version !== 3 && !stored.enabled)) {
+            const single = await speechStore.getSetting('single-test:' + workspaceId);
+            if (single?.enabled && single.provider === 'fish-drama3') {
+                selected = single;
+                mode = 'single';
+            }
+        }
         return {
-            enabled: !!(v && v.enabled === true && v.provider === 'fish-drama3'),
+            enabled: selected?.enabled === true && selected.provider === 'fish-drama3',
+            mode,
+            targetNpcId: selected?.targetNpcId || '',
             maxChars: MAX_CHARS,
             maxClips: MAX_CLIPS,
         };
@@ -68,10 +81,24 @@ var speechRound = (function () {
     async function savePreferences(value, workspaceId) {
         workspaceId = workspaceId || owner();
         check(workspaceId);
-        if (value.enabled === true) await settings(workspaceId);
+        const previous = await preferences(workspaceId);
+        const mode = value.mode ?? previous.mode;
+        const targetNpcId = value.targetNpcId ?? previous.targetNpcId;
+        if (mode !== 'round' && mode !== 'single') throw new Error('请选择配音方式');
+        if (value.enabled && mode === 'round') {
+            // 玩家先保存连接，再开启收费整轮；无声线时仍能进入配置，补齐角色绑定。
+            const config = await speechService.getConfig(workspaceId);
+            speechDrama3.normalizeConfig(config.provider);
+            speechTransport.endpoint();
+        }
+        if (value.enabled && mode === 'single' && (!npcs[targetNpcId] || targetNpcId === 'USER')) {
+            throw new Error('请选择已注册的单句测试角色');
+        }
         check(workspaceId);
         await speechStore.setSetting('round-speech:' + workspaceId, {
-            version: 2,
+            version: 3,
+            mode,
+            targetNpcId,
             provider: 'fish-drama3',
             enabled: value.enabled === true,
         });
@@ -102,16 +129,10 @@ var speechRound = (function () {
         config.enabled = true;
         return { settings: config, fingerprint: fingerprint };
     }
-    async function context(workspaceId) {
-        var prefs;
-        try {
-            prefs = await preferences(workspaceId);
-        } catch (_) {
-            check(workspaceId);
-            return null;
-        }
+    async function context(workspaceId, prefs) {
+        prefs = prefs || await preferences(workspaceId);
         check(workspaceId);
-        if (!prefs.enabled) return null;
+        if (!prefs.enabled || prefs.mode !== 'round') return null;
         var captured = await settings(workspaceId);
         return {
             version: 'round-v1',
@@ -206,6 +227,7 @@ var speechRound = (function () {
             maxChars: MAX_CHARS,
             maxClips: MAX_CLIPS,
             input: {
+                ...(ctx.nsfwScene ? { nsfwScene: true } : {}),
                 preprocessed: input.preprocessed,
                 rawText: input.rawText,
                 rawSource: input.rawSource,
@@ -296,6 +318,7 @@ var speechRound = (function () {
             check(draft.workspaceId, options.signal);
         }
         var plan = await speechRoundPlan.compile(draft.input.rawSource, characters(), {
+            expectedSourceHash: draft.plan.sourceHash,
             dialogueScope: draft.plan.dialogueScope,
             finishReason: draft.finishReason,
             readingPlan: draft.readingPlan,
@@ -348,7 +371,8 @@ var speechRound = (function () {
             error.batchHash=plan.planHash;
             throw error;
         }
-        plan.audioModel = captured.settings.provider.model ?? 'drama-3';
+        plan.nsfwScene = draft.input.nsfwScene === true;
+        plan.audioModel = await speechDrama3.recordingModel(captured.settings.provider, plan.units, plan.nsfwScene);
         draft = await update(draft, { phase: 'preparing', error: '' });
         check(draft.workspaceId, options.signal);
         if (plan.units.length){
@@ -417,6 +441,7 @@ var speechRound = (function () {
         )
             return null;
         var plan = await speechRoundPlan.compile(saved.rawSource, characters(), {
+            expectedSourceHash: saved.sourceHash,
             finishReason: saved.finishReason,
             dialogueScope: saved.dialogueScope,
             omittedVoices: saved.omittedVoices,
@@ -581,8 +606,8 @@ var speechTurn = (function () {
         if (!state.ready) return '正在读取本机声音待办，请稍后再行动；游戏设置仍可打开。';
         if (!state.pending) return '';
         return state.phase === 'committing'
-            ? '声音待办的提交状态待核对，请先到游戏设置 → 语音配置检查已发布状态，暂不能开始新行动。'
-            : '请先处理声音待办：在游戏设置 → 语音配置中继续准备、本轮无声继续或放弃待办，再进行新行动。';
+            ? '声音待办的提交状态待核对，请先到AI配置 → 语音配置检查已发布状态，暂不能开始新行动。'
+            : '请先处理声音待办：在AI配置 → 语音配置中继续准备、本轮无声继续或放弃待办，再进行新行动。';
     }
     function guardProgress() {
         var reason = progressReason();
@@ -605,34 +630,25 @@ var speechTurn = (function () {
         }
         if (speechRound.pending(pending))
             throw new Error('本机还有待发布的语音正文，请先在语音配置中处理');
-        var round = await speechRound.context(workspaceId),
-            single = null;
-        if (!round)
-            try {
-                single = await speechStore.getSetting('single-test:' + workspaceId);
-            } catch (_) {
-                single = null;
-            }
-        if (!mediaContext.isCurrent(context))
-            throw new DOMException('游戏上下文已变更', 'AbortError');
-        if (
-            !round &&
-            !(
-                single &&
-                single.provider === 'fish-drama3' &&
-                single.enabled === true &&
-                single.targetNpcId !== 'USER' &&
-                npcs[single.targetNpcId]
-            )
-        )
+        let prefs;
+        try {
+            prefs = await speechRound.preferences(workspaceId);
+        } catch (_) {
+            if (!mediaContext.isCurrent(context)) throw new DOMException('游戏上下文已变更', 'AbortError');
+            console.warn('[Speech] 本机语音设置暂不可读，本轮继续正文流程');
             return null;
+        }
+        if (!mediaContext.isCurrent(context)) throw new DOMException('游戏上下文已变更', 'AbortError');
+        if (!prefs.enabled) return null;
+        const round = await speechRound.context(workspaceId, prefs);
+        if (!mediaContext.isCurrent(context)) throw new DOMException('游戏上下文已变更', 'AbortError');
         var ctx = {
-            kind: round ? 'round' : 'single',
+            kind: prefs.mode,
             workspaceId: workspaceId,
             context: context,
             controller: new AbortController(),
             round: round,
-            targetNpcId: single && single.targetNpcId,
+            targetNpcId: prefs.targetNpcId,
             finishReason: null,
         };
         active = ctx;
@@ -648,8 +664,7 @@ var speechTurn = (function () {
             '本轮准备配音：用1至24字中文短句说明角色怎样把这句话说给对方听。',
             '日常交谈平实，试探、掩饰或情绪转折可写出一句内的变化，例如“问得很轻，最后一个字悬着等对方接话”。',
             '感叹号不等于喊叫，不堆情绪词，不改写台词凑字数。',
-            '若剧情明确正在发生性交或性刺激，只给正在参与该行为并开口的NPC在表现描述开头写“性爱中，”，再按当句写气息、停顿或克制程度，例如“性爱中，微微气喘，仍尽量平静”；',
-            '暧昧、调情、裸露、单纯接吻或同场旁观不得这样标注，不根据第五字段判定。',
+            '从双方有意撩拨开始到事后余韵结束，参与并开口的NPC按本句时刻选择一个阶段前缀：调情、诱惑、挑逗、欲迎还拒；前戏中、亲密前戏、欲望升温；性爱中、交合中、激情性爱、激烈性爱、快感强烈；接近高潮；正在高潮、达到高潮；高潮刚过、高潮后喘息；性爱后、事后温存、余韵中。前缀后只写可直接听到的语速、气息、停顿、颤声、哭腔或呻吟，不写身体动作。每句只选一个阶段，完整描述最多24字；旁观、打断或谈论他人时不用，不根据第五字段判定。',
             '归属沿用台本规则，不给世界书临时人物借用其他角色的声线。',
         ].join('');
     }
@@ -774,9 +789,10 @@ var speechTurn = (function () {
             var single = await singlePlan(parsed.mainText, ctx);
             return commit(preprocessed, rawText, isRegenerate, {
                 mainText: single.source,
-                singleSpeech: single,
+                singleSpeech: ctx.nsfwScene ? { ...single, nsfwScene: true } : single,
             });
         }
+        ctx.round.nsfwScene = ctx.nsfwScene;
         ctx.round.finishReason = ctx.finishReason;
         var clean = await speechPlan.fromMainText(parsed.mainText, speechRound.characters(), {roundProjection:true});
         assertContext(ctx);
@@ -785,7 +801,7 @@ var speechTurn = (function () {
             presentationPlan.captureCurrent(clean.source, 'committed', ''),
         );
         var plan = await speechRoundPlan.compile(parsed.mainText, speechRound.characters(), {
-            dialogueScope: 'quoted-lead-v1',
+            dialogueScope: 'quoted-lead-v2',
             finishReason: ctx.finishReason,
             readingPlan: reading,
             maxChars: ctx.round.maxChars,

@@ -1,3 +1,4 @@
+import { openAiConfig } from './speech-settings-actions.mjs';
 // End-to-end game commit with deterministic model/voice HTTP responses and real persistence/playback preparation.
 // Silence fixture: https://github.com/anars/blank-audio/blob/master/1-second-of-silence.mp3
 // ID3 metadata removed; 1224 MPEG bytes, SHA256 8833357c87a7ae5a38eb49572f112e89efdd5629cf494fbadf4032f0eb02125d.
@@ -23,7 +24,11 @@ try{
    renderMainText(source);storageService.replaceUIConversation([{id:'public-before',role:'assistant',content:source,createdAt:1}]);gameData.presentationCursor=null;applyLayoutMode(1);
    apiService.updateConfig({endpoint:'https://model.example/v1',apiKey:'PUBLIC_MAIN_KEY',model:'fixture-model',streamMode:'non-stream',toolOutputEnabled:kind==='tool-round',corsProxyEnabled:true,corsProxyUrl:'https://proxy.example/'});
    await speechService.saveConfig({provider:{kind:'fish-drama3',apiKey:'PUBLIC_FISH_KEY',speed:1},voices:{D:{kind:'fish-drama3',speakerId:'voice-D',version:'1'},M:{kind:'fish-drama3',speakerId:'voice-M',version:'1'}}});
-   await speechRound.savePreferences({enabled:kind.includes('round')});await speechStore.setSetting('single-test:main',{provider:'fish-drama3',enabled:kind==='single',targetNpcId:'D'});
+   await speechRound.savePreferences({
+        enabled: kind !== 'off',
+        mode: kind === 'single' ? 'single' : 'round',
+        targetNpcId: 'D',
+    });
    window.__mediaRun={main:0,voice:[],side:0,sideEntered:false,done:false,result:null,reply};
    const nativeFetch=window.fetch;
    window.fetch=async function(url,options){
@@ -81,7 +86,7 @@ try{
   assert.equal(await p.evaluate(()=>document.body.classList.contains('stage-turn-wait')),true);
   await p.evaluate(()=>__mediaRun.releaseSide());
   await p.waitForFunction(()=>!pipeline.isBusy()&&stageStory.reading());
-  const state=await p.evaluate(async()=>{const rows=storageService.loadUIConversation(),last=rows.filter(m=>m.role==='assistant').at(-1),draft=await speechRound.load(),promptText=String(__mediaRun.wireBody||'');return {nativeCalls:__mediaRun.nativeCalls||0,main:__mediaRun.main,mainKeyOK:__mediaRun.mainKeyOK,hasExtraInject:/本轮准备配音：|\[整轮台词标记 round-v1|\[单句语音测试格式/.test(promptText),hasFormatRule:promptText.includes('标记顺序: 段落正文【ID；说话语气】')&&promptText.includes('说话语气取值: 1-24字中文短句'),voice:__mediaRun.voice,side:__mediaRun.side,users:rows.filter(m=>m.role==='user').length,assistants:rows.filter(m=>m.role==='assistant').length,content:last.content,plan:!!last.presentationPlan,world:last.presentationPlan?.world.dayNightStatus,actualWorld:dayNightStatus,replayable:last.roundSpeech?.status==='ready'?!!(await speechRound.replay(last,last.presentationPlan,0)):null,single:last.singleSpeech?.renderVersion,round:last.roundSpeech?.status,finish:last.roundSpeech?.finishReason,draft:draft?.phase};});
+  const state=await p.evaluate(async()=>{const rows=storageService.loadUIConversation(),last=rows.filter(m=>m.role==='assistant').at(-1),draft=await speechRound.load(),promptText=String(__mediaRun.wireBody||'');return {nativeCalls:__mediaRun.nativeCalls||0,main:__mediaRun.main,mainKeyOK:__mediaRun.mainKeyOK,hasExtraInject:/本轮准备配音：|\[整轮台词标记 round-v1|\[单句语音测试格式/.test(promptText),hasFormatRule:promptText.includes('标记顺序: 段落正文【ID；说话语气】')&&promptText.includes('NPC台词的说话语气') && promptText.includes('最多24字'),voice:__mediaRun.voice,side:__mediaRun.side,users:rows.filter(m=>m.role==='user').length,assistants:rows.filter(m=>m.role==='assistant').length,content:last.content,plan:!!last.presentationPlan,world:last.presentationPlan?.world.dayNightStatus,actualWorld:dayNightStatus,replayable:last.roundSpeech?.status==='ready'?!!(await speechRound.replay(last,last.presentationPlan,0)):null,single:last.singleSpeech?.renderVersion,round:last.roundSpeech?.status,finish:last.roundSpeech?.finishReason,draft:draft?.phase};});
   assert.equal(state.main,1);assert.equal(state.mainKeyOK,true);assert.equal(state.hasExtraInject,false);assert.equal(state.hasFormatRule,true);assert.equal(state.side,1);assert.equal(state.users,1);assert.equal(state.assistants,2);assert.equal(state.content,kind==='world-round'?legacyPlain:plain);assert.equal(state.plan,true);
   if(kind==='world-round'){assert.equal(state.world,'night');assert.equal(state.actualWorld,'night');assert.equal(state.replayable,true);assert.match(await p.$eval('.stage-story-layers .slg-scene-layer img',n=>n.getAttribute('src')),/演武场_夜\.webp/);}
   if(kind.includes('round')){const expectedVoice=kind==='round-fail'?[{text:'[轻声] 第一句公开对白。',id:'voice-D',model:'s2.1-pro',keyOK:true}]:[{text:'[轻声] 第一句公开对白。',id:'voice-D',model:'s2.1-pro',keyOK:true},{text:'[平静] 第二句公开对白。',id:'voice-M',model:'s2.1-pro',keyOK:true}];assert.deepEqual(state.voice,expectedVoice);assert.equal(state.round,kind==='round-fail'?'silent':'ready');assert.equal(state.finish,kind==='tool-round'?'tool_calls':'stop');assert.equal(state.draft,'published');}
@@ -90,8 +95,9 @@ try{
   if(kind==='single'){
    assert.equal(state.single,'drama3-v1');
    p.removeAllListeners('dialog');p.on('dialog',dialog=>dialog.accept().catch(()=>{}));
-    await p.click('#viewport-dock-gear');await p.locator('#viewport-dock-menu .be-seal-system').click();await p.locator('#system-dropdown button:first-child').click();await p.click('.gs-tab[data-tab="speech"]');
-   await p.click('#speech-single-open');await p.waitForSelector('#sst-generate',{visible:true});
+    await openAiConfig(p);
+    await p.locator('#speech-single-open').click();
+    await p.waitForSelector('#sst-generate', { visible: true });
    await p.waitForFunction(()=>{const b=document.getElementById('sst-generate');return b&&!b.disabled&&!b.closest('[inert]');});
    await p.click('#sst-generate');await p.waitForFunction(()=>__mediaRun.voice.length===1);await p.evaluate(()=>__mediaRun.releaseVoice());
    await p.waitForFunction(()=>document.getElementById('sst-play')&&!document.getElementById('sst-play').disabled&&!document.getElementById('sst-generate').disabled);
