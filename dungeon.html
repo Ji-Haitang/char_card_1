@@ -2650,6 +2650,17 @@
         return (hostState.assetBase || '') + relPath;
     }
 
+    // jsDelivr 大仓库（>50MB）首次冷启动偶发返回 403，捕获 <img> 加载失败并自动回退至 raw.githubusercontent.com
+    document.addEventListener('error', function (ev) {
+        const el = ev.target;
+        if (!el || el.tagName !== 'IMG' || el.dataset.cdnFallbackTried) return;
+        const src = el.getAttribute('src') || el.src || '';
+        const m = src.match(/^https:\/\/cdn\.jsdelivr\.net\/gh\/([^/]+)\/([^@]+)@([^/]+)\/(.+)$/);
+        if (!m) return;
+        el.dataset.cdnFallbackTried = '1';
+        el.src = 'https://raw.githubusercontent.com/' + m[1] + '/' + m[2] + '/' + m[3] + '/' + m[4];
+    }, true);
+
     // ==================== 4. 初始化与父窗口通信 ====================
     function initFromQuery() {
         const params = new URLSearchParams(window.location.search);

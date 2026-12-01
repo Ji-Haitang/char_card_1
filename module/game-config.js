@@ -36,7 +36,8 @@
 
 // 自适应资源路径：index 链路用相对路径，index-SR 链路用 CDN 绝对路径
 // file:// 协议下（直接双击打开）也走 CDN，避免 Chrome CORS 拦截
-const _CDN_BASE = 'https://cdn.jsdelivr.net/gh/ArtifactYu/char_card_1@main/';
+// 仓库总大小 >50MB 会触发 jsDelivr 403 限额，图片/静态资源改走 raw.githubusercontent.com（100% 200 image/webp）
+const _CDN_BASE = 'https://raw.githubusercontent.com/ArtifactYu/char_card_1/main/';
 const _PAGES_BASE = 'https://Ji-Haitang.github.io/char_card_1/';
 function _assetUrl(path) {
     const isFileProt = typeof location !== 'undefined' && location.protocol === 'file:';
