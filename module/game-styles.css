@@ -368,6 +368,17 @@ body {
 #gongtian { top: 45%; left: 12.5%; }
 #danfang { top: 40%; left: 30%; }
 
+/* ===== 地牢（隐藏地点 · 独立弹窗小游戏入口） ===== */
+#dilao { top: 34.5%; left: 85.5%; cursor: pointer; }
+
+/* 3D 模式下地牢无 3D 建筑模型：当 #dilao 解锁显示时，豁免 scene3d-host.css 的 .location 隐藏规则，点击直接唤起弹窗 */
+#main-viewport[data-scene3d-ready="true"]:not([data-scene3d-sightseeing="true"]):not([data-scene3d-turning="true"]) > #map-scene #dilao {
+    visibility: visible !important;
+    pointer-events: auto !important;
+    z-index: 45;
+}
+
+
 /* 悬浮提示框 - 响应式改进 */
 .tooltip {
     position: absolute;
@@ -3490,6 +3501,51 @@ body.gal-over-3d-turn #main-viewport .slg-layer-container {
     height: 100%;
     border: none;
     border-radius: 10px;
+}
+
+#dungeon-modal .farm-iframe {
+    border-radius: 0;
+}
+
+/* 手机窄屏/竖屏下地牢独立弹窗自动全屏展开（同时覆盖 index.html 与 SillyTavern 内联模板） */
+html.dungeon-fullscreen-active,
+html.dungeon-fullscreen-active body {
+    overflow: hidden !important;
+    height: 100% !important;
+}
+html.dungeon-fullscreen-active #dungeon-modal {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100vw !important;
+    height: 100vh !important;
+    height: 100dvh !important;
+    z-index: 4000 !important;
+    background: #090605 !important;
+    border-radius: 0 !important;
+}
+html.dungeon-fullscreen-active #dungeon-modal .farm-container,
+html.dungeon-fullscreen-active #dungeon-modal .farm-iframe {
+    width: 100% !important;
+    height: 100% !important;
+    border-radius: 0 !important;
+}
+@media (max-width: 768px), (orientation: portrait) {
+    #dungeon-modal {
+        position: fixed !important;
+        inset: 0 !important;
+        width: 100vw !important;
+        height: 100vh !important;
+        height: 100dvh !important;
+        z-index: 4000 !important;
+        background: #090605 !important;
+        border-radius: 0 !important;
+    }
+    #dungeon-modal .farm-container,
+    #dungeon-modal .farm-iframe {
+        width: 100% !important;
+        height: 100% !important;
+        border-radius: 0 !important;
+    }
 }
 
 .slg-emotion-layer img {
