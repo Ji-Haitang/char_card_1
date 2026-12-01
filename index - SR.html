@@ -63,8 +63,8 @@
     <title>类脑群侠传</title>
     
     <!-- 从GitHub加载CSS -->
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ArtifactYu/char_card_1@dungeon-1.6/module/game-styles.css">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ArtifactYu/char_card_1@dungeon-1.6/module/game-styles-theme.css" id="theme-css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ArtifactYu/char_card_1@main/module/game-styles.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ArtifactYu/char_card_1@main/module/game-styles-theme.css" id="theme-css">
 </head>
 <body>
     <div class="container">
@@ -299,6 +299,7 @@
                     <div class="npc-container" id="yishiting-npcs"></div>
                     <div class="scene-actions">
                         <button class="scene-btn" onclick="performAction('汇报', 'yishiting')">汇报</button>
+                        <button class="scene-btn" id="yishiting-dungeon-btn" style="display:none" onclick="showDungeonGame()">暗室地牢</button>
                     </div>
                 </div>
 
@@ -358,17 +359,6 @@
                     </div>
                 </div>
 
-                <div id="dilao-scene" class="scene">
-                    <button class="back-btn" onclick="backToMap()">返回</button>
-                    <div class="scene-title">地牢</div>
-                    <div class="npc-container" id="dilao-npcs"></div>
-                    <div class="scene-actions">
-                        <button class="scene-btn dungeon-act-btn" id="dungeon-guest-btn" onclick="dungeonAction('guest')">带人进来</button>
-                        <button class="scene-btn dungeon-act-btn" id="dungeon-train-btn" onclick="dungeonAction('train')">调教</button>
-                        <button class="scene-btn dungeon-act-btn" id="dungeon-punish-btn" onclick="dungeonAction('punish')">惩戒</button>
-                    </div>
-                </div>
-
                 <!-- 弹窗 -->
                 <div id="modal" class="modal">
                     <div class="modal-content">
@@ -404,6 +394,13 @@
                 <div id="alchemy-modal" class="farm-modal">
                     <div class="farm-container">
                         <iframe id="alchemy-iframe" class="farm-iframe"></iframe>
+                    </div>
+                </div>
+
+                <!-- 地牢游戏iframe弹窗（去场景化独立弹窗） -->
+                <div id="dungeon-modal" class="farm-modal">
+                    <div class="farm-container">
+                        <iframe id="dungeon-iframe" class="farm-iframe"></iframe>
                     </div>
                 </div>
 
@@ -870,16 +867,16 @@
     <script src="https://cdn.jsdelivr.net/npm/markdown-it/dist/markdown-it.min.js"></script>
     <!-- 从GitHub加载游戏模块 -->
     <script>window.USE_CDN = true;</script>
-    <script src="https://cdn.jsdelivr.net/gh/ArtifactYu/char_card_1@dungeon-1.6/module/game-config.js"></script>
-    <script src="https://cdn.jsdelivr.net/gh/ArtifactYu/char_card_1@dungeon-1.6/module/item-list.js"></script>
-    <script src="https://cdn.jsdelivr.net/gh/ArtifactYu/char_card_1@dungeon-1.6/module/skill-list.js"></script>
-    <script src="https://cdn.jsdelivr.net/gh/ArtifactYu/char_card_1@dungeon-1.6/module/game-utils.js"></script>
-    <script src="https://cdn.jsdelivr.net/gh/ArtifactYu/char_card_1@dungeon-1.6/module/game-state.js"></script>
-    <script src="https://cdn.jsdelivr.net/gh/ArtifactYu/char_card_1@dungeon-1.6/module/game-ui.js"></script>
-    <script src="https://cdn.jsdelivr.net/gh/ArtifactYu/char_card_1@dungeon-1.6/module/game-helpers.js"></script>
-    <script src="https://cdn.jsdelivr.net/gh/ArtifactYu/char_card_1@dungeon-1.6/module/game-events.js"></script>
-    <script src="https://cdn.jsdelivr.net/gh/ArtifactYu/char_card_1@dungeon-1.6/module/special-event.js"></script>
-    <script src="https://cdn.jsdelivr.net/gh/ArtifactYu/char_card_1@dungeon-1.6/module/game-skills.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/ArtifactYu/char_card_1@main/module/game-config.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/ArtifactYu/char_card_1@main/module/item-list.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/ArtifactYu/char_card_1@main/module/skill-list.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/ArtifactYu/char_card_1@main/module/game-utils.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/ArtifactYu/char_card_1@main/module/game-state.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/ArtifactYu/char_card_1@main/module/game-ui.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/ArtifactYu/char_card_1@main/module/game-helpers.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/ArtifactYu/char_card_1@main/module/game-events.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/ArtifactYu/char_card_1@main/module/special-event.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/ArtifactYu/char_card_1@main/module/game-skills.js"></script>
      
     <script>
     document.addEventListener('DOMContentLoaded', function() {  
@@ -1789,6 +1786,8 @@
             if (el) el.style.display = '';
             var poly = document.querySelector('#map-hit-areas polygon[data-location="dilao"]');
             if (poly) poly.style.display = '';
+            var ysBtn = document.getElementById('yishiting-dungeon-btn');
+            if (ysBtn) ysBtn.style.display = '';
         }
 
         function updateDungeonUI() {
@@ -1797,7 +1796,7 @@
                 var unlocked = !!gd.dungeonUnlocked;
                 var authorized = !!gd.dungeonAuthorized;
 
-                // 旧存档迁移：2a 已触发但未授权（旧版 2a 没有授权效果）时补授权并放入涉事弟子
+                // 旧存档迁移：2a 已触发但未授权（旧版 2a 没有授权效果）时补授权
                 if (!gd.dungeonAuthorized && typeof triggeredEvents !== 'undefined' && triggeredEvents.indexOf('Dungeon_Unlock_2a') !== -1) {
                     gd.dungeonAuthorized = true;
                     dungeonAuthorized = true;
@@ -1805,107 +1804,42 @@
                     gd.dungeonTrialActive = false;
                     if (typeof dungeonTrialActive !== 'undefined') dungeonTrialActive = false;
                 }
-                var dongtingOK = !!gd.dungeonAuthorizedDongting;
 
+                // 若旧存档的 userLocation 停留在已去场景化的 dilao，自动归位到天山派主图
+                if (typeof userLocation !== 'undefined' && userLocation === 'dilao') {
+                    userLocation = 'tianshanpai';
+                }
 
                 var label = document.getElementById('dilao');
-                if (label) label.style.display = unlocked ? '' : 'none';
+                if (label) {
+                    label.style.display = unlocked ? '' : 'none';
+                    if (!label._dungeonClickBound) {
+                        label.addEventListener('click', function (e) {
+                            e.stopPropagation();
+                            if (typeof showLocationInfo === 'function') {
+                                showLocationInfo('dilao', { currentTarget: label });
+                            } else if (typeof showDungeonGame === 'function') {
+                                showDungeonGame();
+                            }
+                        });
+                        label._dungeonClickBound = true;
+                    }
+                }
                 var poly = document.querySelector('#map-hit-areas polygon[data-location="dilao"]');
                 if (poly) poly.style.display = unlocked ? '' : 'none';
+                var ysBtn = document.getElementById('yishiting-dungeon-btn');
+                if (ysBtn) ysBtn.style.display = unlocked ? '' : 'none';
 
-                // 未特批时，洞庭君不能被带进地牢
                 if (typeof currentNpcLocations === 'object' && currentNpcLocations) {
                     Object.keys(currentNpcLocations).forEach(function (id) {
                         if (currentNpcLocations[id] === 'dilao' && DUNGEON_FEMALE_NPCS.indexOf(id) === -1) currentNpcLocations[id] = 'none';
                     });
                 }
-                var guests = getDungeonActionableGuests().length;
-                var guestBtn = document.getElementById('dungeon-guest-btn');
-                var trainBtn = document.getElementById('dungeon-train-btn');
-                var punishBtn = document.getElementById('dungeon-punish-btn');
-                if (guestBtn) guestBtn.classList.toggle('dungeon-locked', !authorized);
-                if (trainBtn) trainBtn.classList.toggle('dungeon-locked', !authorized || guests === 0);
-                if (punishBtn) punishBtn.classList.toggle('dungeon-locked', !authorized || guests === 0);
             } catch (e) { console.warn('[Dungeon] updateDungeonUI:', e); }
         }
 
-        function dungeonAction(kind) {
-            if (typeof updateDungeonUI === 'function') updateDungeonUI();
-            var gd = (typeof gameData !== 'undefined' && gameData) ? gameData : {};
-            if (!gd.dungeonAuthorized) { showModal('洞庭君还没把这里交给你。'); return; }
-            var guests = getDungeonActionableGuests();
-            if (kind !== 'guest' && guests.length === 0) { showModal('这里没有可以处置的人。'); return; }
-            if (kind === 'guest') { openDungeonGuestPicker(); return; }
-            performAction(kind === 'train' ? '调教' : '惩戒', 'dilao');
-        }
-
-        function openDungeonGuestPicker() {
-            closeDungeonGuestPicker();
-            var gd = (typeof gameData !== 'undefined' && gameData) ? gameData : {};
-            var dongtingOK = !!gd.dungeonAuthorizedDongting;
-            var guests = getDungeonGuests();
-            var ids = Object.keys(npcs).filter(function (id) { return (typeof npcVisibility === 'undefined' || npcVisibility[id]) && DUNGEON_FEMALE_NPCS.indexOf(id) !== -1; });
-
-            var rows = ids.map(function (id) {
-                var isDt = (id === 'B');
-                var locked = isDt && !dongtingOK;
-                var checked = guests.indexOf(id) !== -1 ? ' checked' : '';
-                var disabled = locked ? ' disabled' : '';
-                var note = locked ? '<span class="dungeon-picker-note">此事另有章程</span>' : '';
-                return '<label class="dungeon-picker-row' + (locked ? ' locked' : '') + '">' +
-                    '<input type="checkbox" value="' + id + '"' + checked + disabled + '>' +
-                    '<span>' + npcs[id].name + '</span>' + note + '</label>';
-            }).join('');
-
-            var el = document.createElement('div');
-            el.id = 'dungeon-guest-picker';
-            el.className = 'dungeon-picker';
-            el.innerHTML = '<div class="dungeon-picker-panel">' +
-                '<div class="dungeon-picker-title">带谁下去（最多两人）</div>' +
-                '<div class="dungeon-picker-list">' + rows + '</div>' +
-                '<div class="dungeon-picker-actions">' +
-                '<button class="dungeon-picker-btn" onclick="closeDungeonGuestPicker()">取消</button>' +
-                '<button class="dungeon-picker-btn primary" onclick="applyDungeonGuests()">确定</button>' +
-                '</div></div>';
-            document.body.appendChild(el);
-        }
-
-        function closeDungeonGuestPicker() {
-            var el = document.getElementById('dungeon-guest-picker');
-            if (el) el.remove();
-        }
-
-        function applyDungeonGuests() {
-            var box = document.getElementById('dungeon-guest-picker');
-            if (!box) return;
-            var picked = Array.prototype.slice.call(box.querySelectorAll('input[type="checkbox"]:checked')).map(function (b) { return b.value; }).filter(function (id) { return DUNGEON_FEMALE_NPCS.indexOf(id) !== -1; });
-
-            var gdPick = (typeof gameData !== 'undefined' && gameData) ? gameData : {};
-            var keepB = !gdPick.dungeonAuthorizedDongting && currentNpcLocations.B === 'dilao';
-            var keepTrial = !!gdPick.dungeonTrialActive;
-
-            // 受保护、且已占立绘位的在场者：未特批的洞庭君、试手弟子
-            var protectedIds = getDungeonGuests().filter(function (id) {
-                if (keepB && id === 'B') return true;
-                if (keepTrial && (id === 'I' || id === 'J')) return true;
-                return false;
-            });
-            if (keepB) picked = picked.filter(function (id) { return id !== 'B'; });
-            if (keepTrial) picked = picked.filter(function (id) { return id !== 'I' && id !== 'J'; });
-
-            // 地牢立绘锁死 3 个：受保护者 + 新带的人 <= 3，且新带的不超过 2
-            var maxPicked = Math.min(2, 3 - protectedIds.length);
-            if (picked.length > maxPicked) { showModal('地牢最多容下三人。'); return; }
-
-            getDungeonGuests().forEach(function (id) {
-                if (protectedIds.indexOf(id) !== -1) return;
-                currentNpcLocations[id] = 'none';
-            });
-            picked.forEach(function (id) { currentNpcLocations[id] = 'dilao'; });
-            closeDungeonGuestPicker();
-            if (typeof displayNpcs === 'function') displayNpcs('dilao');
-            if (typeof updateLocationHeadcountLabels === 'function') updateLocationHeadcountLabels();
-            updateDungeonUI();
+        function dungeonAction() {
+            if (typeof showDungeonGame === 'function') showDungeonGame();
         }
                 // 修改 backToMap 函数
         function backToMap() {
@@ -2249,11 +2183,15 @@
             popup.classList.remove('show');
             document.removeEventListener('click', closeLocationInfo);
             
+            // 地牢去场景化：点击前往地牢直接弹出独立 HTML 弹窗，不切换 2D/3D 场景
+            if (locationId === 'dilao') {
+                if (typeof showDungeonGame === 'function') showDungeonGame();
+                return;
+            }
+
             userLocation = locationId;
             switchScene(locationId);
             if (typeof updateDungeonUI === 'function') updateDungeonUI();
-            if (locationId === 'dilao' && typeof updateSceneBackgrounds === 'function') updateSceneBackgrounds();
-
         }
 
         // 发送自由行动
@@ -2503,6 +2441,17 @@
                 if (confirm('确定要退出炼丹吗？')) {
                     this.style.display = 'none';
                     document.getElementById('alchemy-iframe').src = '';
+                }
+            }
+        });
+
+        document.getElementById('dungeon-modal').addEventListener('click', function(e) {
+            if (e.target === this) {
+                this.style.display = 'none';
+                const df = document.getElementById('dungeon-iframe');
+                if (df) {
+                    df.removeAttribute('srcdoc');
+                    df.src = '';
                 }
             }
         });
@@ -3841,9 +3790,6 @@
         window.revealDungeon = revealDungeon;
         window.getDungeonGuests = getDungeonGuests;
         window.dungeonAction = dungeonAction;
-        window.openDungeonGuestPicker = openDungeonGuestPicker;
-        window.closeDungeonGuestPicker = closeDungeonGuestPicker;
-        window.applyDungeonGuests = applyDungeonGuests;
         window.sendFreeAction = sendFreeAction;
         window.startBattle = startBattle;
         window.fleeBattle = fleeBattle;
@@ -4144,6 +4090,6 @@
         };
     })();
     </script>
-    <script src="https://cdn.jsdelivr.net/gh/ArtifactYu/char_card_1@dungeon-1.6/module/button-sfx.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/ArtifactYu/char_card_1@main/module/button-sfx.js"></script>
 </body>
 </html>

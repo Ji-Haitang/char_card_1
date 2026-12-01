@@ -86,7 +86,7 @@ let difficulty = 'normal';
 let cgContentEnabled = false;   // 新增：CG内容开关运行时变量（默认false）
 let compressSummary = false;    // 新增：强力总结运行时变量（默认false）
 let haveEvent = 1;              // 新增：随机事件开关（1=开，0=关，默认1）
-let npcVisibility = { "A": true,"B": true,"C": true,"D": true,"E": true,"F": true,"G": true,"H": true,"I": true,"J": true,"K": true,"L": true};
+let npcVisibility = { "A": true,"B": true,"C": true,"D": true,"E": true,"F": true,"G": true,"H": true,"I": true,"J": true,"K": true,"L": true,"M": true,"N": true,"O": true};
 let npcGiftGiven = { "A": false,"B": false,"C": false,"D": false,"E": false,"F": false,"G": false,"H": false,"I": false,"J": false,"K": false,"L": false};
 let npcSparred = { "A": false,"B": false,"C": false,"D": false,"E": false,"F": false,"G": false,"H": false,"I": false,"J": false,"K": false,"L": false};
 let alchemyDone = false;  // 新增：本周是否已炼丹

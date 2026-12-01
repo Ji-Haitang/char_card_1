@@ -125,11 +125,7 @@ async function handleEventOption(optionIndex, option) {
             
             // 触发特殊事件
             const result = await triggerSpecialEvent(specialEvent);
-                        if (typeof updateDungeonUI === 'function') updateDungeonUI();
-            if (typeof displayNpcs === 'function') {
-                const actScene = document.querySelector('.scene.active');
-                if (actScene && actScene.id === 'dilao-scene') displayNpcs('dilao');
-            }
+            if (typeof updateDungeonUI === 'function') updateDungeonUI();
             
             // 独立前端：委托给 pipeline 处理文本渲染
             if (result && result.standalone && typeof pipeline !== 'undefined' && pipeline.handleSpecialEvent) {
@@ -411,6 +407,10 @@ function parseLLMResponse(response, mainTextContent) {
         }
         
         if (userLocationId) {
+            // 地牢已改为独立弹窗小游戏，若LLM返回位置变动为地牢则归位到议事厅（暗门所在处），避免切到不存在的2D场景
+            if (userLocationId === 'dilao') {
+                userLocationId = 'yishiting';
+            }
             // 更新用户位置
             userLocation = userLocationId;
             userLocation_old = userLocation;
@@ -1185,6 +1185,289 @@ function setupMessageListeners() {
             
             document.getElementById('alchemy-modal').style.display = 'none';
             document.getElementById('alchemy-iframe').src = '';
+        }
+        else if (event.data.type === 'dungeon-ready') {
+            if (event.data._dungeonHandled) return;
+            event.data._dungeonHandled = true;
+            const iframe = document.getElementById('dungeon-iframe');
+            if (iframe && iframe.contentWindow && typeof buildDungeonInitPayload === 'function') {
+                iframe.contentWindow.postMessage({
+                    type: 'dungeon-init',
+                    payload: buildDungeonInitPayload(window.__DUNGEON_LAST_OPEN_OPTS__ || {})
+                }, '*');
+                window.__DUNGEON_LAST_OPEN_OPTS__ = {};
+            }
+        }
+        else if (event.data.type === 'dungeon-close') {
+            if (event.data._dungeonHandled) return;
+            event.data._dungeonHandled = true;
+            if (window.__dungeonActiveStream && typeof window.__dungeonActiveStream.abort === 'function') {
+                try { window.__dungeonActiveStream.abort(); } catch (e) {}
+                window.__dungeonActiveStream = null;
+            }
+            if (window.__dungeonActiveBatchStream && typeof window.__dungeonActiveBatchStream.abort === 'function') {
+                try { window.__dungeonActiveBatchStream.abort(); } catch (e) {}
+                window.__dungeonActiveBatchStream = null;
+            }
+            const modal = document.getElementById('dungeon-modal');
+            const iframe = document.getElementById('dungeon-iframe');
+            if (modal) modal.style.display = 'none';
+            if (iframe) {
+                iframe.removeAttribute('srcdoc');
+                iframe.src = '';
+            }
+            if (window.GameSceneBridge) window.GameSceneBridge.notify('dungeon-close');
+            return;
+        }
+        else if (event.data.type === 'dungeon-sync-guests') {
+            if (event.data._dungeonHandled) return;
+            event.data._dungeonHandled = true;
+            const allowedFemales = ["B","C","D","E","F","H","I","J","K","N","O"];
+            const gdPick = (typeof gameData !== 'undefined' && gameData) ? gameData : {};
+            const dongtingOK = !!(gdPick.dungeonAuthorizedDongting || (typeof dungeonAuthorizedDongting !== 'undefined' && dungeonAuthorizedDongting));
+            // 选项 1A：仅保护未特批前在场看守的洞庭君；2a 后 I/J 不再霸坑锁死，其余 10 人（2b 后全员 11 人）可自由带入/请出
+            const keepB = !dongtingOK && currentNpcLocations.B === 'dilao';
+            Object.keys(currentNpcLocations || {}).forEach(id => {
+                if (currentNpcLocations[id] === 'dilao' && !(keepB && id === 'B')) {
+                    currentNpcLocations[id] = 'none';
+                }
+            });
+            const picked = Array.isArray(event.data.picked) ? event.data.picked : [];
+            const maxSlots = keepB ? 2 : 3;
+            let added = 0;
+            picked.forEach(id => {
+                if (added >= maxSlots) return;
+                if (allowedFemales.indexOf(id) === -1) return;
+                if (id === 'B' && !dongtingOK) return;
+                currentNpcLocations[id] = 'dilao';
+                added += 1;
+            });
+            if (typeof updateLocationHeadcountLabels === 'function') updateLocationHeadcountLabels();
+            if (typeof updateDungeonUI === 'function') updateDungeonUI();
+            if (typeof syncGameDataFromVariables === 'function') syncGameDataFromVariables();
+            if (typeof saveGameData === 'function') {
+                try { saveGameData(); } catch (e) {}
+            }
+            return;
+        }
+        else if (event.data.type === 'dungeon-llm-abort') {
+            if (event.data._dungeonHandled) return;
+            event.data._dungeonHandled = true;
+            if (window.__dungeonActiveStream && typeof window.__dungeonActiveStream.abort === 'function') {
+                try { window.__dungeonActiveStream.abort(); } catch (e) {}
+                window.__dungeonActiveStream = null;
+            }
+            if (event.data.abortBatch && window.__dungeonActiveBatchStream && typeof window.__dungeonActiveBatchStream.abort === 'function') {
+                try { window.__dungeonActiveBatchStream.abort(); } catch (e) {}
+                window.__dungeonActiveBatchStream = null;
+            }
+            return;
+        }
+        else if (event.data.type === 'dungeon-llm-batch') {
+            if (event.data._dungeonHandled) return;
+            event.data._dungeonHandled = true;
+            const iframe = document.getElementById('dungeon-iframe');
+            const p = event.data.payload || {};
+            const reqId = p.reqId;
+            const epochKey = p.epochKey || '';
+            const packKey = p.packKey || '';
+            const favVal = (typeof npcFavorability === 'object' && npcFavorability && p.npcId) ? (npcFavorability[p.npcId] ?? 50) : (p.favor ?? 50);
+            const rawCtx = (typeof summary_Small === 'string' && summary_Small) ? summary_Small.slice(-500) : (p.storyContext || '');
+            const bystanderInfo = (Array.isArray(p.bystanders) && p.bystanders.length > 0) ? p.bystanders.join('、') : '无';
+            const modeGuide = p.mode === '惩戒'
+                ? '当前为「宗门惩戒模式」，台词须体现家法威压下角色身份反差、傲气动摇或委屈认罚，绝不写情欲高潮。'
+                : '当前为「暗室调教模式」，严格贴合当前阶段与好感度描写呼吸紊乱、羞耻抗拒或沉沦失神，绝不能在后阶段说初阶清纯台词。';
+            const sysPrompt = `你是《姬侠传》地牢小游戏的即时台词现编引擎。${modeGuide}请只输出严格合法的 JSON 对象（不要任何多余说明或 Markdown 围栏），结构如下：{"guard":["外围抚触/试探反应1","反应2"],"sweet":["绝妙力道/命中破绽时的失声反应1","反应2"],"warn":["低快感直摸敏感区或警戒飙升时的怒斥1","怒斥2"],"deep":["当前阶段深入手法(指交/口舌/玉势/合欢或家法攻心)反应1","反应2"],"bystander":"旁观者此刻的一句简短神态描写（若无旁观者则空字符串）"}。每条台词 25~52 字，古风细腻，用「」括起角色说的话。`;
+            const userPrompt = `受刑角色：${p.npcName}（${p.npcDesc || ''}，好感：${favVal}）\n在场旁观：${bystanderInfo}\n当前模式与阶段：${p.mode} · 第${p.stage}阶段（${p.stageDesc || ''}）\n上阶段经过：${p.summary || '刚步入暗室'}\n近期主线前情：${rawCtx || '天山派日常相处后被带入暗室'}\n请立即生成本阶段专属 JSON 反应包：`;
+
+            if (window.__dungeonActiveBatchStream && typeof window.__dungeonActiveBatchStream.abort === 'function') {
+                try { window.__dungeonActiveBatchStream.abort(); } catch (e) {}
+                window.__dungeonActiveBatchStream = null;
+            }
+            let rawText = '';
+            try {
+                const th = (typeof window !== 'undefined' && window.parent && window.parent.TavernHelper) || (typeof window !== 'undefined' && window.TavernHelper);
+                if (typeof apiService !== 'undefined' && apiService && typeof apiService.sendMessagesStream === 'function' && apiService.getConfig().endpoint && apiService.getConfig().apiKey) {
+                    rawText = await new Promise((resolve, reject) => {
+                        const handle = apiService.sendMessagesStream(
+                            [{ role: 'system', content: sysPrompt }, { role: 'user', content: userPrompt }],
+                            {
+                                onToken: () => {},
+                                onThinking: () => {},
+                                onComplete: (full) => { window.__dungeonActiveBatchStream = null; resolve(full || ''); },
+                                onError: (err) => { window.__dungeonActiveBatchStream = null; reject(err); }
+                            },
+                            { task: 'event', maxOutputTokens: 520 }
+                        );
+                        window.__dungeonActiveBatchStream = handle;
+                    });
+                } else if (th && typeof th.generateRaw === 'function') {
+                    rawText = await th.generateRaw({
+                        ordered_prompts: [
+                            { role: 'system', content: sysPrompt },
+                            { role: 'user', content: userPrompt }
+                        ],
+                        should_stream: false,
+                        max_tokens: 520
+                    });
+                } else if (typeof window !== 'undefined' && window.parent && window.parent.SillyTavern && typeof window.parent.SillyTavern.getContext === 'function') {
+                    const ctx = window.parent.SillyTavern.getContext();
+                    if (ctx && typeof ctx.generateQuietPrompt === 'function') {
+                        rawText = await ctx.generateQuietPrompt(sysPrompt + '\n' + userPrompt, false, false);
+                    }
+                }
+            } catch (err) {
+                console.warn('[Dungeon] Stage AI micro-batch skipped:', err);
+            }
+            if (iframe && iframe.contentWindow) {
+                iframe.contentWindow.postMessage({
+                    type: 'dungeon-llm-batch-reply',
+                    reqId: reqId,
+                    epochKey: epochKey,
+                    packKey: packKey,
+                    npcId: p.npcId,
+                    mode: p.mode,
+                    stage: p.stage,
+                    rawText: String(rawText || '').trim(),
+                    ok: !!String(rawText || '').trim()
+                }, '*');
+            }
+            return;
+        }
+        else if (event.data.type === 'dungeon-llm-dialogue') {
+            if (event.data._dungeonHandled) return;
+            event.data._dungeonHandled = true;
+            const iframe = document.getElementById('dungeon-iframe');
+            const p = event.data.payload || {};
+            const reqId = p.reqId;
+            const epochKey = p.epochKey || '';
+            const favVal = (typeof npcFavorability === 'object' && npcFavorability && p.npcId) ? (npcFavorability[p.npcId] ?? 50) : (p.favor ?? 50);
+            const rawCtx = (typeof summary_Small === 'string' && summary_Small) ? summary_Small.slice(-450) : (p.storyContext || '');
+            const bystanderInfo = (Array.isArray(p.bystanders) && p.bystanders.length > 0) ? ('，在场旁观：' + p.bystanders.join('、')) : '';
+            const modeGuide = p.mode === '惩戒'
+                ? '当前为「宗门惩戒模式」，重在描写家法审讯威压下她傲气动摇、咬唇硬撑或委屈认错的身份反差，不要写情欲绝顶。'
+                : '当前为「暗室调教模式」，重在结合好感度与当前阶段精准描写她在抚触/秘器/合欢下的羞赧抗拒、呼吸紊乱或身心防线融化。';
+            const sysPrompt = `你是《姬侠传》地牢小游戏的即时台词与身体反应生成器。${modeGuide}请用第二人称“你”写1~2句细腻的古风神态/身体反应描写，并紧跟一句该角色此刻开口说的台词（用「」括起，总计60~110字，不要输出XML标签或多余解释）。`;
+            const userPrompt = `角色：${p.npcName}（${p.npcDesc || ''}，好感：${favVal}${bystanderInfo}）\n当前模式：${p.mode}（第${p.stage}阶段）\n实时状态：${p.summary}\n主线前情：${rawCtx || '天山派暗室'}\n请立刻给出她此刻的一句身体反应与台词：`;
+
+            if (window.__dungeonActiveStream && typeof window.__dungeonActiveStream.abort === 'function') {
+                try { window.__dungeonActiveStream.abort(); } catch (e) {}
+                window.__dungeonActiveStream = null;
+            }
+            let replyText = '';
+            try {
+                const th = (typeof window !== 'undefined' && window.parent && window.parent.TavernHelper) || (typeof window !== 'undefined' && window.TavernHelper);
+                if (typeof apiService !== 'undefined' && apiService && typeof apiService.sendMessagesStream === 'function' && apiService.getConfig().endpoint && apiService.getConfig().apiKey) {
+                    replyText = await new Promise((resolve, reject) => {
+                        let fullBuf = '';
+                        const handle = apiService.sendMessagesStream(
+                            [{ role: 'system', content: sysPrompt }, { role: 'user', content: userPrompt }],
+                            {
+                                onToken: (tok) => {
+                                    fullBuf += tok;
+                                    if (iframe && iframe.contentWindow) {
+                                        iframe.contentWindow.postMessage({ type: 'dungeon-llm-reply', reqId: reqId, epochKey: epochKey, text: fullBuf, streaming: true }, '*');
+                                    }
+                                },
+                                onThinking: () => {},
+                                onComplete: (full) => { window.__dungeonActiveStream = null; resolve(full || fullBuf); },
+                                onError: (err) => { window.__dungeonActiveStream = null; reject(err); }
+                            },
+                            { task: 'event', maxOutputTokens: 240 }
+                        );
+                        window.__dungeonActiveStream = handle;
+                    });
+                } else if (th && typeof th.generateRaw === 'function') {
+                    replyText = await th.generateRaw({
+                        ordered_prompts: [
+                            { role: 'system', content: sysPrompt },
+                            { role: 'user', content: userPrompt }
+                        ],
+                        should_stream: false,
+                        max_tokens: 240
+                    });
+                } else if (typeof window !== 'undefined' && window.parent && window.parent.SillyTavern && typeof window.parent.SillyTavern.getContext === 'function') {
+                    const ctx = window.parent.SillyTavern.getContext();
+                    if (ctx && typeof ctx.generateQuietPrompt === 'function') {
+                        replyText = await ctx.generateQuietPrompt(sysPrompt + '\n' + userPrompt, false, false);
+                    }
+                }
+            } catch (err) {
+                console.warn('[Dungeon] Live LLM dialogue fallback:', err);
+            }
+            if (!replyText || !String(replyText).trim()) {
+                replyText = p.mode === '惩戒'
+                    ? `铜灯火光摇曳，${p.npcName}腕间红绳紧绷，咬唇强撑着最后一丝傲气（屈服${p.kaikan}/1000，剩余防线${p.teikou}/100）：「唔……休想拿门规逼我低头……」`
+                    : `铜灯火光摇曳，${p.npcName}在暗红丝绳的束缚中呼吸急促（感度${p.kando}%，剩余防线${p.teikou}/100）：「唔……你这般施为，究竟还要欺负到几时……」`;
+            }
+            if (iframe && iframe.contentWindow) {
+                iframe.contentWindow.postMessage({ type: 'dungeon-llm-reply', reqId: reqId, epochKey: epochKey, text: String(replyText).trim(), streaming: false }, '*');
+            }
+            return;
+        }
+        else if (event.data.type === 'dungeon-settle') {
+            if (event.data._dungeonHandled) return;
+            event.data._dungeonHandled = true;
+            const p = event.data.payload || {};
+            const modal = document.getElementById('dungeon-modal');
+            const iframe = document.getElementById('dungeon-iframe');
+            if (modal) modal.style.display = 'none';
+            if (iframe) {
+                iframe.removeAttribute('srcdoc');
+                iframe.src = '';
+            }
+            if (window.GameSceneBridge) window.GameSceneBridge.notify('dungeon-close');
+
+            let attrChangeText = '无';
+            if (typeof actionPoints === 'number' && actionPoints > 0) {
+                actionPoints = Math.max(0, actionPoints - 1);
+            }
+            if (p.failed || p.grade === '失败') {
+                playerMood = Math.max(0, (playerMood || 80) - 3);
+                attrChangeText = '心情-3（执刑受挫，被受刑者挣脱反击）';
+            } else if (p.mode === '惩戒') {
+                const repGain = p.grade === '大成功' ? 3 : (p.grade === '成功' ? 2 : 1);
+                playerStats.声望 = Math.min(300, (playerStats.声望 || 0) + repGain);
+                attrChangeText = `声望+${repGain}`;
+            } else {
+                playerTalents.心性 = Math.min(100, (playerTalents.心性 || 0) + 1);
+                playerMood = Math.min(120, (playerMood || 80) + 5);
+                let favBonusText = '';
+                if (p.targetId && typeof npcFavorability === 'object' && npcFavorability && (p.grade === '大成功' || p.grade === '成功')) {
+                    const favGain = p.grade === '大成功' ? 2 : 1;
+                    npcFavorability[p.targetId] = Math.min(100, (npcFavorability[p.targetId] ?? 50) + favGain);
+                    favBonusText = `，${p.targetName || ''}好感+${favGain}`;
+                }
+                attrChangeText = `心性+1，心情+5${favBonusText}`;
+            }
+            checkAllValueRanges();
+            updateAllDisplays();
+            if (typeof updateDungeonUI === 'function') updateDungeonUI();
+
+            const year = Math.floor((currentWeek - 1) / 48) + 1;
+            const remainingWeeks = (currentWeek - 1) % 48;
+            const month = Math.floor(remainingWeeks / 4) + 1;
+            const week = remainingWeeks % 4 + 1;
+            const actorName = (typeof isInRenderEnvironment === 'function' && isInRenderEnvironment()) ? '{{user}}' : (gameData.playerName || '主角');
+            const presentList = [p.targetName].concat(Array.isArray(p.bystanders) ? p.bystanders : []).filter(Boolean).join('、') || p.targetName || '无';
+            const calcTelemetry = (p.failed || p.grade === '失败')
+                ? `地牢小游戏实机结算（警戒满100/100触发挣脱反击，本轮执刑中断）`
+                : (p.mode === '惩戒'
+                    ? `地牢小游戏实机结算（威慑屈服${p.submit ?? p.kaikan}/1000，剩余傲气防线${p.teikou}/100）`
+                    : `地牢小游戏实机结算（动情${p.kaikan}/1000，感度${p.kando}%，剩余心理防线${p.teikou}/100，绝顶${p.iku}次）`);
+
+            const resultMessage =
+                `时间：第${year}年第${month}月第${week}周<br>` +
+                `季节：${seasonNameMap[seasonStatus] || '冬天'}<br>` +
+                `地点：地牢<br>` +
+                `在场NPC：${presentList}<br>` +
+                `${actorName}行动选择：${p.mode || '调教'}（处置对象：${p.targetName}；${p.summary || ''}）<br>` +
+                `选择结果：${p.grade || '成功'}<br>` +
+                `计算过程：${calcTelemetry}<br>` +
+                `属性变化：${attrChangeText}`;
+
+            await handleMessageOutput(resultMessage);
+            return;
         }
         else if (event.data.type === 'worldmap-close') {
             // 只关闭弹窗，不做任何其他操作

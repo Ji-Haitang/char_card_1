@@ -267,11 +267,12 @@ body.layout-landscape #main-viewport .viewport-task-btn { right: 12px; }
     filter: drop-shadow(0 0 1.5px rgba(240, 138, 18, 0.55));
 }
 
-/* 小游戏/全屏 iframe 界面（战斗、炼丹、21点、种植、世界地图、悬赏）不显示本面板。 */
+/* 小游戏/全屏 iframe 界面（战斗、炼丹、21点、种植、地牢、世界地图、悬赏）不显示本面板。 */
 #blackjack-modal[style*="block"] ~ .viewport-dock-layer,
 #battle-modal[style*="block"] ~ .viewport-dock-layer,
 #farm-modal[style*="block"] ~ .viewport-dock-layer,
 #alchemy-modal[style*="block"] ~ .viewport-dock-layer,
+#dungeon-modal[style*="block"] ~ .viewport-dock-layer,
 #worldmap-modal[style*="block"] ~ .viewport-dock-layer,
 #bounty-modal[style*="block"] ~ .viewport-dock-layer {
     display: none !important;

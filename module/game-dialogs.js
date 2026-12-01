@@ -12,7 +12,7 @@
         'skill-library-modal', 'skill-equipment-modal', 'music-modal', 'font-modal',
         'side-quest-modal'
     ]);
-    const frames = new Set(['worldmap-modal', 'blackjack-modal', 'battle-modal', 'farm-modal', 'alchemy-modal']);
+    const frames = new Set(['worldmap-modal', 'blackjack-modal', 'battle-modal', 'farm-modal', 'alchemy-modal', 'dungeon-modal']);
     const headerSelector = 'h2,h3,.skill-modal-header,.pl-tabs';
 
     function prepare(modal) {

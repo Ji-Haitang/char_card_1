@@ -320,6 +320,148 @@ function showFarmGame() {
     modal.style.display = 'block';
 }
 
+// 判断指定 NPC 是否可被带入地牢（严格遵守选项 1A：2a 解锁除洞庭君外 10 名女眷，2b 特批后全员 11 人开放）
+function canBringNpcToDungeon(npcId) {
+    const allowedFemales = ['B', 'C', 'D', 'E', 'F', 'H', 'I', 'J', 'K', 'N', 'O'];
+    if (!npcId || allowedFemales.indexOf(npcId) === -1) return false;
+    const gd = (typeof gameData !== 'undefined' && gameData) ? gameData : {};
+    const authorized = !!(gd.dungeonAuthorized || (typeof dungeonAuthorized !== 'undefined' && dungeonAuthorized));
+    if (!authorized) return false;
+    if (npcId === 'B') {
+        const dongtingOK = !!(gd.dungeonAuthorizedDongting || (typeof dungeonAuthorizedDongting !== 'undefined' && dungeonAuthorizedDongting));
+        return dongtingOK;
+    }
+    return true;
+}
+
+// 从场景或大地图一键将指定女眷押入地牢并直接打开地牢小游戏锁定该对象
+function bringNpcToDungeonNow(npcId) {
+    if (!canBringNpcToDungeon(npcId)) {
+        if (typeof showModal === 'function') {
+            showModal(npcId === 'B' ? '尚未获得处置洞庭君的特批之权。' : '尚未获得天山派地牢处置权。');
+        }
+        return;
+    }
+    if (typeof closeNpcInfo === 'function') {
+        const p = document.getElementById('npc-info-popup');
+        if (p) p.classList.remove('show');
+    }
+    if (typeof closeNpcSelectionOverlay === 'function') closeNpcSelectionOverlay();
+    if (typeof currentNpcLocations === 'object' && currentNpcLocations) {
+        const gd = (typeof gameData !== 'undefined' && gameData) ? gameData : {};
+        const keepB = !gd.dungeonAuthorizedDongting && currentNpcLocations.B === 'dilao';
+        const curGuests = Object.keys(currentNpcLocations).filter(id => currentNpcLocations[id] === 'dilao');
+        if (curGuests.indexOf(npcId) === -1 && curGuests.length >= 3) {
+            const evict = curGuests.find(id => !(keepB && id === 'B'));
+            if (evict) currentNpcLocations[evict] = 'none';
+        }
+        currentNpcLocations[npcId] = 'dilao';
+    }
+    if (typeof updateLocationHeadcountLabels === 'function') updateLocationHeadcountLabels();
+    if (typeof updateDungeonUI === 'function') updateDungeonUI();
+    if (typeof syncGameDataFromVariables === 'function') syncGameDataFromVariables();
+    if (typeof saveGameData === 'function') {
+        try { saveGameData(); } catch (e) {}
+    }
+    if (typeof showDungeonGame === 'function') {
+        showDungeonGame({ focusNpcId: npcId });
+    }
+}
+window.canBringNpcToDungeon = canBringNpcToDungeon;
+window.bringNpcToDungeonNow = bringNpcToDungeonNow;
+
+// 构建地牢小游戏初始化数据
+function buildDungeonInitPayload(opts) {
+    const options = (opts && typeof opts === 'object') ? opts : {};
+    const gd = (typeof gameData !== 'undefined' && gameData) ? gameData : {};
+    const isFileProt = typeof location !== 'undefined' && location.protocol === 'file:';
+    const useCdn = (typeof window !== 'undefined' && window.USE_CDN) || isFileProt;
+    const guests = (typeof getDungeonGuests === 'function')
+        ? getDungeonGuests()
+        : (typeof currentNpcLocations === 'object' && currentNpcLocations
+            ? Object.keys(currentNpcLocations).filter(id => currentNpcLocations[id] === 'dilao')
+            : []);
+    const rawSummary = (typeof summary_Small === 'string' && summary_Small)
+        ? summary_Small
+        : (typeof gd.summary_Small === 'string' ? gd.summary_Small : '');
+    return {
+        assetBase: (useCdn && typeof _CDN_BASE !== 'undefined') ? _CDN_BASE : '',
+        unlocked: !!(gd.dungeonUnlocked || (typeof dungeonUnlocked !== 'undefined' && dungeonUnlocked)),
+        authorized: !!(gd.dungeonAuthorized || (typeof dungeonAuthorized !== 'undefined' && dungeonAuthorized)),
+        dongtingAuthorized: !!(gd.dungeonAuthorizedDongting || (typeof dungeonAuthorizedDongting !== 'undefined' && dungeonAuthorizedDongting)),
+        trialActive: !!(gd.dungeonTrialActive || (typeof dungeonTrialActive !== 'undefined' && dungeonTrialActive)),
+        currentGuests: guests,
+        initialTargetId: options.focusNpcId || null,
+        autoOpenPicker: !!options.openPicker,
+        favorability: (typeof npcFavorability === 'object' && npcFavorability) ? npcFavorability : {},
+        visibility: (typeof npcVisibility === 'object' && npcVisibility) ? npcVisibility : {},
+        npcLocations: (typeof currentNpcLocations === 'object' && currentNpcLocations) ? Object.assign({}, currentNpcLocations) : {},
+        storyContext: rawSummary ? rawSummary.slice(-650) : '',
+        dayNight: (typeof dayNightStatus !== 'undefined' && dayNightStatus === 'night') ? 'night' : 'daytime'
+    };
+}
+
+// 显示地牢独立HTML弹窗小游戏（兼容本地HTTP与SillyTavern CDN srcdoc加载）
+async function showDungeonGame(opts) {
+    if (typeof updateDungeonUI === 'function') updateDungeonUI();
+    const modal = document.getElementById('dungeon-modal');
+    const iframe = document.getElementById('dungeon-iframe');
+    if (!modal || !iframe) return;
+
+    window.__DUNGEON_LAST_OPEN_OPTS__ = (opts && typeof opts === 'object') ? opts : {};
+    const payload = buildDungeonInitPayload(window.__DUNGEON_LAST_OPEN_OPTS__);
+    const params = new URLSearchParams({
+        assetBase: payload.assetBase,
+        unlocked: payload.unlocked ? '1' : '0',
+        authorized: payload.authorized ? '1' : '0',
+        dongtingAuthorized: payload.dongtingAuthorized ? '1' : '0',
+        trialActive: payload.trialActive ? '1' : '0',
+        guests: JSON.stringify(payload.currentGuests || []),
+        favor: JSON.stringify(payload.favorability || {})
+    });
+
+    const isFileProt = typeof location !== 'undefined' && location.protocol === 'file:';
+    const useCdn = (typeof window !== 'undefined' && window.USE_CDN) || isFileProt;
+    const baseHref = (typeof _CDN_BASE !== 'undefined' && useCdn) ? _CDN_BASE : '';
+
+    if (typeof window !== 'undefined' && window.__DUNGEON_SRCDOC__) {
+        let htmlText = String(window.__DUNGEON_SRCDOC__);
+        const baseTag = baseHref ? `<base href="${baseHref}">` : '';
+        const safeJson = JSON.stringify(payload).replace(/<\//g, '<\\/');
+        const injectTag = `${baseTag}<script>window.__DUNGEON_INIT__ = ${safeJson};<\/script>`;
+        htmlText = htmlText.replace('<head>', '<head>' + injectTag);
+        iframe.removeAttribute('src');
+        iframe.srcdoc = htmlText;
+    } else if (useCdn && typeof _assetUrl === 'function') {
+        try {
+            const resp = await fetch(_assetUrl('dungeon.html'));
+            if (resp.ok) {
+                let htmlText = await resp.text();
+                const safeJson = JSON.stringify(payload).replace(/<\//g, '<\\/');
+                const injectTag = `<base href="${_CDN_BASE}"><script>window.__DUNGEON_INIT__ = ${safeJson};<\/script>`;
+                htmlText = htmlText.replace('<head>', '<head>' + injectTag);
+                iframe.removeAttribute('src');
+                iframe.srcdoc = htmlText;
+            } else {
+                iframe.removeAttribute('srcdoc');
+                iframe.src = `${_iframeUrl('dungeon.html')}?${params.toString()}`;
+            }
+        } catch (err) {
+            console.warn('[Dungeon] CDN srcdoc fetch fallback:', err);
+            iframe.removeAttribute('srcdoc');
+            iframe.src = `${_iframeUrl('dungeon.html')}?${params.toString()}`;
+        }
+    } else {
+        iframe.removeAttribute('srcdoc');
+        iframe.src = `dungeon.html?${params.toString()}`;
+    }
+
+    modal.style.display = 'block';
+    if (window.GameSceneBridge) window.GameSceneBridge.notify('dungeon-open');
+}
+window.buildDungeonInitPayload = buildDungeonInitPayload;
+window.showDungeonGame = showDungeonGame;
+
 // 显示炼丹游戏
 function showAlchemyGame() {
     // 检查是否已经炼丹过
@@ -830,17 +972,16 @@ function showNpcSelectionOverlay(npcId, location, event) {
     // 从上到下统一顺序：送礼、切磋、互动
     // 左侧NPC：选项在右侧，角度 -30°(上), 0°(中), 30°(下)
     // 右侧/中间NPC：选项在左侧，角度 210°(上), 180°(中), 150°(下)
+    const canDungeon = (typeof canBringNpcToDungeon === 'function' && canBringNpcToDungeon(npcId));
     const radius = 18; // vw
     let angles;
     if (optionsPosition === 'right') {
-        // 左侧NPC，选项显示在右边（上到下：-30°, 0°, 30°）
-        angles = [-30, 0, 30];
+        angles = canDungeon ? [-42, -14, 14, 42] : [-30, 0, 30];
     } else {
-        // 右侧/中间NPC，选项显示在左边（上到下：210°, 180°, 150°）
-        angles = [210, 180, 150];
+        angles = canDungeon ? [222, 194, 166, 138] : [210, 180, 150];
     }
     
-    // 计算每个选项的位置（从上到下：送礼、切磋、互动）
+    // 计算每个选项的位置（从上到下：送礼、切磋、互动、[带入地牢]）
     const options = [
         {
             action: '送礼',
@@ -861,6 +1002,14 @@ function showNpcSelectionOverlay(npcId, location, event) {
             angle: angles[2]
         }
     ];
+    if (canDungeon) {
+        options.push({
+            action: '带入地牢',
+            text: '⛓ 带入地牢',
+            disabled: false,
+            angle: angles[3]
+        });
+    }
     
     // 生成选项HTML（使用CSS变量传递角度和半径，不显示奖励括号）
     let optionsHtml = '';
@@ -907,9 +1056,11 @@ function showNpcSelectionOverlay(npcId, location, event) {
             const npcIdFromBtn = btn.dataset.npc;
             closeNpcSelectionOverlay();
             
-            // 处理送礼动作
+            // 处理送礼与带入地牢动作
             if (action === '送礼') {
                 giveGift(npcIdFromBtn);
+            } else if (action === '带入地牢') {
+                bringNpcToDungeonNow(npcIdFromBtn);
             } else {
                 npcAction(npcIdFromBtn, action);
             }
@@ -1030,6 +1181,9 @@ function showNpcInfoPopup(npcId, location, event) {
     const reward = npcSparRewards[npcId];
     const rewardText = reward ? `(${reward.type}+${reward.value})` : '';
     
+    const dungeonBtnHtml = (typeof canBringNpcToDungeon === 'function' && canBringNpcToDungeon(npcId))
+        ? `<button class="npc-info-btn" onclick="bringNpcToDungeonNow('${npcId}')">⛓ 带入地牢</button>`
+        : '';
     popup.innerHTML = `
         <div class="npc-info-name">${npc.name}</div>
         <div class="npc-info-desc">${npc.description}</div>
@@ -1038,6 +1192,7 @@ function showNpcInfoPopup(npcId, location, event) {
                     onclick="npcAction('${npcId}', '切磋')" 
                     ${sparBtnDisabled}>${sparBtnText} ${rewardText}</button>
             <button class="npc-info-btn" onclick="npcAction('${npcId}', '互动')">互动</button>
+            ${dungeonBtnHtml}
         </div>
     `;
     
@@ -1088,6 +1243,10 @@ function closeNpcInfo(e) {
 
 // 切换场景
 function switchScene(sceneName) {
+    if (sceneName === 'dilao') {
+        if (typeof showDungeonGame === 'function') showDungeonGame();
+        return;
+    }
     const scenes = document.querySelectorAll('.scene');
     scenes.forEach(scene => {
         scene.classList.remove('active');
@@ -1156,10 +1315,16 @@ function showLocationInfo(locationId, event) {
         npcsHtml = '<div class="location-info-npcs">此处暂无人物</div>';
     }
     
+    const gdMap = (typeof gameData !== 'undefined' && gameData) ? gameData : {};
+    const canPickDungeon = (locationId === 'dilao' && !!(gdMap.dungeonAuthorized || (typeof dungeonAuthorized !== 'undefined' && dungeonAuthorized)));
+    const dungeonPickBtnHtml = canPickDungeon
+        ? `<button class="location-go-btn" style="margin-top:6px;background:linear-gradient(135deg,#8b1d24,#4a0e12);" onclick="document.getElementById('location-info-popup').classList.remove('show');showDungeonGame({openPicker:true})">⛓ 带人入狱</button>`
+        : '';
     popup.innerHTML = `
         <div class="location-info-name">${locationName}</div>
         ${npcsHtml}
         <button class="location-go-btn" onclick="goToLocation('${locationId}')">前往</button>
+        ${dungeonPickBtnHtml}
     `;
     
     popup.classList.add('show');
