@@ -182,7 +182,7 @@ const stageStory = (() => {
             const line = a.querySelector('.stage-line');
             const font = getComputedStyle(id('story-text'));
             line.style.fontFamily = font.fontFamily;
-            line.style.setProperty('--story-font-size',font.fontSize);
+            line.style.setProperty('--story-font-size',id('story-text').style.fontSize || font.fontSize);
             line.addEventListener('click', e => {
                 if (e.target.closest('button') || !window.getSelection().isCollapsed) return;
                 const r = line.getBoundingClientRect(); step(e.clientX < r.left+r.width/2 ? -1 : 1);

@@ -105,7 +105,7 @@
     <link rel="stylesheet" href="module/dialog-panel.css?v=1">
     <link rel="stylesheet" href="module/side-quest-panel.css?v=4">
     <link rel="stylesheet" href="ui/profile-folio.css">
-    <link rel="stylesheet" href="ui/stage-story.css?v=scene-snapshot-20261129">
+    <link rel="stylesheet" href="ui/stage-story.css?v=landscape-tools-20261202">
     <link rel="stylesheet" href="ui/speech/playback.css?v=portrait-replay-20261129">
     <link rel="stylesheet" href="ui/speech/settings.css?v=restore-defaults-20261129">
     <!-- 全局滚动条皮肤（古风/扁平）：须保持为最后一个样式表 -->
@@ -583,7 +583,7 @@
                                 <span class="gs-switch-label">正文大小</span>
                                 <div class="gs-font-row">
                                     <span>小</span>
-                                    <input type="range" id="gs-font-range" class="gs-range" min="1" max="5" step="1" value="2" oninput="gsOnFontLevel(this)">
+                                    <input type="range" id="gs-font-range" class="gs-range" min="-1" max="5" step="1" value="2" oninput="gsOnFontLevel(this)">
                                     <span>大</span>
                                 </div>
                             </div>
@@ -1321,7 +1321,7 @@
     <script src="ui/speech/settings.js?v=ai-speech-settings-1201"></script>
     <script src="ui/speech/playback.js?v=portrait-replay-20261129"></script>
     <script src="module/stage-story-media.js?v=stage-voice-20261129"></script>
-    <script src="module/stage-story.js?v=scene-snapshot-20261129"></script>
+    <script src="module/stage-story.js?v=landscape-tools-20261202"></script>
 
     <script>
         // 记录原始渲染环境状态
@@ -4850,7 +4850,7 @@ function buildSaveName() {
             gsSetCollapsed('gs-music-detail', bgmEnabled);
 
             // 字体
-            const lvl = (typeof textFontLevel !== 'undefined' && textFontLevel) ? textFontLevel : 2;
+            const lvl = currentFontLevel();
             const fontRange = document.getElementById('gs-font-range');
             if (fontRange) fontRange.value = lvl;
 
@@ -5065,7 +5065,7 @@ function buildSaveName() {
         }
 
         function gsOnFontLevel(el) {
-            const lvl = parseInt(el.value, 10) || 2;
+            const lvl = normalizeFontLevel(el.value);
             textFontLevel = lvl;
             applyFontLevel(lvl);
         }
@@ -5863,7 +5863,7 @@ function buildSaveName() {
                 applyLayoutMode((typeof layoutMode !== 'undefined') ? layoutMode : 0);
             }
             // 初始化完成后应用字体档位
-            try { applyFontLevel((typeof textFontLevel !== 'undefined' && textFontLevel) ? textFontLevel : 2); } catch(_){}
+            try { applyFontLevel(currentFontLevel()); } catch(_){}
             // 初始化时更新自由行动输入框状态
             updateFreeActionInputState();
 
@@ -6303,6 +6303,15 @@ function buildSaveName() {
             _syncMusicModalLabels();
         }
 
+        function normalizeFontLevel(value) {
+            const level = parseInt(value, 10);
+            return Number.isInteger(level) && level >= -1 && level <= 5 ? level : 2;
+        }
+
+        function currentFontLevel() {
+            return normalizeFontLevel(typeof textFontLevel !== 'undefined' ? textFontLevel : 2);
+        }
+
         // 字体设置弹窗
         function showFontSettings(){
             // 关闭下拉
@@ -6316,10 +6325,10 @@ function buildSaveName() {
                 modal.style.display = 'none';
                 modal.innerHTML = '<div class="modal-content" style="max-width: 520px;">\
                     <h3>正文字体大小</h3>\
-                    <p>拖动滑动条设置正文字体大小（1~5档）。</p>\
+                    <p>拖动滑动条设置正文字体大小（8–20px，共7档）。</p>\
                     <div class="font-range-row" style="display:flex;align-items:center;gap:12px;margin: 12px 0;">\
                         <span>小</span>\
-                        <input id="font-range" type="range" min="1" max="5" step="1" value="2" style="flex:1;">\
+                        <input id="font-range" type="range" min="-1" max="5" step="1" value="2" style="flex:1;">\
                         <span>大</span>\
                     </div>\
                     <div class="modal-buttons">\
@@ -6337,7 +6346,7 @@ function buildSaveName() {
             }
             const range = document.getElementById('font-range');
             if (!range) { console.warn('font-range 未找到'); return; }
-            range.value = (typeof textFontLevel !== 'undefined' && textFontLevel) ? textFontLevel : 2;
+            range.value = currentFontLevel();
             modal.style.display = 'block';
             // 居中到主viewport并绑定自适应
             try {
@@ -6361,7 +6370,7 @@ function buildSaveName() {
         }
 
         function onFontLevelChange(e){
-            const lvl = parseInt(e.target.value, 10) || 2;
+            const lvl = normalizeFontLevel(e.target.value);
             applyFontLevel(lvl);
             // 持久化到内存与存档
             textFontLevel = lvl;
@@ -6370,12 +6379,13 @@ function buildSaveName() {
         }
 
         function applyFontLevel(level){
-            // 基于基础字号步进：14px为第二档的基准，±2px 步进
-            const base = 14; // 当前默认字号
-            const delta = (level - 2) * 2; // 每档±2px
-            const size = base + delta;
+            // 保留原有 1~5 档映射，在左侧追加 -1/0 两档（8px/10px）。
+            const normalized = normalizeFontLevel(level);
+            const size = 14 + (normalized - 2) * 2;
             const story = document.getElementById('story-text');
             if (story) story.style.fontSize = size + 'px';
+            const line = document.querySelector('.stage-line');
+            if (line) line.style.setProperty('--story-font-size', size + 'px');
         }
     </script>
     <script src="module/button-sfx.js"></script>
