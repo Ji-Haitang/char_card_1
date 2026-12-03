@@ -66,6 +66,7 @@ export async function verifyLocationLabels({ browser, server, directory, buildId
   for (const lane of [
     { name: 'desktop-1280x900-ui0', style: 0, viewport: { width: 1280, height: 900, deviceScaleFactor: 1 } },
     { name: 'mobile-390x844-ui1', style: 1, viewport: { width: 390, height: 844, deviceScaleFactor: 1 } },
+    { name: 'desktop-1280x900-ui2', style: 2, viewport: { width: 1280, height: 900, deviceScaleFactor: 1 } },
   ]) {
     const payload = await json(path.join(fixturesRoot, 'saves/map.json'));
     const channel = `location-labels-${lane.name}`;

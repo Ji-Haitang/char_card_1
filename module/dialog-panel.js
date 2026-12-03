@@ -14,24 +14,16 @@
     'use strict';
 
     function mount(modal) {
-        const viewport = document.getElementById('main-viewport');
-        if (!modal || !viewport) return null;
+        if (!modal) return null;
         if (modal.__dp) return modal.__dp;
-
-        viewport.appendChild(modal);
+        const panelViewport = PanelViewport.mount(modal);
+        if (!panelViewport) return null;
+        const viewport = panelViewport.viewport;
 
         const api = { modal, viewport, opener: null };
 
-        // 绝对定位按 padding box 填充；含 viewport 边框宽，恰好填满不多不少。
         api.size = function () {
-            const s = getComputedStyle(viewport);
-            const left = parseFloat(s.borderLeftWidth) || 0, top = parseFloat(s.borderTopWidth) || 0;
-            const right = parseFloat(s.borderRightWidth) || 0, bottom = parseFloat(s.borderBottomWidth) || 0;
-            modal.style.left = -left + 'px';
-            modal.style.top = -top + 'px';
-            modal.style.width = `calc(100% + ${left + right}px)`;
-            modal.style.height = `calc(100% + ${top + bottom}px)`;
-            modal.style.setProperty('--panel-font', Math.max(11, Math.min(22, viewport.clientWidth / 42)) + 'px');
+            panelViewport.size();
         };
 
         api.isOpen = function () { return modal.style.display === 'block'; };
@@ -63,8 +55,6 @@
         modal.addEventListener('click', function (event) {
             if (event.target.closest('[data-dialog-close]')) api.close();
         });
-
-        new ResizeObserver(api.size).observe(viewport);
 
         modal.__dp = api;
         return api;

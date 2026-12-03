@@ -33,7 +33,7 @@ const stageStory = (() => {
     const area = () => document.querySelector('.story-area');
     const wrapper = () => area().querySelector('.story-content-wrapper');
     const landscape = () => body().classList.contains('layout-landscape');
-    const hasFrames = () => slgModeData.some(f => !f.tail && (f.scene !== 'none' || f.cast?.length));
+    const hasFrames = () => parseSlgMainText(currentStoryText, GameMode).some(f => !f.tail);
     const liveEvent = () => currentBattleEvent || currentRandomEvent || mediaContext.pendingChoice();
     const choice = () => liveEvent() || inputEnable === 0;
     const specialScene = () => document.querySelector('#player-stats-scene.active,#relationships-scene.active');
@@ -45,7 +45,9 @@ const stageStory = (() => {
         const {plan,pages,index} = book, page = pages[index];
         if (!page) return;
         const frame = plan.frames[page.frameIndex];
-        if (display.frame !== frame || display.cg !== cgContentEnabled || !display.layer?.isConnected) {
+        if (frame.scene === 'none' && !frame.cast?.length && frame.cg === 'none') {
+            display.layer?.remove(); display.layer = null; display.frame = frame;
+        } else if (display.frame !== frame || display.cg !== cgContentEnabled || !display.layer?.isConnected) {
             display.layer?.remove();
             display.layer = galPresentation.renderLayers(id('main-viewport'), frame, {mode:GameMode, missing:display.missing, portraitFallback:true,
                 context:{...plan.world, frames:plan.frames, frameIndex:page.frameIndex, skin:display.skin, cgEnabled:cgContentEnabled}});
@@ -159,8 +161,11 @@ const stageStory = (() => {
         try {
             if (!book) {
                 let saved=null, plan = null, pages = [], index = 0;
-                if (currentStoryText && hasFrames()) {
-                    saved = presentationPlan.current(); plan = saved.status === 'ready' ? saved.plan : presentationPlan.captureCurrent(currentStoryText,'initial-state');
+                if (currentStoryText) {
+                    // Text pagination also works without scene/portrait metadata. Keep plain
+                    // prose expanded initially, but always leave a route back to sentences.
+                    saved = presentationPlan.current();
+                    plan = saved.status === 'ready' ? saved.plan : presentationPlan.captureCurrent(currentStoryText,'initial-state');
                     pages = pagesFor(plan.frames);
                     const unit = plan.units[saved.status==='ready' ? saved.unitIndex : presentationPlan.unitForPage(plan,storySpeechPages,currentPage)];
                     if (unit) {
@@ -170,7 +175,7 @@ const stageStory = (() => {
                             && offset < page.end);
                     }
                 }
-                book = {saved, context:mediaContext.capture(), source:currentStoryText, mode:GameMode, plan, pages, index, full:!pages.length, history:0, scroll:0};
+                book = {saved, context:mediaContext.capture(), source:currentStoryText, mode:GameMode, plan, pages, index, full:!pages.length || !hasFrames(), history:0, scroll:0};
             }
             const a = area(), stage = id('main-viewport');
             const skin = presentationAdapter.pixelMode(GameMode) ? 'pixel' : 'normal';
@@ -187,7 +192,7 @@ const stageStory = (() => {
             const line = a.querySelector('.stage-line');
             const font = getComputedStyle(id('story-text'));
             line.style.fontFamily = font.fontFamily;
-            line.style.setProperty('--story-font-size',font.fontSize);
+            line.style.setProperty('--story-font-size',id('story-text').style.fontSize || font.fontSize);
             line.addEventListener('click', e => {
                 if (e.target.closest('button') || !window.getSelection().isCollapsed) return;
                 const r = line.getBoundingClientRect(); step(e.clientX < r.left+r.width/2 ? -1 : 1);

@@ -49,16 +49,50 @@ try {
     for (let i = 0; i < pages; i++) {
         const numbers = await page.$eval('#story-text', el => Array.from(el.textContent.matchAll(/第(\d+)段/g), m => Number(m[1])));
         seen.push(...numbers);
-        if (i + 1 < pages) await page.click('#story-next-btn');
+        if (i + 1 < pages) {
+            const from = await page.evaluate(() => currentPage);
+            await page.click('#story-next-btn');
+            await page.waitForFunction(start => galPresentation.isPlaying() && currentPage > start, {}, from);
+        }
     }
     assert.deepEqual(seen, expectedParagraphs);
     assert.ok(pages < frames);
-    await page.click('#story-prev-btn');
-    await page.click(pageDots);
-    assert.equal(await page.evaluate(() => currentPage), 0);
+  // 页码点从操作态进入对应 spread 的首帧演出。
+  await page.evaluate(()=>{galPresentation.exit({curtain:false});currentPage=0;updateStoryDisplay();});
+  await page.click('#page-indicator .page-dot:nth-child(2)');
+  await page.waitForFunction(()=>galPresentation.isPlaying()&&currentPage>0);
+  const dotPage=await page.evaluate(()=>currentPage);
+  assert.ok(dotPage>0);
+  console.log('PASS portrait page dots enter GAL at the selected spread');
+
+  // 正文右侧点击向后翻，左侧点击向前翻；两边都应进入对应帧。
+  await page.evaluate(()=>{galPresentation.exit({curtain:false});currentPage=0;updateStoryDisplay();});
+  const textRect=()=>page.$eval('#story-text',node=>{
+    const rect=node.getBoundingClientRect();
+    return {left:rect.left,top:rect.top,width:rect.width,height:rect.height};
+  });
+  let rect=await textRect();
+  await page.mouse.click(rect.left+rect.width*0.9,rect.top+rect.height*0.5);
+  await page.waitForFunction(()=>galPresentation.isPlaying()&&currentPage>0);
+  const rightPage=await page.evaluate(()=>currentPage);
+
+  const lastSpread=await page.evaluate(()=>{
+    galPresentation.exit({curtain:false});
+    const node=document.getElementById('story-text');
+    const spreads=layoutPortraitSpread(node,node.parentElement);
+    currentPage=spreads[spreads.length-1].first;
+    updateStoryDisplay();
+    return currentPage;
+  });
+  rect=await textRect();
+  await page.mouse.click(rect.left+rect.width*0.1,rect.top+rect.height*0.5);
+  await page.waitForFunction(start=>galPresentation.isPlaying()&&currentPage<start,{},lastSpread);
+  const leftPage=await page.evaluate(()=>currentPage);
+  assert.ok(rightPage>0&&leftPage<lastSpread);
+  console.log('PASS portrait left/right text zones enter GAL in the selected direction');
+
 
     // 停在中途旋屏，两种布局继续读同一原帧。
-    await page.click('#story-next-btn');
     const anchor = await page.evaluate(() => currentPage);
     for (const [viewport, mode] of [[landscape, 1], [portrait, 0]]) {
         await page.setViewport(viewport);
@@ -71,6 +105,11 @@ try {
     }
 
     // 在同一页从操作切到演出，对比玩家实际读到的段落及其排版。
+    await page.evaluate(() => {
+        galPresentation.exit({ curtain: false });
+        currentPage = 0;
+        updateStoryDisplay();
+    });
     const operationPage = await readCurrentParagraphs(page);
     await page.click('.story-content-wrapper');
     await page.waitForFunction(() => galPresentation.isPlaying());

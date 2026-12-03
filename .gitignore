@@ -32,6 +32,9 @@ scene3d/resources/
 
 # 自动生成的浏览器测试报告
 /tests/scene3d/reports/
+# 视觉巡检截图、报告与画廊；保留复现说明
+/tests/ui-visual/*
+!/tests/ui-visual/README.md
 
 
 # Release signing keys / passwords / lineage (never commit; back up offline)

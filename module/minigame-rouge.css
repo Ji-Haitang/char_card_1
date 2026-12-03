@@ -1,0 +1,904 @@
+/* Pixel mini-game paint layer. Layout, artwork, and open/closed states belong
+   to each page and secondary-pages-responsive.css; keep them unchanged here. */
+@font-face {
+    font-family: 'Fusion Pixel UI';
+    src: url('../assets/fonts/fusion-pixel-zh-hans.woff2') format('woff2');
+    font-display: swap;
+}
+body.ui-style-pixel[data-responsive-page="blackjack"],
+body.ui-style-pixel[data-responsive-page="battle"],
+body.ui-style-pixel[data-responsive-page="farm"],
+body.ui-style-pixel[data-responsive-page="alchemy"],
+body.ui-style-pixel[data-responsive-page="worldmap"] {
+    --mini-bg: #100c14;
+    --mini-panel: #211923;
+    --mini-text: #F4EFE3;
+    --mini-paper: #F4EFE3;
+    --mini-muted: #B9ADBA;
+    --mini-gold: #E6BE78;
+    --mini-danger: #8D303B;
+    --mini-selected: #403044;
+    --mini-line: #806B86;
+    --mini-button: #382A40;
+    font-family: 'Fusion Pixel UI', 'Microsoft YaHei', 'Noto Sans SC', 'PingFang SC', sans-serif !important;
+    background-color: var(--mini-bg);
+    color: var(--mini-text);
+    scrollbar-color: var(--mini-muted) var(--mini-bg);
+}
+body.ui-style-pixel[data-responsive-page="blackjack"] :is(button, input, select, textarea),
+body.ui-style-pixel[data-responsive-page="battle"] :is(button, input, select, textarea),
+body.ui-style-pixel[data-responsive-page="farm"] :is(button, input, select, textarea),
+body.ui-style-pixel[data-responsive-page="alchemy"] :is(button, input, select, textarea),
+body.ui-style-pixel[data-responsive-page="worldmap"] :is(button, input, select, textarea) {
+    font-family: inherit !important;
+    border-radius: 6px !important;
+    accent-color: var(--mini-gold);
+}
+/* These pages also declare fonts on labels and modal copy. */
+body.ui-style-pixel[data-responsive-page="battle"] :is(.character-name, .turn-indicator, .field-effect-indicator, .field-effect-dropdown-desc, .field-effect-announce-name, .command-label, .btn-name, .modal-header, .modal-body, .item-modal-header, .item-name, .item-desc, .item-used-hint),
+body.ui-style-pixel[data-responsive-page="alchemy"] :is(.exit-dialog header, .toast, .gauge-label, .gauge-value, .temp-display, .info-value, .btn-title, .tooltip-title, .modal-title, .shop-item-name, .herb-item-name, .total-herbs, .inventory-title, .inventory-item-name, .event-title),
+body.ui-style-pixel[data-responsive-page="alchemy"] .furnace-image::after {
+    font-family: inherit !important;
+}
+/* Controls with semantic event/start fills keep those fills. */
+body.ui-style-pixel[data-responsive-page="blackjack"] button,
+body.ui-style-pixel[data-responsive-page="battle"] button,
+body.ui-style-pixel[data-responsive-page="farm"] button:not(.event-confirm),
+body.ui-style-pixel[data-responsive-page="alchemy"] button:not(.start-alchemy-btn),
+body.ui-style-pixel[data-responsive-page="worldmap"] button {
+    background-color: var(--mini-panel) !important;
+    background-image: none !important;
+    color: var(--mini-paper) !important;
+    border-color: var(--mini-muted) !important;
+    box-shadow: inset 0 0 0 1px var(--mini-muted), 2px 2px 0 var(--mini-bg);
+    text-shadow: none;
+}
+body.ui-style-pixel[data-responsive-page="blackjack"] button:hover:not(:disabled),
+body.ui-style-pixel[data-responsive-page="battle"] button:hover:not(:disabled),
+body.ui-style-pixel[data-responsive-page="farm"] button:not(.event-confirm):hover:not(:disabled),
+body.ui-style-pixel[data-responsive-page="alchemy"] button:not(.start-alchemy-btn):hover:not(:disabled),
+body.ui-style-pixel[data-responsive-page="worldmap"] button:hover:not(:disabled) {
+    background-color: var(--mini-selected) !important;
+    color: var(--mini-gold) !important;
+    border-color: var(--mini-gold) !important;
+    box-shadow: inset 0 0 0 1px var(--mini-gold), 2px 2px 0 var(--mini-bg);
+}
+body.ui-style-pixel[data-responsive-page="blackjack"] button:active:not(:disabled),
+body.ui-style-pixel[data-responsive-page="battle"] button:active:not(:disabled),
+body.ui-style-pixel[data-responsive-page="farm"] button:not(.event-confirm):active:not(:disabled),
+body.ui-style-pixel[data-responsive-page="alchemy"] button:not(.start-alchemy-btn):active:not(:disabled),
+body.ui-style-pixel[data-responsive-page="worldmap"] button:active:not(:disabled) {
+    box-shadow: inset 0 0 0 1px var(--mini-gold);
+}
+body.ui-style-pixel[data-responsive-page="blackjack"] :is(input, select, textarea),
+body.ui-style-pixel[data-responsive-page="battle"] :is(input, select, textarea),
+body.ui-style-pixel[data-responsive-page="farm"] :is(input, select, textarea),
+body.ui-style-pixel[data-responsive-page="alchemy"] :is(input, select, textarea),
+body.ui-style-pixel[data-responsive-page="worldmap"] :is(input, select, textarea) {
+    background-color: var(--mini-bg);
+    color: var(--mini-paper);
+    border-color: var(--mini-muted);
+    caret-color: var(--mini-gold);
+}
+body.ui-style-pixel[data-responsive-page="blackjack"] :is(input, textarea)::placeholder,
+body.ui-style-pixel[data-responsive-page="battle"] :is(input, textarea)::placeholder,
+body.ui-style-pixel[data-responsive-page="farm"] :is(input, textarea)::placeholder,
+body.ui-style-pixel[data-responsive-page="alchemy"] :is(input, textarea)::placeholder,
+body.ui-style-pixel[data-responsive-page="worldmap"] :is(input, textarea)::placeholder {
+    color: var(--mini-muted);
+}
+body.ui-style-pixel[data-responsive-page="blackjack"] :is(button, input, select, textarea):focus-visible,
+body.ui-style-pixel[data-responsive-page="battle"] :is(button, input, select, textarea, .command-btn):focus-visible,
+body.ui-style-pixel[data-responsive-page="farm"] :is(button, input, select, textarea):focus-visible,
+body.ui-style-pixel[data-responsive-page="alchemy"] :is(button, input, select, textarea):focus-visible,
+body.ui-style-pixel[data-responsive-page="worldmap"] :is(button, input, select, textarea):focus-visible {
+    outline: 2px solid var(--mini-gold);
+    outline-offset: 2px;
+    border-color: var(--mini-gold);
+}
+body.ui-style-pixel[data-responsive-page="blackjack"] ::selection,
+body.ui-style-pixel[data-responsive-page="battle"] ::selection,
+body.ui-style-pixel[data-responsive-page="farm"] ::selection,
+body.ui-style-pixel[data-responsive-page="alchemy"] ::selection,
+body.ui-style-pixel[data-responsive-page="worldmap"] ::selection {
+    background-color: var(--mini-gold);
+    color: var(--mini-bg);
+}
+
+/* Blackjack: .card is a playing card, with paper and red suits. */
+body.ui-style-pixel[data-responsive-page="blackjack"] :is(.game-area, .dealer-section, .player-section, .money-info, #result) {
+    background-color: var(--mini-panel);
+    background-image: none;
+    border-color: var(--mini-muted);
+    border-radius: 0;
+    box-shadow: 3px 3px 0 var(--mini-bg);
+}
+body.ui-style-pixel[data-responsive-page="blackjack"] .game-area {
+    border-color: var(--mini-gold);
+}
+body.ui-style-pixel[data-responsive-page="blackjack"] :is(h3, .score, .money-display) {
+    color: var(--mini-gold);
+    text-shadow: none;
+}
+body.ui-style-pixel[data-responsive-page="blackjack"] #result {
+    color: var(--mini-paper);
+}
+body.ui-style-pixel[data-responsive-page="blackjack"] .bet-input:focus {
+    border-color: var(--mini-gold);
+}
+body.ui-style-pixel[data-responsive-page="blackjack"] .card {
+    background-color: var(--mini-paper);
+    background-image: none;
+    color: var(--mini-bg);
+    border-color: var(--mini-muted);
+    border-radius: 0;
+    box-shadow: 2px 2px 0 var(--mini-bg);
+}
+body.ui-style-pixel[data-responsive-page="blackjack"] .card.red {
+    color: #dc2626;
+}
+
+/* Battle: HUD chrome only; portraits, stage, HP fill and field colors survive. */
+body.ui-style-pixel[data-responsive-page="battle"] :is(.player-status-area, .enemy-status-area, .turn-indicator, .log-dropdown, .command-area) {
+    background-color: var(--mini-panel);
+    border-color: var(--mini-muted);
+    border-radius: 0;
+    box-shadow: 2px 2px 0 var(--mini-bg);
+    color: var(--mini-text);
+}
+body.ui-style-pixel[data-responsive-page="battle"] :is(.character-name, .energy-value, .field-effect-timer, .field-effect-dropdown-title, .item-name, #selected-action) {
+    color: var(--mini-gold);
+    text-shadow: none;
+}
+body.ui-style-pixel[data-responsive-page="battle"] :is(.name-row, .log-dropdown p, .field-effect-dropdown-title) {
+    border-color: var(--mini-muted);
+}
+body.ui-style-pixel[data-responsive-page="battle"] :is(.health-bar, .health-fill, .taunt-status, .field-effect-indicator, .field-effect-dropdown) {
+    border-radius: 0;
+}
+body.ui-style-pixel[data-responsive-page="battle"] .health-bar {
+    background-color: var(--mini-bg);
+    border-color: var(--mini-muted);
+}
+body.ui-style-pixel[data-responsive-page="battle"] :is(.health-text, .log-dropdown p, .field-effect-dropdown-desc, .command-label) {
+    color: var(--mini-text);
+}
+body.ui-style-pixel[data-responsive-page="battle"] .field-effect-dropdown {
+    background-color: var(--mini-panel);
+    box-shadow: 3px 3px 0 var(--mini-bg);
+}
+body.ui-style-pixel[data-responsive-page="battle"] .field-effect-dropdown-effect {
+    background-color: var(--mini-selected);
+    border-color: var(--mini-gold);
+    color: var(--mini-text);
+}
+body.ui-style-pixel[data-responsive-page="battle"] .command-btn {
+    background-color: var(--mini-panel) !important;
+    background-image: none !important;
+    color: var(--mini-paper) !important;
+    border-color: var(--mini-muted);
+    border-radius: 0;
+    box-shadow: inset 0 0 0 1px var(--mini-bg), 2px 2px 0 var(--mini-bg);
+}
+body.ui-style-pixel[data-responsive-page="battle"] .command-btn::before {
+    background-image: none;
+    border-radius: 0;
+}
+body.ui-style-pixel[data-responsive-page="battle"] .command-btn .btn-name {
+    text-shadow: none !important;
+}
+body.ui-style-pixel[data-responsive-page="battle"] .command-btn .key-hint {
+    background-color: var(--mini-bg);
+    color: var(--mini-muted);
+    border-radius: 0;
+}
+body.ui-style-pixel[data-responsive-page="battle"] .command-btn:hover:not(.disabled) {
+    background-color: var(--mini-selected) !important;
+    border-color: var(--mini-gold);
+    box-shadow: inset 0 0 0 1px var(--mini-gold), 2px 2px 0 var(--mini-bg);
+}
+body.ui-style-pixel[data-responsive-page="battle"] .command-btn.selected {
+    background-color: var(--mini-selected) !important;
+    border-color: var(--mini-gold);
+    box-shadow: inset 0 0 0 1px var(--mini-gold), 2px 2px 0 var(--mini-bg);
+    color: var(--mini-gold) !important;
+}
+/* .modal is the full-screen overlay, never the panel. Retain panel art. */
+body.ui-style-pixel[data-responsive-page="battle"] :is(#confirm-modal, #exit-battle-overlay, #game-over-modal, #stats-modal, #item-modal) {
+    background-color: rgba(5, 5, 6, 0.78);
+}
+body.ui-style-pixel[data-responsive-page="battle"] :is(#confirm-modal, #exit-battle-overlay, #game-over-modal, #stats-modal) > .modal-content {
+    background-color: var(--mini-panel);
+    color: var(--mini-text);
+    border-color: var(--mini-gold);
+    border-radius: 0;
+    box-shadow: 0 0 0 1px var(--mini-bg), 4px 4px 0 var(--mini-bg);
+}
+body.ui-style-pixel[data-responsive-page="battle"] #item-modal > .item-modal-content {
+    background-color: var(--mini-panel) !important;
+    background-image: none !important;
+    color: var(--mini-text);
+    border-radius: 0;
+}
+body.ui-style-pixel[data-responsive-page="battle"] :is(.modal-header, .modal-actions, .modal-footer, .item-modal-header, .item-modal-footer) {
+    background-color: var(--mini-bg);
+    border-color: var(--mini-muted);
+    color: var(--mini-paper);
+    text-shadow: none;
+}
+body.ui-style-pixel[data-responsive-page="battle"] .modal-body {
+    color: var(--mini-text);
+    text-shadow: none;
+}
+body.ui-style-pixel[data-responsive-page="battle"] #stats-modal .stats-row span:last-child {
+    color: var(--mini-gold);
+}
+body.ui-style-pixel[data-responsive-page="battle"] .item-row {
+    background-color: var(--mini-bg);
+    border-color: var(--mini-muted);
+    border-radius: 0;
+}
+body.ui-style-pixel[data-responsive-page="battle"] .item-row:hover:not(.disabled) {
+    background-color: var(--mini-selected);
+    border-color: var(--mini-gold);
+}
+body.ui-style-pixel[data-responsive-page="battle"] .item-desc {
+    color: var(--mini-muted);
+}
+body.ui-style-pixel[data-responsive-page="battle"] .item-used-hint {
+    background-color: var(--mini-selected);
+    border-color: var(--mini-gold);
+    color: var(--mini-gold);
+    border-radius: 0;
+}
+
+/* Farm: leave the grid, crops, bars, weather colors and sprites intact. */
+body.ui-style-pixel[data-responsive-page="farm"] > header {
+    background-color: rgba(5, 5, 6, 0.94);
+    background-image: none;
+    backdrop-filter: none;
+    box-shadow: 0 1px 0 var(--mini-gold);
+}
+body.ui-style-pixel[data-responsive-page="farm"] .money {
+    color: var(--mini-gold);
+}
+body.ui-style-pixel[data-responsive-page="farm"] :is(#exitOverlay, #uiOverlay, #eventOverlay, #shopOverlay) {
+    background-color: rgba(5, 5, 6, 0.78);
+}
+body.ui-style-pixel[data-responsive-page="farm"] :is(.shop, .exit-dialog, #popup .popover, .batch-dropdown) {
+    background-color: var(--mini-panel);
+    color: var(--mini-text);
+    border-color: var(--mini-gold);
+    border-radius: 0;
+    box-shadow: 0 0 0 1px var(--mini-gold), 3px 3px 0 var(--mini-bg);
+}
+body.ui-style-pixel[data-responsive-page="farm"] :is(.shop-header, .exit-dialog header, #popup .popover header, .exit-dialog .actions, .ui-actions) {
+    background-color: var(--mini-bg);
+    background-image: none;
+    color: var(--mini-paper);
+    border-color: var(--mini-muted);
+    backdrop-filter: none;
+    box-shadow: none;
+}
+body.ui-style-pixel[data-responsive-page="farm"] .shop .card {
+    background-color: var(--mini-bg);
+    color: var(--mini-text);
+    border-color: var(--mini-muted);
+    border-radius: 0;
+    box-shadow: 2px 2px 0 var(--mini-bg);
+}
+body.ui-style-pixel[data-responsive-page="farm"] .shop .card:focus-within {
+    border-color: var(--mini-gold);
+}
+body.ui-style-pixel[data-responsive-page="farm"] #popup .popover :is(.hint:not([style]), .bar-row small, .muted) {
+    color: var(--mini-muted);
+}
+body.ui-style-pixel[data-responsive-page="farm"] .bar {
+    background-color: var(--mini-bg);
+    border-radius: 0;
+    box-shadow: inset 0 0 0 1px var(--mini-muted);
+}
+body.ui-style-pixel[data-responsive-page="farm"] .event-popup {
+    border-radius: 0;
+    box-shadow: 4px 4px 0 var(--mini-bg);
+}
+body.ui-style-pixel[data-responsive-page="farm"] #eventOverlay:not(.event-rain):not(.event-locust):not(.event-sunny):not(.event-beast) .event-popup {
+    background-color: var(--mini-panel);
+    background-image: none;
+    border-color: var(--mini-gold);
+}
+body.ui-style-pixel[data-responsive-page="farm"] :is(.event-title, .event-desc) {
+    color: var(--mini-paper);
+    text-shadow: none;
+}
+body.ui-style-pixel[data-responsive-page="farm"] .event-confirm {
+    box-shadow: 2px 2px 0 var(--mini-bg);
+}
+
+/* Alchemy: dark UI surfaces around the untouched furnace and fire effects. */
+body.ui-style-pixel[data-responsive-page="alchemy"] {
+    --ink-light: #A19C91;
+    background-image: none;
+}
+body.ui-style-pixel[data-responsive-page="alchemy"] .game-container {
+    background-color: var(--mini-panel);
+    border-color: var(--mini-gold);
+    backdrop-filter: none;
+}
+body.ui-style-pixel[data-responsive-page="alchemy"] .game-container::before,
+body.ui-style-pixel[data-responsive-page="alchemy"] .game-container::after {
+    color: var(--mini-gold);
+}
+body.ui-style-pixel[data-responsive-page="alchemy"] :is(.info-display, .event-card, .message, .event-effect) {
+    background-color: var(--mini-bg);
+    color: var(--mini-text);
+}
+body.ui-style-pixel[data-responsive-page="alchemy"] .info-display {
+    border-color: var(--mini-muted);
+}
+body.ui-style-pixel[data-responsive-page="alchemy"] :is(.info-label, .herb-item-count) {
+    color: var(--mini-muted);
+}
+body.ui-style-pixel[data-responsive-page="alchemy"] :is(.gauge-label, .gauge-value, .info-value:not(.danger-text), .modal-title, .inventory-title, .shop-item-price, .herb-item-selected, .tooltip-title, .event-title) {
+    color: var(--mini-gold);
+    text-shadow: none;
+}
+body.ui-style-pixel[data-responsive-page="alchemy"] #money-display {
+    color: var(--mini-gold) !important;
+}
+body.ui-style-pixel[data-responsive-page="alchemy"] .gauge-track {
+    background-color: var(--mini-bg);
+    border-color: var(--mini-muted);
+    border-radius: 0;
+}
+body.ui-style-pixel[data-responsive-page="alchemy"] .fill-completion {
+    background-color: var(--mini-gold);
+}
+body.ui-style-pixel[data-responsive-page="alchemy"] :is(.exit-overlay, .modal-overlay) {
+    background-color: rgba(5, 5, 6, 0.78);
+    backdrop-filter: none;
+}
+body.ui-style-pixel[data-responsive-page="alchemy"] .modal-overlay > .modal,
+body.ui-style-pixel[data-responsive-page="alchemy"] :is(.exit-dialog, .event-modal, .tooltip, .toast) {
+    background-color: var(--mini-panel);
+    color: var(--mini-text);
+    border-color: var(--mini-gold);
+    border-radius: 0;
+    box-shadow: 0 0 0 1px var(--mini-bg), 4px 4px 0 var(--mini-bg);
+    backdrop-filter: none;
+}
+body.ui-style-pixel[data-responsive-page="alchemy"] :is(.exit-dialog header, .exit-dialog .actions, .total-herbs) {
+    background-color: var(--mini-bg);
+    color: var(--mini-paper);
+    border-color: var(--mini-muted);
+}
+body.ui-style-pixel[data-responsive-page="alchemy"] :is(.shop-item, .herb-item, .inventory-item) {
+    background-color: var(--mini-bg);
+    color: var(--mini-text);
+    border-color: var(--mini-muted);
+    border-radius: 0;
+    box-shadow: 2px 2px 0 var(--mini-bg);
+}
+body.ui-style-pixel[data-responsive-page="alchemy"] :is(.herb-item, .shop-item):focus-within,
+body.ui-style-pixel[data-responsive-page="alchemy"] :is(.herb-item, .inventory-item).selected {
+    background-color: var(--mini-selected);
+    border-color: var(--mini-gold);
+}
+/* Keep positive/negative text, event borders, quality fill and danger status. */
+body.ui-style-pixel[data-responsive-page="alchemy"] :is(.toast.success, .message.success) {
+    border-color: var(--jade);
+    color: var(--jade);
+}
+body.ui-style-pixel[data-responsive-page="alchemy"] :is(.toast.error, .message.failure) {
+    border-color: var(--cinnabar);
+    color: var(--cinnabar);
+}
+
+/* World map: do not select .modal-bg or the decorative inner .modal-overlay. */
+body.ui-style-pixel[data-responsive-page="worldmap"] .map-container {
+    background-color: var(--mini-bg);
+    background-image: none;
+}
+body.ui-style-pixel[data-responsive-page="worldmap"] .marker-pin {
+    background-color: var(--mini-paper);
+    border-color: var(--mini-bg);
+    border-radius: 0;
+    box-shadow: 2px 2px 0 var(--mini-bg);
+}
+body.ui-style-pixel[data-responsive-page="worldmap"] .marker-label {
+    background-color: var(--mini-panel);
+    color: var(--mini-paper);
+    border-color: var(--mini-muted);
+    border-radius: 0;
+    box-shadow: 2px 2px 0 var(--mini-bg);
+    backdrop-filter: none;
+}
+body.ui-style-pixel[data-responsive-page="worldmap"] .map-marker:hover .marker-pin {
+    background-color: var(--mini-gold);
+    box-shadow: 2px 2px 0 var(--mini-bg);
+}
+body.ui-style-pixel[data-responsive-page="worldmap"] .map-marker:hover .marker-label {
+    background-color: var(--mini-selected);
+    border-color: var(--mini-gold);
+}
+body.ui-style-pixel[data-responsive-page="worldmap"] #locationModal {
+    background-color: rgba(5, 5, 6, 0.78);
+}
+body.ui-style-pixel[data-responsive-page="worldmap"] #locationModal > .modal-content {
+    color: var(--mini-text);
+    border-color: var(--mini-gold);
+    border-radius: 0;
+    box-shadow: 0 0 0 1px var(--mini-bg), 4px 4px 0 var(--mini-bg);
+}
+body.ui-style-pixel[data-responsive-page="worldmap"] #locationModal :is(.modal-header, .modal-footer) {
+    background-color: rgba(5, 5, 6, 0.9);
+    background-image: none;
+    border-color: var(--mini-muted);
+}
+body.ui-style-pixel[data-responsive-page="worldmap"] #locationModal :is(.modal-header h2, .info-label) {
+    color: var(--mini-paper);
+    text-shadow: none;
+}
+body.ui-style-pixel[data-responsive-page="worldmap"] #locationModal :is(.modal-body, .modal-body p, .npc-name:not(.disabled)) {
+    color: var(--mini-text);
+}
+body.ui-style-pixel[data-responsive-page="worldmap"] #locationModal :is(.tip-text, .info-desc, .advice-item, .npc-hint, .npc-name.disabled) {
+    color: var(--mini-muted);
+}
+body.ui-style-pixel[data-responsive-page="worldmap"] #locationModal :is(.npc-item, .danger-info) {
+    background-color: var(--mini-panel);
+    border-color: var(--mini-muted);
+    border-radius: 0;
+}
+body.ui-style-pixel[data-responsive-page="worldmap"] #locationModal .npc-item:hover:not(.disabled),
+body.ui-style-pixel[data-responsive-page="worldmap"] #locationModal .npc-item:not(.disabled):has(.npc-checkbox:checked:not(:disabled)) {
+    background-color: var(--mini-selected);
+    border-color: var(--mini-gold);
+    box-shadow: inset 0 0 0 1px var(--mini-gold);
+}
+body.ui-style-pixel[data-responsive-page="worldmap"] #locationModal .npc-item.disabled {
+    background-color: var(--mini-bg);
+    border-color: var(--mini-muted);
+    box-shadow: none;
+}
+body.ui-style-pixel[data-responsive-page="worldmap"] #locationModal :is(.danger-level, .reputation-warning) {
+    border-radius: 0;
+}
+body.ui-style-pixel[data-responsive-page="worldmap"] #locationModal .advice-item::before {
+    color: var(--mini-gold);
+}
+body.ui-style-pixel[data-responsive-page="worldmap"] #locationModal .modal-body::-webkit-scrollbar-track {
+    background-color: var(--mini-bg);
+    border-radius: 0;
+}
+body.ui-style-pixel[data-responsive-page="worldmap"] #locationModal .modal-body::-webkit-scrollbar-thumb {
+    background-color: var(--mini-muted);
+    border-radius: 0;
+}
+body.ui-style-pixel[data-responsive-page="worldmap"] #locationModal .modal-body::-webkit-scrollbar-thumb:hover {
+    background-color: var(--mini-gold);
+}
+
+/* Explicit action/selection/disabled paints win over the shared button fill. */
+body.ui-style-pixel[data-responsive-page="blackjack"] .exit-btn,
+body.ui-style-pixel[data-responsive-page="battle"] :is(.btn-danger, .command-btn.escape-btn),
+body.ui-style-pixel[data-responsive-page="farm"] button:is(.danger, .confirm),
+body.ui-style-pixel[data-responsive-page="alchemy"] :is(.exit-btn, .modal-btn.primary, .exit-dialog button.confirm) {
+    background-color: var(--mini-danger) !important;
+    background-image: none !important;
+    color: var(--mini-paper) !important;
+    border-color: var(--mini-gold) !important;
+    box-shadow: inset 0 0 0 1px var(--mini-danger), 2px 2px 0 var(--mini-bg);
+}
+body.ui-style-pixel[data-responsive-page="blackjack"] button[aria-pressed="true"],
+body.ui-style-pixel[data-responsive-page="battle"] .command-btn.escape-btn.selected,
+body.ui-style-pixel[data-responsive-page="battle"] button[aria-pressed="true"],
+body.ui-style-pixel[data-responsive-page="farm"] button[aria-pressed="true"],
+body.ui-style-pixel[data-responsive-page="alchemy"] button[aria-pressed="true"],
+body.ui-style-pixel[data-responsive-page="worldmap"] button[aria-pressed="true"] {
+    background-color: var(--mini-selected) !important;
+    color: var(--mini-gold) !important;
+    border-color: var(--mini-gold) !important;
+    box-shadow: inset 0 0 0 1px var(--mini-gold);
+}
+body.ui-style-pixel[data-responsive-page="blackjack"] :is(button, input, select, textarea):disabled,
+body.ui-style-pixel[data-responsive-page="battle"] :is(button:disabled, .command-btn.disabled, .item-row.disabled),
+body.ui-style-pixel[data-responsive-page="farm"] :is(button, input, select, textarea):disabled,
+body.ui-style-pixel[data-responsive-page="alchemy"] :is(button, input, select, textarea):disabled,
+body.ui-style-pixel[data-responsive-page="worldmap"] :is(button, input, select, textarea):disabled {
+    background-color: var(--mini-panel) !important;
+    background-image: none !important;
+    color: var(--mini-muted) !important;
+    border-color: var(--mini-muted) !important;
+    box-shadow: inset 0 0 0 1px var(--mini-muted);
+}
+body.ui-style-pixel[data-responsive-page="battle"] .command-btn.disabled .key-hint {
+    color: var(--mini-muted);
+}
+
+/* Secondary-page polish: contrast, modal surfaces, and portrait layouts. */
+body.ui-style-pixel[data-responsive-page="farm"] #popup .popover :is(.hint, .bar-row small, .muted, [style*="color"]),
+body.ui-style-pixel[data-responsive-page="farm"] .shop .card :is(.muted, small, [class*="price"]) { color: var(--mini-muted) !important; }
+body.ui-style-pixel[data-responsive-page="farm"] #popup .popover .hint[style*="color"] { color: #F0A39A !important; }
+body.ui-style-pixel[data-responsive-page="farm"] :is(.event-rain, .event-locust, .event-sunny, .event-beast) .event-popup {
+    color: var(--mini-text) !important;
+    background: var(--mini-panel) !important;
+    background-image: none !important;
+    border: 1px solid var(--mini-gold) !important;
+    border-radius: 8px !important;
+    box-shadow: 0 0 0 1px rgba(230,190,120,.25), 0 14px 38px rgba(0,0,0,.6) !important;
+}
+body.ui-style-pixel[data-responsive-page="farm"] .event-popup :is(.event-title, .event-desc) { color: var(--mini-text) !important; text-shadow: none !important; }
+body.ui-style-pixel[data-responsive-page="farm"] .event-popup .event-confirm {
+    color: #FFF4E6 !important;
+    background: #62434A !important;
+    border: 1px solid var(--mini-gold) !important;
+    border-radius: 6px !important;
+    box-shadow: inset 0 0 0 1px rgba(230,190,120,.35), 2px 2px 0 var(--mini-bg) !important;
+}
+body.ui-style-pixel[data-responsive-page="farm"] .event-popup .event-icon { text-shadow: none; filter: none; }
+
+/* Dark jade and cinnabar values become readable semantic accents on dark sheets. */
+body.ui-style-pixel[data-responsive-page="alchemy"] :is(.toast.success, .message.success, .tooltip-value.positive) { color: #91D2A9 !important; border-color: #91D2A9 !important; }
+body.ui-style-pixel[data-responsive-page="alchemy"] :is(.toast.error, .message.failure, .tooltip-value.negative, .info-value.danger-text) { color: #FF9A91 !important; border-color: #FF9A91 !important; }
+body.ui-style-pixel[data-responsive-page="alchemy"] :is(.tooltip-title, .shop-item-name, .herb-item-name, .inventory-item-name) { color: var(--mini-gold) !important; }
+body.ui-style-pixel[data-responsive-page="alchemy"] .tooltip-range { color: var(--mini-text) !important; }
+body.ui-style-pixel[data-responsive-page="alchemy"] .start-alchemy-btn {
+    color: #FFF4E6 !important;
+    background: #62434A !important;
+    border: 2px solid var(--mini-gold) !important;
+    border-radius: 50% !important;
+    box-shadow: 0 0 0 3px rgba(230,190,120,.14), 0 6px 18px rgba(0,0,0,.55) !important;
+}
+body.ui-style-pixel[data-responsive-page="alchemy"] .start-alchemy-btn:hover { filter: brightness(1.12); }
+
+/* Battle modal panels must not inherit the original paper/character artwork. */
+body.ui-style-pixel[data-responsive-page="battle"] :is(#confirm-modal, #exit-battle-overlay, #game-over-modal, #stats-modal) > .modal-content {
+    color: var(--mini-text) !important;
+    background: var(--mini-panel) !important;
+    background-image: none !important;
+    border: 1px solid var(--mini-gold) !important;
+    border-radius: 8px !important;
+}
+body.ui-style-pixel[data-responsive-page="battle"] :is(#confirm-modal, #exit-battle-overlay, #game-over-modal, #stats-modal) .modal-body {
+    color: var(--mini-text) !important;
+    background: var(--mini-panel) !important;
+    background-image: none !important;
+    text-shadow: none !important;
+}
+body.ui-style-pixel[data-responsive-page="battle"] :is(.modal-header, .modal-actions, .modal-footer) { color: var(--mini-gold) !important; background: var(--mini-bg) !important; background-image: none !important; border-color: var(--mini-line) !important; }
+body.ui-style-pixel[data-responsive-page="battle"] .modal-actions .btn-cancel { background: var(--mini-button) !important; border-color: var(--mini-line) !important; }
+body.ui-style-pixel[data-responsive-page="battle"] .modal-actions .btn-danger { background: var(--mini-danger) !important; border-color: var(--mini-gold) !important; }
+body.ui-style-pixel[data-responsive-page="battle"] #item-modal > .item-modal-content { color: var(--mini-text) !important; background: var(--mini-panel) !important; background-image: none !important; border: 1px solid var(--mini-gold) !important; border-radius: 8px !important; }
+body.ui-style-pixel[data-responsive-page="battle"] .stats-grid { color: var(--mini-text) !important; }
+body.ui-style-pixel[data-responsive-page="battle"] .stats-row span:last-child { color: var(--mini-gold) !important; }
+
+/* Keep world-map marker percentages registered to the 1216x832 source art. */
+body.ui-style-pixel[data-responsive-page="worldmap"] .map-container { background: #100c14 !important; }
+body.ui-style-pixel[data-responsive-page="worldmap"] .map-background {
+    width: min(100vw, 146.2vh);
+    height: min(100vh, 68.4vw);
+    aspect-ratio: 19 / 13;
+    flex: none;
+    background-size: 100% 100%;
+    filter: brightness(.78) contrast(1.08) saturate(.78);
+}
+body.ui-style-pixel[data-responsive-page="worldmap"] #locationModal > .modal-content { color: var(--mini-text) !important; background: var(--mini-panel) !important; background-image: none !important; border: 1px solid var(--mini-gold) !important; border-radius: 8px !important; }
+body.ui-style-pixel[data-responsive-page="worldmap"] #locationModal .modal-bg { opacity: .12; }
+body.ui-style-pixel[data-responsive-page="worldmap"] #locationModal .modal-inner { background: var(--mini-panel); }
+
+/* Portrait battle fills the device instead of letterboxing a short landscape card. */
+@media (orientation: portrait) {
+    body.ui-style-pixel[data-responsive-page="battle"] { height: 100dvh; min-height: 100vh; align-items: stretch; }
+    body.ui-style-pixel[data-responsive-page="battle"] .game-container { width: 100vw; height: 100dvh; min-height: 100vh; aspect-ratio: auto; margin: 0; }
+    body.ui-style-pixel[data-responsive-page="battle"] .battle-scene { min-height: 0; padding-bottom: clamp(76px, 14vh, 132px); }
+    body.ui-style-pixel[data-responsive-page="battle"] :is(.player-status-area, .enemy-status-area) { width: min(44vw, 190px); }
+    body.ui-style-pixel[data-responsive-page="battle"] .command-buttons-floating { width: 100%; max-width: none; padding: 6px; gap: 4px; }
+    body.ui-style-pixel[data-responsive-page="battle"] .command-btn { min-height: 54px; aspect-ratio: 1 / 1.15; border-radius: 5px; }
+    body.ui-style-pixel[data-responsive-page="battle"] .command-btn .btn-name { font-size: clamp(10px, 3vw, 13px); }
+    body.ui-style-pixel[data-responsive-page="battle"] .command-btn .key-hint { font-size: 10px; }
+}
+
+/* Page-owned bankruptcy dialog replaces the unthemed native browser alert. */
+body.ui-style-pixel[data-responsive-page="blackjack"] .bankruptcy-overlay { position: fixed; inset: 0; z-index: 5000; display: none; align-items: center; justify-content: center; padding: 16px; background: rgba(5,5,6,.82); }
+body.ui-style-pixel[data-responsive-page="blackjack"] .bankruptcy-overlay.is-open { display: flex; }
+body.ui-style-pixel[data-responsive-page="blackjack"] .bankruptcy-dialog { width: min(440px, 100%); padding: 24px; color: var(--mini-text); text-align: center; background: var(--mini-panel); border: 1px solid var(--mini-line); border-radius: 0; box-shadow: inset 0 0 0 1px var(--mini-muted), 2px 2px 0 #000; }
+body.ui-style-pixel[data-responsive-page="blackjack"] .bankruptcy-dialog h2 { color: var(--mini-gold); margin-bottom: 10px; }
+body.ui-style-pixel[data-responsive-page="blackjack"] .bankruptcy-dialog button { min-width: 120px; background: var(--mini-danger) !important; border-color: var(--mini-gold) !important; }
+
+/* Final pixel-ink paint layer: preserve the page-specific geometry and semantic
+   states above, then apply the shared ink palette and UI chrome. Keep this layer
+   after the base rules so its palette and frame overrides win consistently. */
+body.ui-style-pixel[data-responsive-page="blackjack"],
+body.ui-style-pixel[data-responsive-page="battle"],
+body.ui-style-pixel[data-responsive-page="farm"],
+body.ui-style-pixel[data-responsive-page="alchemy"],
+body.ui-style-pixel[data-responsive-page="worldmap"] {
+    --mini-bg: #050506;
+    --mini-panel: #0b0b0d;
+    --mini-text: #f4efe3;
+    --mini-paper: #f4efe3;
+    --mini-muted: #a19c91;
+    --mini-gold: #e3b65a;
+    --mini-danger: #8f241e;
+    --mini-selected: #211b13;
+    --mini-line: #e6e1d6;
+    --mini-button: #8f241e;
+    --mini-frame-image:
+        linear-gradient(var(--mini-gold), var(--mini-gold)), linear-gradient(var(--mini-gold), var(--mini-gold)),
+        linear-gradient(var(--mini-gold), var(--mini-gold)), linear-gradient(var(--mini-gold), var(--mini-gold)),
+        linear-gradient(var(--mini-gold), var(--mini-gold)), linear-gradient(var(--mini-gold), var(--mini-gold)),
+        linear-gradient(var(--mini-gold), var(--mini-gold)), linear-gradient(var(--mini-gold), var(--mini-gold));
+    color: var(--mini-text);
+    scrollbar-color: var(--mini-gold) var(--mini-bg);
+}
+body.ui-style-pixel[data-responsive-page="blackjack"],
+body.ui-style-pixel[data-responsive-page="battle"],
+body.ui-style-pixel[data-responsive-page="farm"],
+body.ui-style-pixel[data-responsive-page="alchemy"],
+body.ui-style-pixel[data-responsive-page="worldmap"],
+body.ui-style-pixel[data-responsive-page="blackjack"] *,
+body.ui-style-pixel[data-responsive-page="battle"] *,
+body.ui-style-pixel[data-responsive-page="farm"] *,
+body.ui-style-pixel[data-responsive-page="alchemy"] *,
+body.ui-style-pixel[data-responsive-page="worldmap"] * {
+    font-family: 'Fusion Pixel UI', monospace !important;
+}
+body.ui-style-pixel[data-responsive-page="blackjack"],
+body.ui-style-pixel[data-responsive-page="farm"],
+body.ui-style-pixel[data-responsive-page="alchemy"],
+body.ui-style-pixel[data-responsive-page="worldmap"] {
+    background-color: var(--mini-bg);
+}
+
+body.ui-style-pixel[data-responsive-page="blackjack"] button,
+body.ui-style-pixel[data-responsive-page="battle"] button,
+body.ui-style-pixel[data-responsive-page="farm"] button,
+body.ui-style-pixel[data-responsive-page="alchemy"] button,
+body.ui-style-pixel[data-responsive-page="worldmap"] button {
+    min-height: 40px;
+    padding: 8px 14px;
+    color: var(--mini-paper) !important;
+    background: var(--mini-danger) !important;
+    border: 1px solid var(--mini-gold) !important;
+    border-radius: 0 !important;
+    box-shadow: inset 0 0 0 1px rgba(0,0,0,.18), 2px 2px 0 #000 !important;
+    text-shadow: none !important;
+    transition: background-color .12s steps(2, end), color .12s steps(2, end), border-color .12s steps(2, end);
+}
+body.ui-style-pixel[data-responsive-page="blackjack"] button:hover:not(:disabled),
+body.ui-style-pixel[data-responsive-page="battle"] button:hover:not(:disabled),
+body.ui-style-pixel[data-responsive-page="farm"] button:hover:not(:disabled),
+body.ui-style-pixel[data-responsive-page="alchemy"] button:hover:not(:disabled),
+body.ui-style-pixel[data-responsive-page="worldmap"] button:hover:not(:disabled) {
+    color: var(--mini-gold) !important;
+    background: #5e1a17 !important;
+    border-color: var(--mini-paper) !important;
+    transform: none;
+}
+body.ui-style-pixel[data-responsive-page="blackjack"] button:active:not(:disabled),
+body.ui-style-pixel[data-responsive-page="battle"] button:active:not(:disabled),
+body.ui-style-pixel[data-responsive-page="farm"] button:active:not(:disabled),
+body.ui-style-pixel[data-responsive-page="alchemy"] button:active:not(:disabled),
+body.ui-style-pixel[data-responsive-page="worldmap"] button:active:not(:disabled) {
+    box-shadow: inset 0 0 0 1px var(--mini-gold) !important;
+    transform: translate(1px, 1px);
+}
+body.ui-style-pixel[data-responsive-page="blackjack"] :is(input, select, textarea),
+body.ui-style-pixel[data-responsive-page="battle"] :is(input, select, textarea),
+body.ui-style-pixel[data-responsive-page="farm"] :is(input, select, textarea),
+body.ui-style-pixel[data-responsive-page="alchemy"] :is(input, select, textarea),
+body.ui-style-pixel[data-responsive-page="worldmap"] :is(input, select, textarea) {
+    color: var(--mini-paper) !important;
+    background-color: var(--mini-bg) !important;
+    border: 1px solid var(--mini-line) !important;
+    border-radius: 0 !important;
+}
+body.ui-style-pixel[data-responsive-page="blackjack"] :is(button, input, select, textarea):focus-visible,
+body.ui-style-pixel[data-responsive-page="battle"] :is(button, input, select, textarea, .command-btn):focus-visible,
+body.ui-style-pixel[data-responsive-page="farm"] :is(button, input, select, textarea):focus-visible,
+body.ui-style-pixel[data-responsive-page="alchemy"] :is(button, input, select, textarea):focus-visible,
+body.ui-style-pixel[data-responsive-page="worldmap"] :is(button, input, select, textarea):focus-visible {
+    outline: 2px solid var(--mini-gold);
+    outline-offset: 2px;
+}
+
+/* Pixel-corner frame used by modal and HUD surfaces. */
+body.ui-style-pixel[data-responsive-page="blackjack"] :is(.game-area, .dealer-section, .player-section, .money-info, #result, .bankruptcy-dialog),
+body.ui-style-pixel[data-responsive-page="battle"] :is(.player-status-area, .enemy-status-area, .turn-indicator, .log-dropdown, .command-area, .field-effect-dropdown, #confirm-modal > .modal-content, #exit-battle-overlay > .modal-content, #game-over-modal > .modal-content, #stats-modal > .modal-content, #item-modal > .item-modal-content, .item-row),
+body.ui-style-pixel[data-responsive-page="farm"] :is(.shop, .exit-dialog, #popup .popover, .batch-dropdown, .shop .card, .event-popup),
+body.ui-style-pixel[data-responsive-page="alchemy"] :is(.game-container, .info-display, .event-card, .message, .event-effect, .exit-dialog, .modal-overlay > .modal, .event-modal, .tooltip, .toast, .shop-item, .herb-item, .inventory-item, .total-herbs),
+body.ui-style-pixel[data-responsive-page="worldmap"] :is(.marker-label, #locationModal > .modal-content) {
+    color: var(--mini-text);
+    background-color: var(--mini-panel);
+    border: 1px solid var(--mini-line);
+    border-radius: 0 !important;
+    box-shadow: inset 0 0 0 1px var(--mini-muted), 2px 2px 0 #000;
+    background-image: var(--mini-frame-image);
+    background-size: 8px 1px, 1px 8px, 8px 1px, 1px 8px, 8px 1px, 1px 8px, 8px 1px, 1px 8px !important;
+    background-position: left 1px top 1px, left 1px top 1px, right 1px top 1px, right 1px top 1px, left 1px bottom 1px, left 1px bottom 1px, right 1px bottom 1px, right 1px bottom 1px !important;
+    background-repeat: no-repeat !important;
+}
+
+/* Blackjack felt panels and playing cards retain their distinct paper/suit semantics. */
+body.ui-style-pixel[data-responsive-page="blackjack"] :is(.game-area, .dealer-section, .player-section, .money-info, #result) {
+    background-color: var(--mini-panel) !important;
+    border-color: var(--mini-line) !important;
+    box-shadow: inset 0 0 0 1px var(--mini-muted), 2px 2px 0 #000 !important;
+}
+body.ui-style-pixel[data-responsive-page="blackjack"] .game-area { border-color: var(--mini-gold) !important; }
+body.ui-style-pixel[data-responsive-page="blackjack"] :is(h3, .score, .money-display) { color: var(--mini-gold) !important; text-shadow: none !important; }
+body.ui-style-pixel[data-responsive-page="blackjack"] .bet-error { color: #ff9a91 !important; }
+body.ui-style-pixel[data-responsive-page="blackjack"] .card {
+    color: #111 !important;
+    background: var(--mini-paper) !important;
+    border: 1px solid var(--mini-line) !important;
+    border-radius: 0 !important;
+    box-shadow: 2px 2px 0 #000 !important;
+}
+body.ui-style-pixel[data-responsive-page="blackjack"] .card.red { color: #b3212b !important; }
+
+/* Battle HUD and sheets use the ink palette; keep portraits, HP fills, and effect hues. */
+body.ui-style-pixel[data-responsive-page="battle"] :is(.player-status-area, .enemy-status-area, .turn-indicator, .log-dropdown, .command-area, .field-effect-dropdown, #confirm-modal > .modal-content, #exit-battle-overlay > .modal-content, #game-over-modal > .modal-content, #stats-modal > .modal-content, #item-modal > .item-modal-content, .item-row) {
+    background-color: var(--mini-panel) !important;
+    background-image: var(--mini-frame-image) !important;
+    color: var(--mini-text) !important;
+    border-color: var(--mini-line) !important;
+}
+body.ui-style-pixel[data-responsive-page="battle"] :is(.character-name, .energy-value, .field-effect-timer, .field-effect-dropdown-title, .item-name, #selected-action, .modal-header, .item-modal-header) {
+    color: var(--mini-gold) !important;
+    text-shadow: none !important;
+}
+body.ui-style-pixel[data-responsive-page="battle"] :is(.health-bar, .health-fill, .taunt-status, .field-effect-indicator, .field-effect-dropdown) { border-radius: 0 !important; }
+body.ui-style-pixel[data-responsive-page="battle"] .health-bar { background-color: #030303 !important; border-color: var(--mini-line) !important; }
+body.ui-style-pixel[data-responsive-page="battle"] :is(.health-text, .log-dropdown p, .field-effect-dropdown-desc, .command-label, .modal-body, .item-desc) { color: var(--mini-text) !important; text-shadow: none !important; }
+body.ui-style-pixel[data-responsive-page="battle"] .command-btn {
+    color: var(--mini-paper) !important;
+    background: #090909 !important;
+    border: 1px solid var(--mini-line) !important;
+    border-radius: 0 !important;
+    box-shadow: inset 0 0 0 1px #000, 2px 2px 0 #000 !important;
+}
+body.ui-style-pixel[data-responsive-page="battle"] .command-btn::before { background: none !important; border-radius: 0 !important; }
+body.ui-style-pixel[data-responsive-page="battle"] .command-btn .key-hint { color: var(--mini-muted) !important; background: #000 !important; border-radius: 0 !important; }
+body.ui-style-pixel[data-responsive-page="battle"] .command-btn:hover:not(.disabled),
+body.ui-style-pixel[data-responsive-page="battle"] .command-btn.selected { color: var(--mini-gold) !important; background: var(--mini-selected) !important; border-color: var(--mini-gold) !important; box-shadow: inset 0 0 0 1px var(--mini-gold), 2px 2px 0 #000 !important; }
+body.ui-style-pixel[data-responsive-page="battle"] .command-btn.escape-btn { color: var(--mini-paper) !important; background: var(--mini-danger) !important; border-color: var(--mini-gold) !important; }
+body.ui-style-pixel[data-responsive-page="battle"] :is(.field-effect-indicator.killing-intent, .field-effect-dropdown.killing-intent) { border-color: #ee6965 !important; }
+body.ui-style-pixel[data-responsive-page="battle"] :is(.field-effect-indicator.miasma, .field-effect-dropdown.miasma) { border-color: #bb83d3 !important; }
+body.ui-style-pixel[data-responsive-page="battle"] :is(.field-effect-indicator.fortify, .field-effect-dropdown.fortify) { border-color: #7ba8ec !important; }
+body.ui-style-pixel[data-responsive-page="battle"] :is(.field-effect-indicator.energy-tide, .field-effect-dropdown.energy-tide) { border-color: var(--mini-gold) !important; }
+body.ui-style-pixel[data-responsive-page="battle"] :is(.field-effect-indicator.rejuvenation, .field-effect-dropdown.rejuvenation) { border-color: #83d49b !important; }
+body.ui-style-pixel[data-responsive-page="battle"] :is(.item-row:hover:not(.disabled), .item-row:not(.disabled):focus-within) { background-color: var(--mini-selected) !important; border-color: var(--mini-gold) !important; }
+body.ui-style-pixel[data-responsive-page="battle"] .item-used-hint { color: var(--mini-gold) !important; background: var(--mini-selected) !important; border: 1px solid var(--mini-gold) !important; border-radius: 0 !important; }
+
+/* Farm overlays: keep crops, tiles, progress fills, and event meaning untouched. */
+body.ui-style-pixel[data-responsive-page="farm"] > header { background: rgba(0,0,0,.96) !important; border-bottom: 1px solid var(--mini-gold); box-shadow: none !important; }
+body.ui-style-pixel[data-responsive-page="farm"] .money { color: var(--mini-gold) !important; }
+body.ui-style-pixel[data-responsive-page="farm"] :is(#exitOverlay, #uiOverlay, #eventOverlay, #shopOverlay) { background: rgba(0,0,0,.82) !important; backdrop-filter: none !important; }
+body.ui-style-pixel[data-responsive-page="farm"] :is(.shop, .exit-dialog, #popup .popover, .batch-dropdown) { background-color: var(--mini-panel) !important; color: var(--mini-text) !important; border-color: var(--mini-gold) !important; }
+body.ui-style-pixel[data-responsive-page="farm"] :is(.shop-header, .exit-dialog header, #popup .popover header, .exit-dialog .actions, .ui-actions) { background: #030303 !important; color: var(--mini-paper) !important; border-color: var(--mini-line) !important; box-shadow: none !important; backdrop-filter: none !important; }
+body.ui-style-pixel[data-responsive-page="farm"] .shop .card { background-color: #080808 !important; color: var(--mini-text) !important; border-color: var(--mini-line) !important; }
+body.ui-style-pixel[data-responsive-page="farm"] :is(#popup .popover .hint:not([style*="color"]), #popup .popover .bar-row small, #popup .popover .muted, .shop .card .muted, .shop .card small) { color: var(--mini-muted) !important; }
+body.ui-style-pixel[data-responsive-page="farm"] #popup .popover .hint[style*="color"] { color: #ff9a91 !important; }
+body.ui-style-pixel[data-responsive-page="farm"] .bar { background: #030303 !important; border-radius: 0 !important; box-shadow: inset 0 0 0 1px var(--mini-line) !important; }
+body.ui-style-pixel[data-responsive-page="farm"] .event-popup { background: var(--mini-panel) !important; color: var(--mini-text) !important; border: 1px solid var(--mini-gold) !important; border-radius: 0 !important; box-shadow: inset 0 0 0 1px var(--mini-muted), 2px 2px 0 #000 !important; background-image: var(--mini-frame-image) !important; }
+body.ui-style-pixel[data-responsive-page="farm"] .event-popup :is(.event-title, .event-desc) { color: var(--mini-paper) !important; text-shadow: none !important; }
+body.ui-style-pixel[data-responsive-page="farm"] #eventOverlay.event-rain .event-popup { border-color: #78b8e8 !important; }
+body.ui-style-pixel[data-responsive-page="farm"] #eventOverlay.event-locust .event-popup { border-color: #df7254 !important; }
+body.ui-style-pixel[data-responsive-page="farm"] #eventOverlay.event-sunny .event-popup { border-color: var(--mini-gold) !important; }
+body.ui-style-pixel[data-responsive-page="farm"] #eventOverlay.event-beast .event-popup { border-color: #e56c66 !important; }
+body.ui-style-pixel[data-responsive-page="farm"] .event-popup .event-confirm { color: var(--mini-paper) !important; background: var(--mini-danger) !important; border: 1px solid var(--mini-gold) !important; border-radius: 0 !important; box-shadow: 2px 2px 0 #000 !important; }
+body.ui-style-pixel[data-responsive-page="farm"] #eventOverlay .event-popup {
+    background-color: var(--mini-panel) !important;
+    background-image: var(--mini-frame-image) !important;
+    background-size: 8px 1px, 1px 8px, 8px 1px, 1px 8px, 8px 1px, 1px 8px, 8px 1px, 1px 8px !important;
+    background-position: left 1px top 1px, left 1px top 1px, right 1px top 1px, right 1px top 1px, left 1px bottom 1px, left 1px bottom 1px, right 1px bottom 1px, right 1px bottom 1px !important;
+    background-repeat: no-repeat !important;
+    border: 1px solid var(--mini-gold) !important;
+    border-radius: 0 !important;
+    box-shadow: inset 0 0 0 1px var(--mini-muted), 2px 2px 0 #000 !important;
+}
+
+/* Alchemy UI sheets turn black; preserve furnace/fire art and success/failure colors. */
+body.ui-style-pixel[data-responsive-page="alchemy"] .game-container { background-color: var(--mini-panel) !important; border-color: var(--mini-gold) !important; border-radius: 0 !important; backdrop-filter: none !important; }
+body.ui-style-pixel[data-responsive-page="alchemy"] :is(.info-display, .event-card, .message, .event-effect) { background-color: #080808 !important; color: var(--mini-text) !important; border-color: var(--mini-line) !important; }
+body.ui-style-pixel[data-responsive-page="alchemy"] :is(.info-label, .herb-item-count, .tooltip-range) { color: var(--mini-muted) !important; }
+body.ui-style-pixel[data-responsive-page="alchemy"] :is(.gauge-label, .gauge-value, .info-value:not(.danger-text), .modal-title, .inventory-title, .shop-item-price, .herb-item-selected, .tooltip-title, .event-title, .shop-item-name, .herb-item-name, .inventory-item-name) { color: var(--mini-gold) !important; text-shadow: none !important; }
+body.ui-style-pixel[data-responsive-page="alchemy"] :is(.gauge-track, .bar) { background-color: #030303 !important; border-color: var(--mini-line) !important; border-radius: 0 !important; }
+body.ui-style-pixel[data-responsive-page="alchemy"] .fill-completion { background-color: var(--mini-gold) !important; }
+body.ui-style-pixel[data-responsive-page="alchemy"] :is(.exit-overlay, .modal-overlay) { background: rgba(0,0,0,.82) !important; backdrop-filter: none !important; }
+body.ui-style-pixel[data-responsive-page="alchemy"] :is(.exit-dialog header, .exit-dialog .actions, .total-herbs) { background: #030303 !important; color: var(--mini-paper) !important; border-color: var(--mini-line) !important; }
+body.ui-style-pixel[data-responsive-page="alchemy"] :is(.shop-item, .herb-item, .inventory-item) { background-color: #080808 !important; color: var(--mini-text) !important; border-color: var(--mini-line) !important; }
+body.ui-style-pixel[data-responsive-page="alchemy"] :is(.herb-item, .shop-item):focus-within,
+body.ui-style-pixel[data-responsive-page="alchemy"] :is(.herb-item, .inventory-item).selected { background-color: var(--mini-selected) !important; border-color: var(--mini-gold) !important; }
+body.ui-style-pixel[data-responsive-page="alchemy"] :is(.toast.success, .message.success, .tooltip-value.positive) { color: #91d2a9 !important; border-color: #91d2a9 !important; }
+body.ui-style-pixel[data-responsive-page="alchemy"] :is(.toast.error, .message.failure, .tooltip-value.negative, .info-value.danger-text) { color: #ff9a91 !important; border-color: #ff9a91 !important; }
+body.ui-style-pixel[data-responsive-page="alchemy"] .start-alchemy-btn {
+    color: #fff !important;
+    background: radial-gradient(circle, rgba(6, 116, 98, .95) 0%, rgba(6, 116, 98, .95) 70%) !important;
+    border: 2px solid #2b2b2b !important;
+    border-radius: 50% !important;
+    box-shadow: 0 0 20px rgba(142,30,32,.5), .2rem .2rem .5rem rgba(0,0,0,.3) !important;
+    animation: btnPulse 2s infinite !important;
+}
+body.ui-style-pixel[data-responsive-page="alchemy"] .start-alchemy-btn:hover {
+    transform: translateX(-50%) scale(1.05) !important;
+    box-shadow: 0 0 30px rgba(142,30,32,.7), .3rem .3rem .6rem rgba(0,0,0,.4) !important;
+}
+
+/* World-map text panels keep location artwork, marker positions, and semantic warnings. */
+body.ui-style-pixel[data-responsive-page="worldmap"] .map-container { background: #030303 !important; }
+body.ui-style-pixel[data-responsive-page="worldmap"] .map-background { filter: brightness(.78) contrast(1.08) saturate(.78); }
+body.ui-style-pixel[data-responsive-page="worldmap"] :is(.marker-pin, .map-close-btn, #locationModal .close-btn) { border-radius: 0 !important; }
+body.ui-style-pixel[data-responsive-page="worldmap"] .marker-label { background-color: rgba(5,5,5,.94) !important; color: var(--mini-paper) !important; border-color: var(--mini-line) !important; }
+body.ui-style-pixel[data-responsive-page="worldmap"] #locationModal { background: rgba(0,0,0,.82) !important; backdrop-filter: none !important; }
+body.ui-style-pixel[data-responsive-page="worldmap"] #locationModal > .modal-content { background-color: var(--mini-panel) !important; color: var(--mini-text) !important; border-color: var(--mini-gold) !important; }
+body.ui-style-pixel[data-responsive-page="worldmap"] #locationModal :is(.modal-bg, .modal-overlay) { opacity: .12; backdrop-filter: none !important; }
+body.ui-style-pixel[data-responsive-page="worldmap"] #locationModal :is(.modal-header, .modal-footer) { background: #030303 !important; border-color: var(--mini-line) !important; }
+body.ui-style-pixel[data-responsive-page="worldmap"] #locationModal :is(.modal-header h2, .info-label, .result-message h3) { color: var(--mini-gold) !important; text-shadow: none !important; }
+body.ui-style-pixel[data-responsive-page="worldmap"] #locationModal :is(.modal-body, .modal-body p, .npc-name:not(.disabled)) { color: var(--mini-text) !important; text-shadow: none !important; }
+body.ui-style-pixel[data-responsive-page="worldmap"] #locationModal :is(.tip-text, .info-desc, .advice-item, .npc-hint, .npc-name.disabled) { color: var(--mini-muted) !important; }
+body.ui-style-pixel[data-responsive-page="worldmap"] #locationModal :is(.npc-item, .danger-info) { background: #090909 !important; border-color: var(--mini-line) !important; border-radius: 0 !important; }
+body.ui-style-pixel[data-responsive-page="worldmap"] #locationModal .npc-item:hover:not(.disabled),
+body.ui-style-pixel[data-responsive-page="worldmap"] #locationModal .npc-item:not(.disabled):has(.npc-checkbox:checked:not(:disabled)) { background: var(--mini-selected) !important; border-color: var(--mini-gold) !important; }
+body.ui-style-pixel[data-responsive-page="worldmap"] #locationModal :is(.reputation-warning, .danger-level) { border-radius: 0 !important; }
+body.ui-style-pixel[data-responsive-page="worldmap"] #locationModal .reputation-warning { color: #ff9a91 !important; border-color: #ff7068 !important; }
+
+/* Active and disabled states stay distinguishable from the cinnabar default. */
+body.ui-style-pixel[data-responsive-page="blackjack"] button[aria-pressed="true"],
+body.ui-style-pixel[data-responsive-page="battle"] button[aria-pressed="true"],
+body.ui-style-pixel[data-responsive-page="farm"] button[aria-pressed="true"],
+body.ui-style-pixel[data-responsive-page="alchemy"] button[aria-pressed="true"],
+body.ui-style-pixel[data-responsive-page="worldmap"] button[aria-pressed="true"] { color: var(--mini-gold) !important; background: var(--mini-selected) !important; border-color: var(--mini-gold) !important; }
+body.ui-style-pixel[data-responsive-page="blackjack"] :is(button, input, select, textarea):disabled,
+body.ui-style-pixel[data-responsive-page="battle"] :is(button:disabled, .command-btn.disabled, .item-row.disabled),
+body.ui-style-pixel[data-responsive-page="farm"] :is(button, input, select, textarea):disabled,
+body.ui-style-pixel[data-responsive-page="alchemy"] :is(button, input, select, textarea):disabled,
+body.ui-style-pixel[data-responsive-page="worldmap"] :is(button, input, select, textarea):disabled {
+    color: var(--mini-muted) !important;
+    background: #111 !important;
+    border-color: #665f52 !important;
+    box-shadow: inset 0 0 0 1px #000 !important;
+}
+body.ui-style-pixel[data-responsive-page="battle"] .command-btn.disabled .key-hint { color: var(--mini-muted) !important; }
+
+/* Layout safety for tall/narrow phones and short landscape viewports. */
+body.ui-style-pixel[data-responsive-page="blackjack"] .bankruptcy-overlay { padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+body.ui-style-pixel[data-responsive-page="blackjack"] .bankruptcy-dialog { width: min(440px, 100%); max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); overflow-y: auto; padding: clamp(16px, 4vw, 28px); }
+body.ui-style-pixel[data-responsive-page="battle"] #item-modal > .item-modal-content { background-color: var(--mini-panel) !important; border: 1px solid var(--mini-gold) !important; }
+body.ui-style-pixel[data-responsive-page="worldmap"] #locationModal > .modal-content { width: min(92vw, 600px); height: min(82vh, 640px); height: min(82dvh, 640px); max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); }
+@media (orientation: portrait) {
+    body.ui-style-pixel[data-responsive-page="blackjack"] .container { width: min(100%, 720px); }
+    body.ui-style-pixel[data-responsive-page="blackjack"] .game-area { padding-inline: clamp(8px, 3vw, 18px); }
+}
+@media (max-width: 600px) and (orientation: portrait) {
+    body.ui-style-pixel[data-responsive-page="blackjack"] .game-area { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 8px; padding: 54px 8px 10px; }
+    body.ui-style-pixel[data-responsive-page="blackjack"] :is(.money-info,.buttons,#result) { grid-column: 1 / -1; margin: 0; }
+    body.ui-style-pixel[data-responsive-page="blackjack"] .money-info { padding: 10px; }
+    body.ui-style-pixel[data-responsive-page="blackjack"] .money-display { margin-bottom: 8px; }
+    body.ui-style-pixel[data-responsive-page="blackjack"] .bet-section { gap: 8px; }
+    body.ui-style-pixel[data-responsive-page="blackjack"] #deal { margin: 0; }
+    body.ui-style-pixel[data-responsive-page="blackjack"] :is(.dealer-section,.player-section) { margin: 0; padding: 9px 4px; min-width: 0; }
+    body.ui-style-pixel[data-responsive-page="blackjack"] h3 { margin: 0 0 6px; font-size: 18px; }
+    body.ui-style-pixel[data-responsive-page="blackjack"] .score { font-size: 16px; }
+    body.ui-style-pixel[data-responsive-page="blackjack"] :is(#dealer-cards,#player-cards) { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; max-height: 27dvh; overflow: auto; }
+    body.ui-style-pixel[data-responsive-page="blackjack"] .card { width: 50px; height: 74px; margin: 3px 0; padding: 3px; }
+    body.ui-style-pixel[data-responsive-page="blackjack"] .card-suit { font-size: 24px; }
+    body.ui-style-pixel[data-responsive-page="blackjack"] .card-value { font-size: 16px; margin-top: 2px; }
+    body.ui-style-pixel[data-responsive-page="blackjack"] .buttons { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; }
+    body.ui-style-pixel[data-responsive-page="blackjack"] .buttons button { padding: 8px 4px; margin: 0; }
+}
+@media (max-height: 440px) {
+    body.ui-style-pixel[data-responsive-page="blackjack"] .bankruptcy-dialog { padding: 12px; }
+    body.ui-style-pixel[data-responsive-page="blackjack"] .bankruptcy-dialog h2 { margin: 0 0 6px; font-size: 18px; }
+    body.ui-style-pixel[data-responsive-page="blackjack"] .bankruptcy-dialog p { margin: 4px 0 10px; }
+}
+
+/* The dialog mechanics are deliberately unthemed so flat mode can use it too. */
+body[data-responsive-page="blackjack"] .bankruptcy-overlay { position: fixed; inset: 0; z-index: 5000; display: none; align-items: center; justify-content: center; padding: 16px; background: rgba(0,0,0,.78); }
+body[data-responsive-page="blackjack"] .bankruptcy-overlay.is-open { display: flex; }
+body[data-responsive-page="blackjack"] .bankruptcy-dialog { width: min(440px, 100%); padding: 24px; color: #f1eee5; text-align: center; background: #111827; border: 1px solid #64748b; border-radius: 2px; box-shadow: 0 14px 40px rgba(0,0,0,.6); }
+body[data-responsive-page="blackjack"] .bankruptcy-dialog h2 { color: #ff6b87; margin: 0 0 10px; }
+body[data-responsive-page="blackjack"] .bankruptcy-dialog p { line-height: 1.6; margin: 0 0 18px; }
+body[data-responsive-page="blackjack"] .bankruptcy-dialog button { min-width: 120px; }

@@ -6,12 +6,23 @@ body.layout-landscape.stage-reading #main-viewport > .stage-bubble.stage-editing
     bottom: auto;
     top: calc(var(--stage-top, 0px) + var(--stage-height, 100dvh));
     transform: translateY(-100%);
-    max-height: var(--stage-height, 100dvh);
+    max-height: max(72px, calc(var(--stage-height, 100dvh) - 64px));
     overflow-y: auto;
     box-sizing: border-box;
 }
 body.stage-reading #main-viewport .stage-editing .free-action-row :is(#free-action-send-btn, #regenerate-btn) {
     flex: 0 0 clamp(64px, 12vw, 116px) !important;
+    align-self: center;
+    min-height: 28px !important;
+}
+/* Two visible text lines, including under themes with thick input borders.
+   Keep the action buttons at their compact single-line height. */
+body.layout-landscape.stage-reading #main-viewport > .stage-bubble.stage-editing .free-action-row .free-action-input {
+    box-sizing: content-box;
+    height: 2lh !important;
+    min-height: 2lh !important;
+    padding-block: 4px !important;
+    align-self: center;
 }
 /* 只消除 WebView 默认触摸底色，保留选区、插入光标和键盘焦点环。 */
 :root {
@@ -37,7 +48,8 @@ body.stage-reading .stage-story-layers {z-index:780;overflow:hidden;background:#
 /* A translucent paper sheet, fine ink double rule and a short cinnabar edge mark.
    The mark lives in the border instead of reserving a heading row. */
 body.layout-landscape #main-viewport {--stage-paper:linear-gradient(90deg,#933d31 0 24px,transparent 24px) 8px 0 / 36px 2px no-repeat,linear-gradient(110deg,#f4eddddb,#e6ddcbbd);--stage-rules:inset 0 0 0 2px #faf4e1a6,inset 0 0 0 3px #71614957,0 -1px 5px #27190c33}
-body.layout-landscape #main-viewport > .stage-bubble {position:absolute;z-index:810;left:0;right:0;bottom:0;width:auto;height:auto;min-height:0;max-height:90%;overflow:visible;container-type:normal;gap:0;padding:clamp(5px,1.1vmin,12px) clamp(8px,2vmin,24px);color:#33281c;background:var(--stage-paper) !important;border:1px solid #5b4e3da6;border-radius:0 !important;box-shadow:var(--stage-rules);backdrop-filter:blur(3px);--tool-size:36px;--tool-gap:8px}
+body.layout-landscape #main-viewport > .stage-bubble {position:absolute;z-index:810;left:0;right:0;bottom:0;width:auto;height:auto;min-height:0;max-height:90%;overflow:visible;container-type:normal;gap:0;padding:clamp(5px,1.1vmin,12px) clamp(8px,2vmin,24px);color:#33281c;background:var(--stage-paper) !important;border:1px solid #5b4e3da6;border-radius:0 !important;box-shadow:var(--stage-rules);backdrop-filter:blur(3px);--tool-size:clamp(24px,8cqh,36px);--tool-gap:8px;--stage-frame-inset:1px}
+body.layout-landscape.ui-style-ancient #main-viewport > .stage-bubble {--stage-frame-inset:10px}
 body.layout-landscape #main-viewport > .stage-full:not(.stage-editing){inset:0;max-height:none;background-color:#eee7d8 !important}
 /* The bubble owns misses between buttons and up to 14px above them. Never forward
    these taps to the backdrop; sight mode hides the entire bubble including this strip. */
@@ -58,14 +70,15 @@ body.stage-reading #stage-tools #viewport-dock-layer{position:static;container-t
 body.stage-reading #stage-tools #viewport-dock{position:static;justify-content:flex-start;align-items:center}
 body.stage-reading #main-viewport #stage-tools :is(.viewport-dock-gear,.viewport-task-btn){width:var(--tool-size);height:var(--tool-size)}
 body.stage-reading #main-viewport #stage-tools .viewport-task-btn{position:static;transform:none}
-body.stage-reading #stage-tools #viewport-dock-menu{position:absolute;left:0;bottom:calc(100% + 6px);width:min(100%,740px);padding:4px;background:#f1e6d4f5;border-radius:3px;box-sizing:border-box}
+body.stage-reading #stage-tools #viewport-dock-menu{position:absolute;left:0;bottom:calc(100% + 6px);width:min(100%,740px);padding:0;border:0;background:transparent;border-radius:0;box-shadow:none;box-sizing:border-box;transform:translateX(-14px)}
+body.stage-reading #stage-tools .viewport-dock.open #viewport-dock-menu{transform:none}
 .stage-full:not(.stage-editing) #stage-tools #viewport-dock-menu{top:calc(100% + 4px);bottom:auto}
 body.stage-reading .stage-full:not(.stage-editing) #stage-tools #viewport-dock-menu{bottom:auto}
 .stage-full:not(.stage-editing) #stage-tools .dropdown-menu{top:100%;bottom:auto}
 body.stage-reading #stage-tools #viewport-dock-menu .control-btn{max-height:36px}
 body.stage-reading #stage-tools .dropdown-menu{max-height:min(37dvh,190px)}
 body.stage-reading .stage-bubble:not(.stage-editing,.stage-full) > .stage-line{display:flex !important;align-items:center;gap:clamp(6px,1.5vmin,16px)}
-.stage-line p{flex:1;min-width:0;margin:.35em 0;font-size:calc(var(--story-font-size,16px) + clamp(1px,.65vmin,5px));line-height:1.55;min-height:1.8em;max-height:19dvh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+.stage-line p{flex:1;min-width:0;margin:.35em 0;font-size:var(--story-font-size,16px);line-height:1.55;min-height:2lh;max-height:max(2lh,19dvh);overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
 .stage-line button{align-self:stretch;min-width:32px;border:0;background:transparent;color:#754032;font:32px/1 Georgia,serif;cursor:pointer}.stage-line button:disabled{opacity:.27}
 body.stage-reading .stage-bubble:not(.stage-full) .story-content-wrapper,body.stage-reading .stage-editing .story-content-wrapper,body.stage-reading .stage-bubble:not(.stage-editing) .free-action-row,body.stage-reading .stage-bubble:not(.stage-full,.stage-editing) .free-action-container,body.stage-reading .stage-editing .story-expand-bar,body.stage-reading .stage-bubble :is(.story-expand-slot,#story-history-page-input,#story-history-jump-btn){display:none !important}
 body.stage-reading .stage-bubble .story-content-wrapper{padding:6px 0;overscroll-behavior:contain}
@@ -114,13 +127,111 @@ body.stage-turn-wait #stream-log:empty{display:none}
 @media(orientation:landscape) and (max-height:520px){
 body.stage-reading #main-viewport > .stage-bubble{padding:4px 6px}
 body.stage-reading .stage-bubble:not(.stage-full,.stage-editing) > .stage-line{gap:2px}
-body.stage-reading .stage-line p{font-size:max(14px,var(--story-font-size,16px));margin:0;line-height:1.4;min-height:0}
+body.stage-reading .stage-line p{margin:0;line-height:1.4}
 body.stage-reading .stage-line button{min-width:26px;min-height:32px;padding:0;font-size:24px}
-body.stage-reading .stage-bubble .story-text{padding:2px 6px;font-size:clamp(14px,2cqw,16px)}
+body.stage-reading .stage-bubble .story-text{padding:2px 6px}
 body.stage-reading .stage-bubble .story-content-wrapper{padding:3px 0}
 .stage-wait-prose{padding:7px 12px;font-size:15px}
 body.stage-reading #stage-tools{gap:4px}.stage-bubble:not(.stage-full,.stage-editing) #stage-tools .stage-count{font-size:12px}}
 
+
+/* Keep the keyboard dock compact on short landscape screens; the stage remains
+   frozen behind it, while every input and action control stays inside the viewport. */
+@media (orientation:landscape) and (max-height:520px) {
+    body.layout-landscape.stage-reading #main-viewport > .stage-bubble.stage-editing {
+        min-height: 0;
+        padding: 2px 6px;
+        gap: 0;
+    }
+    body.layout-landscape.stage-reading #main-viewport > .stage-bubble.stage-editing #stage-tools {
+        --tool-size: 22px;
+        min-height: 22px;
+        gap: 3px;
+        padding-bottom: 2px;
+    }
+    body.layout-landscape.stage-reading #main-viewport > .stage-bubble.stage-editing #stage-tools > button,
+    body.layout-landscape.stage-reading #main-viewport > .stage-bubble.stage-editing #stage-tools > #stage-menu-slot,
+    body.layout-landscape.stage-reading #main-viewport > .stage-bubble.stage-editing #stage-tools > #stage-task-slot,
+    body.layout-landscape.stage-reading #main-viewport > .stage-bubble.stage-editing #stage-tools :is(.viewport-dock-gear,.viewport-task-btn) {
+        width: 22px !important;
+        height: 22px !important;
+        min-height: 22px !important;
+    }
+    body.layout-landscape.stage-reading #main-viewport > .stage-bubble.stage-editing .free-action-container { padding-top: 2px; }
+    body.layout-landscape.stage-reading #main-viewport > .stage-bubble.stage-editing .free-action-row { gap: 3px; }
+    body.layout-landscape.stage-reading #main-viewport > .stage-bubble.stage-editing .free-action-row .free-action-input {
+        padding-block: 2px !important;
+        font-size: 12px !important;
+        line-height: 1.2;
+    }
+    body.layout-landscape.stage-reading #main-viewport > .stage-bubble.stage-editing .free-action-row :is(.free-action-send-btn,#regenerate-btn) {
+        min-height: 24px !important;
+        height: 24px;
+        padding-block: 0 !important;
+        font-size: 12px !important;
+        line-height: 1.2;
+        box-sizing: border-box;
+    }
+}
+/* In landscape reading, pin the six round controls to the dialogue's left edge.
+   The reverse column is ordered bottom-up: gear, input, full text, sight, voice, task. */
+body.layout-landscape.stage-reading #main-viewport > .stage-bubble:not(.stage-full,.stage-editing) #stage-tools {
+    --tool-gap: clamp(4px, 1vmin, 8px);
+    left: calc(0px - var(--stage-frame-inset));
+    right: calc(0px - var(--stage-frame-inset));
+    bottom: calc(100% + var(--stage-frame-inset));
+    min-height: 0;
+    z-index: 1;
+    padding: 0;
+    border: 0;
+    flex-direction: column-reverse;
+    align-items: flex-start;
+    gap: var(--tool-gap);
+}
+/* Gaps inside the icon column belong to the controls, not to the scene behind it. */
+body.layout-landscape.stage-reading #main-viewport > .stage-bubble:not(.stage-full,.stage-editing) #stage-tools::before {
+    content: '';
+    position: absolute;
+    inset: -8px auto 0 0;
+    width: var(--tool-size);
+    z-index: -1;
+    pointer-events: auto;
+}
+body.layout-landscape.stage-reading #main-viewport > .stage-bubble:not(.stage-full,.stage-editing) #stage-tools > #stage-menu-slot { order: 1; }
+body.layout-landscape.stage-reading #main-viewport > .stage-bubble:not(.stage-full,.stage-editing) #stage-tools > #stage-input { order: 2; }
+body.layout-landscape.stage-reading #main-viewport > .stage-bubble:not(.stage-full,.stage-editing) #stage-tools > #stage-full { order: 3; }
+body.layout-landscape.stage-reading #main-viewport > .stage-bubble:not(.stage-full,.stage-editing) #stage-tools > #stage-view { order: 4; }
+body.layout-landscape.stage-reading #main-viewport > .stage-bubble:not(.stage-full,.stage-editing) #stage-tools > #stage-voice { order: 5; }
+body.layout-landscape.stage-reading #main-viewport > .stage-bubble:not(.stage-full,.stage-editing) #stage-tools > #stage-task-slot { order: 6; }
+body.layout-landscape.stage-reading #main-viewport > .stage-bubble:not(.stage-full,.stage-editing) #stage-tools > #stage-event { order: 7; }
+body.layout-landscape.stage-reading #main-viewport > .stage-bubble:not(.stage-full,.stage-editing) #stage-tools > .stage-count {
+    position: absolute;
+    right: calc(var(--tool-size) + var(--tool-gap));
+    bottom: 0;
+    margin: 0;
+}
+body.layout-landscape.stage-reading #main-viewport > .stage-bubble:not(.stage-full,.stage-editing) #stage-tools > #stage-operation {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+}
+/* The four menu buttons float directly from the gear to the dialogue's top edge. */
+body.layout-landscape.stage-reading #main-viewport > .stage-bubble:not(.stage-full,.stage-editing) #stage-tools #viewport-dock-menu {
+    top: auto;
+    right: auto;
+    bottom: 0;
+    left: calc(var(--tool-size) + var(--tool-gap));
+    width: min(calc(100% - var(--tool-size) - var(--tool-gap) - 112px), 740px);
+    max-width: none;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+}
+body.layout-landscape.stage-reading #main-viewport > .stage-bubble:not(.stage-full,.stage-editing) #stage-tools #viewport-dock-menu .control-btn {
+    max-height: none;
+}
 
 /* All eight map plates are 3:2. The original locations were traced on a centred
    1460×1000 crop of that plate. Scale this registration plane with the art,

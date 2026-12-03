@@ -1,0 +1,14 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
+const require=createRequire(path.join(root,'scene3d','package.json'));
+const puppeteer=require('puppeteer-core');
+const browser=await puppeteer.launch({executablePath:process.env.BROWSER_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--no-sandbox','--disable-gpu','--disable-background-networking','--mute-audio']});
+const page=await browser.newPage();
+await page.setViewport({width:1280,height:720});
+await page.goto('http://127.0.0.1:8781/index.html?intent=newGame&creation=%7B%22n%22%3A%22侠客%22%2C%22d%22%3A%22普通%22%2C%22t%22%3A%7B%22根骨%22%3A20%2C%22悟性%22%3A15%2C%22心性%22%3A35%2C%22魅力%22%3A10%7D%2C%22bg%22%3A%22A%22%7D',{waitUntil:'load',timeout:60000});
+await new Promise(r=>setTimeout(r,8000));
+const report=await page.evaluate(()=>({body:document.body.className,active:[...document.querySelectorAll('.scene.active')].map(x=>x.id),theme:[...document.querySelectorAll('.back-btn,.scene-btn,.viewport-dock-gear,.viewport-task-btn')].filter(x=>{let r=x.getBoundingClientRect();return r.width>0&&r.height>0}).map(x=>({tag:x.tagName,id:x.id,cls:x.className,text:x.innerText.trim(),inline:x.getAttribute('style'),bg:getComputedStyle(x).backgroundColor,image:getComputedStyle(x).backgroundImage,color:getComputedStyle(x).color,border:getComputedStyle(x).borderColor,radius:getComputedStyle(x).borderRadius,rect:x.getBoundingClientRect().toJSON()})),globals:Object.keys(window).filter(x=>/pause|modal|setting|inventory|scene/i.test(x)&&/^(show|open|toggle|enter)/i.test(x)).slice(0,100),buttons:[...document.querySelectorAll('button')].filter(x=>{let r=x.getBoundingClientRect();return r.width>0&&r.height>0}).map(x=>({text:x.innerText.trim().slice(0,60),id:x.id,cls:x.className})).slice(0,40),modal:[...document.querySelectorAll('.modal')].map(x=>({id:x.id,display:getComputedStyle(x).display,cls:x.className})),css:[...document.styleSheets].map(s=>s.href).filter(Boolean)}));
+console.log(JSON.stringify(report,null,2));
+await browser.close();

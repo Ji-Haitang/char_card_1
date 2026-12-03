@@ -952,8 +952,8 @@ const defaultGameData = {
     userLocation: "tianshanpai",
     userBackground: "A", // 新增：角色出身编码（A 农家子弟，B 府兵军户，C 经史传家，D 天潢贵胄，E 自定义）
     userOriginDesc: "", // 自定义出身时的背景描述（userBackground===E时生效）
-    textFontLevel: 2, // 新增：正文字体档位（1~5），默认第二档
-    uiStyle: 0, // 新增：UI风格（0=古风UI，1=扁平化UI）
+    textFontLevel: 2, // 正文字体档位（-1~5），默认14px，旧档位映射不变
+    uiStyle: 0, // UI风格（0=古风UI，1=扁平化UI，2=像素UI）
     layoutMode: 0, // 新增：屏幕方向（0=竖屏，1=横屏：视窗在左、文本区在右）
     playerTalents: { "根骨": 25, "悟性": 25, "心性": 25, "魅力": 25 },
     playerStats:   { "武学": 20, "学识": 20, "声望": 20, "金钱": 500 },

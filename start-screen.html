@@ -4,9 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>姬侠传 · 开局</title>
-    <link rel="preconnect" href="https://fonts.googleapis.cn">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.cn/css2?family=Ma+Shan+Zheng&family=ZCOOL+XiaoWei&display=swap" rel="stylesheet">
+    <link rel="icon" href="assets/image/icon/favicon.png">
+    <link rel="stylesheet" href="module/minigame-fonts.css">
     <style>
         * {
             margin: 0;
@@ -59,7 +58,7 @@
             border: none;
             box-shadow: none;
             backdrop-filter: none;
-            background: url('https://cdn.jsdelivr.net/gh/Ji-Haitang/char_card_1@main/assets/image/static/姬侠传开局界面.jpg') center / cover no-repeat;
+            background: url('assets/image/static/姬侠传开局界面.jpg') center / cover no-repeat;
         }
 
         /* 强制覆盖任何媒体查询内对 .frame 尺寸的修改，确保填满占位容器 */
@@ -301,8 +300,11 @@
         .origin-desc-count { text-align: right; font-size: clamp(11px, 1.2vw, 14px); opacity: 0.5; margin-top: 3px; }
     </style>
     <!-- 后续交互逻辑可在此处添加脚本 -->
+    <!-- 开局页共享墨黑面板、象牙细框、鎏金角标与朱砂按钮 -->
+    <link rel="stylesheet" href="secondary-pages-responsive.css">
+    <link rel="stylesheet" href="module/game-styles-rouge.css?v=20261203-pixel">
 </head>
-<body>
+<body class="ui-style-pixel" data-responsive-page="start">
     <div class="backdrop"></div>
     <audio id="bgm" src="https://cdn.jsdelivr.net/gh/Ji-Haitang/char_card_1@main/bgm/主界面.mp3" autoplay loop preload="auto" crossorigin="anonymous" playsinline></audio>
     <div class="viewport-box">

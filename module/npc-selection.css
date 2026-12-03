@@ -1,0 +1,69 @@
+/* NPC selection proportions for the ancient/pixel skins.
+ * Reference: an ~330px ink ring in the supplied 843x476 scene, with ~29/22/19px
+ * name/action/description type. Colors, artwork and font faces stay theme-owned.
+ * 2D measures the contained ink art; 3D supplies its scene-measured diameter. */
+:is(body.ui-style-ancient, body.ui-style-pixel) .npc-selection-overlay.show .npc-selection-frame {
+    --npc-selection-size: var(--scene3d-ink-size, min(100cqw, 100cqh));
+}
+
+:is(body.ui-style-ancient, body.ui-style-pixel) .npc-selection-overlay:not(.scene3d-npc-selection) .npc-selection-frame {
+    /* The shorter side is the visible diameter of background-size:contain.
+       Query units update automatically when the portrait frame resizes. */
+    container-type: size;
+}
+
+:is(body.ui-style-ancient, body.ui-style-pixel) .npc-selection-overlay.show .npc-selection-name {
+    font-size: calc(var(--npc-selection-size) * .087) !important;
+    line-height: 1.2;
+    letter-spacing: calc(var(--npc-selection-size) * .006);
+}
+
+:is(body.ui-style-ancient, body.ui-style-pixel) .npc-selection-overlay.show .npc-selection-option {
+    font-size: calc(var(--npc-selection-size) * .0667) !important;
+    line-height: 1.3;
+    letter-spacing: calc(var(--npc-selection-size) * .006);
+    padding: calc(var(--npc-selection-size) * .024) calc(var(--npc-selection-size) * .036);
+    min-width: 0;
+    min-height: calc(var(--npc-selection-size) * .11);
+    border-radius: calc(var(--npc-selection-size) * .012) !important;
+    /* Geometry must follow a resize immediately; only hover colors animate. */
+    transition: color .2s ease, background-color .2s ease;
+}
+
+:is(body.ui-style-ancient, body.ui-style-pixel) .npc-selection-overlay.show .npc-selection-desc {
+    /* 3D's fitter uses the same font/padding ratios when it measures the prose. */
+    font-size: calc(var(--npc-selection-size) * .058);
+    line-height: 1.4;
+    letter-spacing: calc(var(--npc-selection-size) * .0015);
+}
+
+:is(body.ui-style-ancient, body.ui-style-pixel) .npc-selection-overlay:not(.scene3d-npc-selection) .npc-selection-name {
+    top: calc(var(--npc-selection-size) * -.04);
+}
+
+:is(body.ui-style-ancient, body.ui-style-pixel) .npc-selection-overlay:not(.scene3d-npc-selection) .npc-selection-desc {
+    bottom: calc(var(--npc-selection-size) * .025);
+    width: calc(var(--npc-selection-size) * .83);
+    max-width: none;
+    max-height: calc(var(--npc-selection-size) * .34);
+    padding: calc(var(--npc-selection-size) * .024) calc(var(--npc-selection-size) * .036);
+    border-radius: calc(var(--npc-selection-size) * .012) !important;
+    overflow-y: auto;
+    overflow-wrap: anywhere;
+    overscroll-behavior: contain;
+    pointer-events: auto;
+    scrollbar-width: thin;
+}
+
+:is(body.ui-style-ancient, body.ui-style-pixel) .npc-selection-overlay:not(.scene3d-npc-selection) .npc-selection-desc.desc-offset-left {
+    left: calc(50% - var(--npc-selection-size) * .125);
+}
+
+:is(body.ui-style-ancient, body.ui-style-pixel) .npc-selection-overlay:not(.scene3d-npc-selection) .npc-selection-desc.desc-offset-right {
+    left: calc(50% + var(--npc-selection-size) * .125);
+}
+
+:is(body.ui-style-ancient, body.ui-style-pixel) .npc-selection-overlay.show .npc-selection-option-reward {
+    font-size: .6em !important;
+    margin-left: .25em;
+}

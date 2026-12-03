@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>21点游戏</title>
+    <link rel="icon" type="image/png" href="assets/image/icon/favicon.png">
     <style>
         /* 基础样式和响应式改进 */
         * {
@@ -365,6 +366,8 @@
         }
     </style>
     <link rel="stylesheet" href="secondary-pages-responsive.css">
+    <link rel="stylesheet" href="module/minigame-rouge.css?v=20261203-pixel">
+    <script src="module/ui-theme-bridge.js" defer></script>
 </head>
 
 <body data-responsive-page="blackjack">
@@ -402,6 +405,13 @@
             <div id="result"></div>
         </div>
     </div>
+    <div id="bankruptcy-overlay" class="bankruptcy-overlay" role="dialog" aria-modal="true" aria-labelledby="bankruptcy-title" aria-hidden="true">
+        <div class="bankruptcy-dialog">
+            <h2 id="bankruptcy-title">本局结束</h2>
+            <p>金币已耗尽，暂时无法继续下注。</p>
+            <button type="button" onclick="closeBankruptcyDialog()">返回</button>
+        </div>
+    </div>
 
     <script>
         let deck = [];
@@ -427,6 +437,21 @@
                     money: totalMoney
                 }, '*');
             }
+        }
+
+        function showBankruptcyDialog() {
+            const overlay = document.getElementById('bankruptcy-overlay');
+            overlay.classList.add('is-open');
+            overlay.setAttribute('aria-hidden', 'false');
+            const returnButton = overlay.querySelector('button');
+            if (returnButton) returnButton.focus();
+        }
+
+        function closeBankruptcyDialog() {
+            const overlay = document.getElementById('bankruptcy-overlay');
+            overlay.classList.remove('is-open');
+            overlay.setAttribute('aria-hidden', 'true');
+            exitGame();
         }
         
         // 创建牌组
@@ -573,12 +598,9 @@
             updateMoneyDisplay();
             updateDisplay();
             
-            // 检查是否破产
+            // 破产后显示页面内对话框；由玩家确认返回父页面。
             if (totalMoney <= 0) {
-                setTimeout(() => {
-                    alert('你破产了！');
-                    exitGame();
-                }, 500);
+                setTimeout(showBankruptcyDialog, 500);
             }
         }
         

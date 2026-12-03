@@ -1420,7 +1420,7 @@ function updateStoryDisplay() {
                     dot.className = 'page-dot' + (i === pageIndex ? ' active' : '');
                     dot.onclick = (e) => {
                         e.stopPropagation();
-                        doGoToPage(spreads ? spreads[i].first : i, !!spreads);
+                        doGoToPage(spreads ? spreads[i].first : i);
                     };
                     pageIndicator.appendChild(dot);
                 }
@@ -1734,13 +1734,13 @@ function updateSideQuestStatusBar() {
 }
 
 // 翻页函数（注意函数名改为doXXX避免冲突）
-function doGoToPage(pageNum, stayInOperation = false) {
+function doGoToPage(pageNum) {
     if (pageNum >= 0 && pageNum < storyPages.length) {
         if (pageNum !== currentPage && typeof speechService !== 'undefined') speechService.stop();
         currentPage = pageNum;
         // GameMode 0 且本轮有演出帧：翻页（正文左右 1/3 / 箭头 / 页码点）即进入演出；已在演出中则 enter 退化为 goto，
         // 展开态不响应。事件描述页越界由控制器 clamp 到末帧。生成中只翻正文、不进演出。
-        if (!stayInOperation && GameMode === 0 && !isStoryExpanded && Array.isArray(slgModeData) && slgModeData.length > 0 && !_turnBusy()) {
+        if (GameMode === 0 && !isStoryExpanded && Array.isArray(slgModeData) && slgModeData.length > 0 && !_turnBusy()) {
             galPresentation.enter({ source: 'page', pageIndex: Math.min(currentPage, slgModeData.length - 1), curtain: true });
         }
         updateStoryDisplay();
@@ -1753,7 +1753,7 @@ function stepStoryPage(direction) {
     if (!pages) return doGoToPage(currentPage + direction);
     const at = pages.findIndex(p => p.first <= currentPage && p.last >= currentPage);
     const next = pages[at + direction];
-    if (next) doGoToPage(next.first, true);
+    if (next) doGoToPage(next.first);
 }
 
 function doPrevPage() {

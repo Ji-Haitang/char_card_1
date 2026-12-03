@@ -752,10 +752,12 @@ function showNpcInfo(npcId, location, event) {
     const reward = npcSparRewards[npcId];
     const rewardText = reward ? `(${reward.type}+${reward.value})` : '';
     
-    // 判断UI风格：古风UI使用框选叠加层，扁平化UI使用原有弹窗
+    // 判断UI风格：古风和像素UI使用框选叠加层，扁平化UI使用原有弹窗
     // 以 body 实际类名为准（uiStyle 变量可能与实际显示风格脱节）
-    if (document.body.classList.contains('ui-style-ancient')) {
-        // ========== 古风UI：框选叠加层效果 ==========
+    const usesSelectionOverlay = document.body.classList.contains('ui-style-ancient') ||
+        document.body.classList.contains('ui-style-pixel');
+    if (usesSelectionOverlay) {
+        // ========== 古风/像素UI：框选叠加层效果 ==========
         showNpcSelectionOverlay(npcId, location, event);
     } else {
         // ========== 扁平化UI：原有弹窗效果 ==========
@@ -763,7 +765,7 @@ function showNpcInfo(npcId, location, event) {
     }
 }
 
-// 古风UI：显示NPC选中框选叠加层
+// 古风/像素UI：显示NPC选中框选叠加层
 function showNpcSelectionOverlay(npcId, location, event) {
     const npc = npcs[npcId];
     const hasSparred = npcSparred[npcId];
@@ -825,16 +827,20 @@ function showNpcSelectionOverlay(npcId, location, event) {
     overlay.dataset.npcId = npcId;
     overlay.dataset.portraitIndex = npcIndex; // 保存立绘索引用于后续查找
     
-    // 直接复制NPC立绘的定位样式，让框选图片完全覆盖立绘
+    // 保留相对坐标；computed left/transform 会变成 px/matrix，直接复制后
+    // 已打开的选框便无法在窗口缩放时继续跟随立绘。
     const portraitStyle = window.getComputedStyle(portrait);
-    const portraitLeft = portrait.style.left || portraitStyle.left;
-    const portraitTransform = portrait.style.transform || portraitStyle.transform;
+    const containerWidth = parseFloat(window.getComputedStyle(container).width);
+    const portraitLeft = portrait.style.left || `${parseFloat(portraitStyle.left) / containerWidth * 100}%`;
+    const portraitTransform = portrait.style.transform || 'translateX(-50%)';
     
     // 圆周排列参数（3个选项，按角度分布，以右侧水平线为0°）
     // 从上到下统一顺序：送礼、切磋、互动
     // 左侧NPC：选项在右侧，角度 -30°(上), 0°(中), 30°(下)
     // 右侧/中间NPC：选项在左侧，角度 210°(上), 180°(中), 150°(下)
-    const radius = 18; // vw
+    // 半径按可见墨圈直径计算；与字号共用 frame 的 --npc-selection-size，
+    // 避免横屏留黑边或窗口缩放时，vw 坐标与实际游戏画面脱节。
+    const radius = 0.46;
     let angles;
     if (optionsPosition === 'right') {
         // 左侧NPC，选项显示在右边（上到下：-30°, 0°, 30°）
@@ -875,7 +881,7 @@ function showNpcSelectionOverlay(npcId, location, event) {
         optionsHtml += `
             <button class="npc-selection-option ${opt.disabled ? 'disabled' : ''}" 
                     data-action="${opt.action}" data-npc="${npcId}"
-                    style="--opt-x: ${x.toFixed(2)}vw; --opt-y: ${y.toFixed(2)}vw;"
+                    style="--opt-x: calc(var(--npc-selection-size) * ${x.toFixed(5)}); --opt-y: calc(var(--npc-selection-size) * ${y.toFixed(5)});"
                     ${opt.disabled ? 'disabled' : ''}>
                 ${opt.text}
             </button>
@@ -890,6 +896,8 @@ function showNpcSelectionOverlay(npcId, location, event) {
         <div class="npc-selection-frame options-${optionsPosition}" style="
             left: ${portraitLeft};
             bottom: 0;
+            width: ${portrait.style.width || '70%'};
+            height: ${portrait.style.height || '70%'};
             transform: ${portraitTransform};
         ">
             <div class="npc-selection-name">${npc.name}</div>

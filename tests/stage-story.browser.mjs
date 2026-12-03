@@ -23,7 +23,15 @@ try {
     const line=()=>page.$eval('.stage-line p',e=>e.textContent);assert.equal(await line(),'她回头：“谁？！”');
     const geom=await page.$eval('#main-viewport',e=>e.getBoundingClientRect().toJSON());
     assert.equal(await page.$$eval('#main-viewport > .slg-layer-container',n=>n.length),1);
-    await shot('double');await page.evaluate(()=>window.firstStage=document.querySelector('.stage-story-layers'));
+    if(width===844){
+         await page.evaluate(()=>applyUIStyle(uiStyle=2));
+         const point={x:geom.x+geom.width/2,y:geom.y+geom.height/3};
+         await page.mouse.move(point.x,point.y);await page.evaluate(()=>new Promise(resolve=>setTimeout(resolve,180)));
+         const hover=await page.evaluate(({x,y})=>({target:document.elementFromPoint(x,y)?.id,background:getComputedStyle(document.querySelector('#stage-backdrop')).backgroundColor,widths:[...document.querySelectorAll('.stage-story-layers img')].map(img=>img.naturalWidth)}),point);
+         assert.equal(hover.target,'stage-backdrop');assert.equal(hover.background,'rgba(0, 0, 0, 0)');assert.ok(hover.widths.every(width=>width>0),JSON.stringify(hover));
+         await page.evaluate(()=>applyUIStyle(uiStyle=1));await page.mouse.move(0,0);
+     }
+     await shot('double');await page.evaluate(()=>window.firstStage=document.querySelector('.stage-story-layers'));
     const copy=await page.$eval('.stage-line p',e=>e.getBoundingClientRect().toJSON());
     await page.mouse.click(copy.right-5,copy.y+8);assert.equal(await line(),'门开了。');
     await page.mouse.click(copy.left+5,copy.y+8);assert.equal(await line(),'她回头：“谁？！”');
@@ -42,14 +50,32 @@ try {
     await page.evaluate(()=>{window.originalInput=document.getElementById('free-action-input');handleMessageOutput=async msg=>{window.stageReturnMessage=msg;return false;};});
     await page.click('#viewport-dock-gear');await page.waitForFunction(()=>{const e=document.querySelector('#slg-return-btn'),r=e.getBoundingClientRect();return e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));});await page.locator('#slg-return-btn').click();await page.waitForFunction(()=>GameMode===0 && !!window.stageReturnMessage && document.querySelector('#map-scene.active'));
     await page.evaluate(()=>{gameData.GameMode=0;updateStoryText('晨钟响了。她推开门。|伙房|07:00|玄天青:平静|none');});
-    await page.click('.stage-line button:last-child');const tools=await page.$eval('#stage-tools',e=>e.getBoundingClientRect().toJSON());
-    for(const y of [tools.top-8,tools.top+tools.height/2,tools.bottom+3]){await page.mouse.click(tools.right-90,y);assert.equal(await page.evaluate(()=>stageStory.reading()),true);assert.equal(await line(),'她推开门。');}
+    await page.click('.stage-line button:last-child');const tools=await page.$eval('#stage-tools',e=>({...e.getBoundingClientRect().toJSON(),diameter:document.getElementById('viewport-dock-gear').getBoundingClientRect().width}));
+    for(const y of [tools.top-6,tools.top+tools.height/2,tools.bottom+3]){await page.mouse.click(tools.left+tools.diameter/2,y);assert.equal(await page.evaluate(()=>stageStory.reading()),true);assert.equal(await line(),'她推开门。');}
     await page.click('.stage-line button:last-child');await page.waitForSelector('#stage-book',{visible:true});await page.click('#stage-book');assert.equal(await line(),'她推开门。');
     await page.mouse.click(geom.x+geom.width/2,geom.y+geom.height/3);await page.click('#stage-book');assert.equal(await line(),'她推开门。');
     await page.click('#stage-full');await page.click('#stage-operation');await page.waitForSelector('#stage-book',{visible:true});await shot('book');
     // Click a point on the kitchen artwork, independently of the SVG's transform.
     await page.mouse.click(geom.x+geom.width*970/1500,geom.y+geom.height/2+geom.width*110/1500);await page.waitForSelector('#location-info-popup.show .location-go-btn',{visible:true});assert.match(await page.$eval('.location-info-name',e=>e.textContent),/伙房/);await page.click('.location-go-btn');await page.waitForSelector('#huofang-scene.active');await shot('location');if(width===844){await page.evaluate(()=>{for(const k of Object.keys(currentNpcLocations))if(currentNpcLocations[k]==='huofang')currentNpcLocations[k]='none';Object.assign(currentNpcLocations,{A:'huofang',B:'huofang',D:'huofang'});displayNpcs('huofang');});await page.waitForFunction(()=>{const imgs=[...document.querySelectorAll('#huofang-npcs .npc-portrait img')];return imgs.length===3 && imgs.every(i=>i.naturalWidth);});await shot('operation-three');}assert.equal(await page.$('#main-viewport > .slg-layer-container'),null);await page.click('#stage-book');await page.waitForSelector('.stage-full');await page.click('#stage-full');assert.equal(await line(),'她推开门。');
-    await page.evaluate(()=>updateStoryText(Array.from({length:30},(_,i)=>`山门周报第${i+1}条。`).join('\n')));await page.waitForSelector('.stage-full');assert.equal(await page.$('.stage-story-layers'),null);await shot('no-frame');await page.click('#story-prev-btn');assert.match(await page.$eval('#story-text',e=>e.innerText),/门开了/);await page.click('#story-next-btn');
+    // Scene/portrait metadata is optional; text must still be collapsible after a round-trip.
+    await page.evaluate(()=>updateStoryText(Array.from({length:3},(_,i)=>`无场景旁白第${i+1}句。|none|07:00|none|none`).join('\n')));
+    await page.waitForFunction(()=>stageStory.reading()&&!document.querySelector('#stage-full').hidden);
+    assert.equal(await page.evaluate(()=>slgModeData.some(f=>!f.tail&&f.scene==='none'&&!f.cast.length)),true);
+    await page.click('#stage-full');assert.equal(await page.evaluate(()=>isStoryExpanded),true);
+    await page.click('#stage-operation');await page.waitForSelector('#stage-book',{visible:true});await page.click('#stage-book');
+    assert.equal(await page.evaluate(()=>isStoryExpanded),true);
+    await page.click('#stage-full');assert.equal(await page.evaluate(()=>isStoryExpanded),false);
+    assert.equal(await line(),'无场景旁白第1句。');
+    // Older untagged prose keeps its initial full-text view, with the same escape route.
+    await page.evaluate(()=>updateStoryText(Array.from({length:30},(_,i)=>`山门周报第${i+1}条。`).join('\n')));
+    await page.waitForSelector('.stage-full');assert.equal(await page.$('.stage-story-layers'),null);await shot('no-frame');
+    assert.equal(await page.$eval('#stage-full',e=>e.hidden),false);
+    await page.click('#stage-operation');await page.click('#stage-book');
+    assert.equal(await page.evaluate(()=>isStoryExpanded),true);
+    await page.click('#stage-full');assert.equal(await page.evaluate(()=>isStoryExpanded),false);
+    assert.equal(await line(),'山门周报第1条。');assert.equal(await page.$('.stage-story-layers'),null);
+    await page.click('.stage-line button:last-child');assert.equal(await line(),'山门周报第2条。');
+    await page.click('#stage-full');await page.click('#story-prev-btn');assert.match(await page.$eval('#story-text',e=>e.innerText),/门开了/);await page.click('#story-next-btn');
     await page.$eval('.story-content-wrapper',e=>e.scrollTop=e.scrollHeight);const at=await page.$eval('.story-content-wrapper',e=>e.scrollTop);assert.ok(at>0);await page.click('#stage-operation');await page.click('#stage-book');assert.equal(await page.$eval('.story-content-wrapper',e=>e.scrollTop),at);
     await page.click('#stage-input');await page.keyboard.sendCharacter('去山门看看');await page.setViewport({width,height:220});await page.waitForFunction(()=>visualViewport.height<=220);await shot('input-reduced');for(const sel of ['#free-action-send-btn','#regenerate-btn']) {const hit=await page.$eval(sel,e=>{const r=e.getBoundingClientRect();const el=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return {target:e.id,id:el?.closest('button')?.id,cls:el?.className,disabled:e.disabled,box:r.toJSON()};});assert.ok(hit.box.width>0 && hit.box.height>0 && (hit.disabled || hit.id===hit.target),JSON.stringify(hit));}await page.click('#stage-input');await page.setViewport({width,height});await page.click('#stage-input');assert.equal(await page.$eval('#free-action-input',e=>e.value),'去山门看看');assert.ok(await page.evaluate(()=>window.originalInput===document.getElementById('free-action-input')));
     await page.evaluate(()=>applyLayoutMode(0));assert.equal(await page.$('.stage-bubble'),null);assert.ok(await page.$eval('.container > .story-area #free-action-input',e=>e.checkVisibility()));assert.equal(await page.$$eval('#main-viewport > #viewport-dock-layer',n=>n.length),1);
