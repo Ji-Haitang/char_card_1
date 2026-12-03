@@ -67,7 +67,7 @@ let combatStats = { "攻击力": 20, "生命值": 50, "暴击率": 10, "暴击�
 let equipStats = { "攻击力": 0, "生命值": 0, "暴击率": 0, "暴击伤害": 0, "格挡": 0, "穿甲": 0, "回转": 0, "吸血": 0, "反伤": 0, "根骨": 0, "悟性": 0, "心性": 0, "魅力": 0 };
 let userBackground = "A"; // 新增：出身编码
 let textFontLevel = 2; // 正文字体档位 -1~5（8~20px），默认 14px
-let uiStyle = 0; // 新增：UI风格（0=古风UI，1=扁平化UI）
+let uiStyle = 0; // UI风格（0=古风UI，1=扁平化UI，2=像素UI）
 let layoutMode = 0; // 新增：屏幕方向（0=竖屏，1=横屏：视窗在左、文本区在右）
 let dayNightStatus = 'daytime';  // 新增：昼夜状况
 let currentGameTime = '';        // 新增：当前剧情内时间，如 "19:15"

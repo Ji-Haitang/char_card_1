@@ -6,12 +6,23 @@ body.layout-landscape.stage-reading #main-viewport > .stage-bubble.stage-editing
     bottom: auto;
     top: calc(var(--stage-top, 0px) + var(--stage-height, 100dvh));
     transform: translateY(-100%);
-    max-height: var(--stage-height, 100dvh);
+    max-height: max(72px, calc(var(--stage-height, 100dvh) - 64px));
     overflow-y: auto;
     box-sizing: border-box;
 }
 body.stage-reading #main-viewport .stage-editing .free-action-row :is(#free-action-send-btn, #regenerate-btn) {
     flex: 0 0 clamp(64px, 12vw, 116px) !important;
+    align-self: center;
+    min-height: 28px !important;
+}
+/* Two visible text lines, including under themes with thick input borders.
+   Keep the action buttons at their compact single-line height. */
+body.layout-landscape.stage-reading #main-viewport > .stage-bubble.stage-editing .free-action-row .free-action-input {
+    box-sizing: content-box;
+    height: 2lh !important;
+    min-height: 2lh !important;
+    padding-block: 4px !important;
+    align-self: center;
 }
 /* 只消除 WebView 默认触摸底色，保留选区、插入光标和键盘焦点环。 */
 :root {
@@ -67,7 +78,7 @@ body.stage-reading .stage-full:not(.stage-editing) #stage-tools #viewport-dock-m
 body.stage-reading #stage-tools #viewport-dock-menu .control-btn{max-height:36px}
 body.stage-reading #stage-tools .dropdown-menu{max-height:min(37dvh,190px)}
 body.stage-reading .stage-bubble:not(.stage-editing,.stage-full) > .stage-line{display:flex !important;align-items:center;gap:clamp(6px,1.5vmin,16px)}
-.stage-line p{flex:1;min-width:0;margin:.35em 0;font-size:var(--story-font-size,16px);line-height:1.55;min-height:1.8em;max-height:19dvh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+.stage-line p{flex:1;min-width:0;margin:.35em 0;font-size:var(--story-font-size,16px);line-height:1.55;min-height:2lh;max-height:max(2lh,19dvh);overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
 .stage-line button{align-self:stretch;min-width:32px;border:0;background:transparent;color:#754032;font:32px/1 Georgia,serif;cursor:pointer}.stage-line button:disabled{opacity:.27}
 body.stage-reading .stage-bubble:not(.stage-full) .story-content-wrapper,body.stage-reading .stage-editing .story-content-wrapper,body.stage-reading .stage-bubble:not(.stage-editing) .free-action-row,body.stage-reading .stage-bubble:not(.stage-full,.stage-editing) .free-action-container,body.stage-reading .stage-editing .story-expand-bar,body.stage-reading .stage-bubble :is(.story-expand-slot,#story-history-page-input,#story-history-jump-btn){display:none !important}
 body.stage-reading .stage-bubble .story-content-wrapper{padding:6px 0;overscroll-behavior:contain}
@@ -116,7 +127,7 @@ body.stage-turn-wait #stream-log:empty{display:none}
 @media(orientation:landscape) and (max-height:520px){
 body.stage-reading #main-viewport > .stage-bubble{padding:4px 6px}
 body.stage-reading .stage-bubble:not(.stage-full,.stage-editing) > .stage-line{gap:2px}
-body.stage-reading .stage-line p{margin:0;line-height:1.4;min-height:0}
+body.stage-reading .stage-line p{margin:0;line-height:1.4}
 body.stage-reading .stage-line button{min-width:26px;min-height:32px;padding:0;font-size:24px}
 body.stage-reading .stage-bubble .story-text{padding:2px 6px}
 body.stage-reading .stage-bubble .story-content-wrapper{padding:3px 0}
@@ -124,6 +135,44 @@ body.stage-reading .stage-bubble .story-content-wrapper{padding:3px 0}
 body.stage-reading #stage-tools{gap:4px}.stage-bubble:not(.stage-full,.stage-editing) #stage-tools .stage-count{font-size:12px}}
 
 
+/* Keep the keyboard dock compact on short landscape screens; the stage remains
+   frozen behind it, while every input and action control stays inside the viewport. */
+@media (orientation:landscape) and (max-height:520px) {
+    body.layout-landscape.stage-reading #main-viewport > .stage-bubble.stage-editing {
+        min-height: 0;
+        padding: 2px 6px;
+        gap: 0;
+    }
+    body.layout-landscape.stage-reading #main-viewport > .stage-bubble.stage-editing #stage-tools {
+        --tool-size: 22px;
+        min-height: 22px;
+        gap: 3px;
+        padding-bottom: 2px;
+    }
+    body.layout-landscape.stage-reading #main-viewport > .stage-bubble.stage-editing #stage-tools > button,
+    body.layout-landscape.stage-reading #main-viewport > .stage-bubble.stage-editing #stage-tools > #stage-menu-slot,
+    body.layout-landscape.stage-reading #main-viewport > .stage-bubble.stage-editing #stage-tools > #stage-task-slot,
+    body.layout-landscape.stage-reading #main-viewport > .stage-bubble.stage-editing #stage-tools :is(.viewport-dock-gear,.viewport-task-btn) {
+        width: 22px !important;
+        height: 22px !important;
+        min-height: 22px !important;
+    }
+    body.layout-landscape.stage-reading #main-viewport > .stage-bubble.stage-editing .free-action-container { padding-top: 2px; }
+    body.layout-landscape.stage-reading #main-viewport > .stage-bubble.stage-editing .free-action-row { gap: 3px; }
+    body.layout-landscape.stage-reading #main-viewport > .stage-bubble.stage-editing .free-action-row .free-action-input {
+        padding-block: 2px !important;
+        font-size: 12px !important;
+        line-height: 1.2;
+    }
+    body.layout-landscape.stage-reading #main-viewport > .stage-bubble.stage-editing .free-action-row :is(.free-action-send-btn,#regenerate-btn) {
+        min-height: 24px !important;
+        height: 24px;
+        padding-block: 0 !important;
+        font-size: 12px !important;
+        line-height: 1.2;
+        box-sizing: border-box;
+    }
+}
 /* In landscape reading, pin the six round controls to the dialogue's left edge.
    The reverse column is ordered bottom-up: gear, input, full text, sight, voice, task. */
 body.layout-landscape.stage-reading #main-viewport > .stage-bubble:not(.stage-full,.stage-editing) #stage-tools {

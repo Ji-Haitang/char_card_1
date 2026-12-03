@@ -218,12 +218,8 @@ body :is(.npc-info-name, .location-info-name) { font-size: 18px !important; line
 body :is(.npc-info-desc, .location-info-npcs, .location-info-npc-item) { font-size: 14px !important; line-height: 1.5; }
 body :is(.npc-info-btn, .location-go-btn) { font-size: 14px !important; min-height: 40px; padding: 8px 14px !important; white-space: normal; }
 body.ui-style-ancient :is(.npc-info-popup, .location-info-popup) { border-width: 6px !important; border-image-width: 8px !important; }
-/* 2D ink-ring labels used to grow as 4.5vw on a wide monitor. The 3D ring
-   already has scene-measured bounds in scene3d-host.css; keep those coordinates. */
-body .npc-selection-overlay:not(.scene3d-npc-selection) .npc-selection-name { font-size: clamp(20px, 3vmin, 30px) !important; top: -14px; letter-spacing: 2px; }
-body .npc-selection-overlay:not(.scene3d-npc-selection) .npc-selection-desc { font-size: 14px !important; padding: 8px 12px; max-height: 112px; overflow-y: auto; pointer-events: auto; }
-body .npc-selection-overlay:not(.scene3d-npc-selection) .npc-selection-option { font-size: 16px !important; padding: 8px 12px; min-height: 36px; }
-body .npc-selection-overlay .npc-selection-option-reward { font-size: 12px !important; }
+/* Scene selection-ring geometry is owned by npc-selection.css, independently
+   of the fixed-size dialog/popover typography above. */
 /* Relationships are a scene, not a modal. Do not alter pagination or hidden NPCs. */
 body #relationships-scene .relationships-container { top: 52px; width: 96%; max-height: calc(100% - 60px); padding: 8px; box-sizing: border-box; }
 body #relationships-scene .back-btn { font-size: 14px !important; min-height: 36px; padding: 6px 12px !important; }

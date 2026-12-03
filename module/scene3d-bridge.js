@@ -108,6 +108,7 @@
         const rect = viewport.getBoundingClientRect();
         const visible = preferences.enabled && eligible && !rosterError && !document.hidden && rect.width > 0 && rect.height > 0 && location.protocol !== 'file:';
         const blocks = overlayReasons(false);
+        if (preferences.enabled && location.protocol === 'file:') blocks.push('file-protocol');
         if (!visible) blocks.push('hidden');
         const time = preciseTime?.epoch === epoch ? preciseTime.hour : (typeof dayNightStatus !== 'undefined' && dayNightStatus === 'night' ? 22 : 14);
         const season = typeof seasonStatus === 'string' && ['spring', 'summer', 'autumn', 'winter'].includes(seasonStatus) ? seasonStatus : 'winter';
@@ -385,6 +386,13 @@
         // Never retain a scene-menu input lock after its actual UI has disappeared.
         if (menu && (menu.element.isConnected === false || menu.element.hidden || !menu.element.classList.contains('show'))) closeMenu();
         let next = snapshot();
+        // file:// is a supported 2D entry, but cannot load the fetch/ES-module
+        // release. Keep the preference and explain the fallback instead of
+        // leaving an enabled switch with an empty, permanently hidden notice.
+        if (location.protocol === 'file:') {
+            notice.hidden = !preferences.enabled;
+            if (preferences.enabled) notice.firstChild.textContent = 'file:// 入口无法加载3D场景。请启动本地 HTTP 服务后打开游戏；已有存档请先导出，再到新入口导入。';
+        }
         // 观景只在"当前房间、无遮罩、正常绘制"下成立：视窗失格 / 任何 block（含 generation 与业务弹窗）/
         // 目标场景变了，都先退出再重新投影，让 NPC 随本次 apply 一并回来。
         if (sightseeing) {
@@ -392,8 +400,8 @@
             if (!next.visible || next.blockReasons.length || (from && next.sceneId && from !== next.sceneId)) { dropSightseeing(); next = snapshot(); }
         }
         // The ancient header is transparent: render the world behind it instead of
-        // leaving an uncovered paper-colored strip. The opaque flat header still
-        // reserves space so it cannot hide world-projected roof labels.
+        // leaving an uncovered paper-colored strip. Opaque flat/pixel headers
+        // reserve their height so world-projected labels remain unobscured.
         // 观景时 2D 状态条整层隐藏，不再让出顶部空间。
         const status = !sightseeing && !document.body.classList.contains('ui-style-ancient') && next.logicalPage === 'map' && document.querySelector('#map-scene > .status-display');
         const vp = viewport.getBoundingClientRect();
@@ -546,14 +554,18 @@
             // Widen first (especially on phones), then fit the complete text to 3 lines.
             const desc = menu.description;
             if (desc) {
-                const font = Math.max(12, Math.min(20, size * .048)), pad = Math.max(5, Math.min(12, size * .035));
+                const proportionalType = document.body.classList.contains('ui-style-ancient') || document.body.classList.contains('ui-style-pixel');
+                const font = proportionalType ? size * .058 : Math.max(12, Math.min(20, size * .048));
+                const pad = proportionalType ? size * .024 : Math.max(5, Math.min(12, size * .035));
+                const letterSpacing = proportionalType ? size * .0015 : .5;
+                const widthStep = proportionalType ? size * .025 : 8;
                 const maxWidth = viewport.clientWidth * .88;
-                let descWidth = Math.min(maxWidth, Math.max(size * .90, Array.from(desc.textContent).length * (font + .5) * 1.12 / 3 + pad * 2));
+                let descWidth = Math.min(maxWidth, Math.max(size * .90, Array.from(desc.textContent).length * (font + letterSpacing) * 1.12 / 3 + pad * 2));
                 desc.style.fontSize = font + 'px'; desc.style.padding = pad + 'px'; desc.style.width = descWidth + 'px';
                 if (typeof getComputedStyle === 'function' && desc.scrollHeight) {
                     const tooTall = () => desc.scrollHeight > parseFloat(getComputedStyle(desc).lineHeight) * 3 + pad * 2 + 1;
-                    while (tooTall() && descWidth < maxWidth) { descWidth = Math.min(maxWidth, descWidth + 8); desc.style.width = descWidth + 'px'; }
-                    for (let smaller = font - .5; tooTall() && smaller >= 10; smaller -= .5) desc.style.fontSize = smaller + 'px';
+                    while (tooTall() && descWidth < maxWidth && widthStep > 0) { descWidth = Math.min(maxWidth, descWidth + widthStep); desc.style.width = descWidth + 'px'; }
+                    if (!proportionalType) for (let smaller = font - .5; tooTall() && smaller >= 10; smaller -= .5) desc.style.fontSize = smaller + 'px';
                 }
                 const center = clamp(x + size * .10, descWidth / 2 + 4, viewport.clientWidth - descWidth / 2 - 4);
                 const foot = (box.top + box.height - vp.top) * sy;
@@ -774,7 +786,7 @@
         } catch (_) { /* Stored preference parse failure falls back to defaults. */ }
         notice = document.createElement('div'); notice.className = 'scene3d-notice'; notice.dataset.scene3dOwned = 'notice'; notice.hidden = true;
         notice.append(document.createTextNode(''));
-        const retryButton = document.createElement('button'); retryButton.type = 'button'; retryButton.textContent = '重试3D'; retryButton.addEventListener('click', retry); notice.append(retryButton); viewport.append(notice);
+        const retryButton = document.createElement('button'); retryButton.type = 'button'; retryButton.textContent = '重试3D'; retryButton.hidden = location.protocol === 'file:'; retryButton.addEventListener('click', retry); notice.append(retryButton); viewport.append(notice);
         // 观景按钮叠在「镜头归位」正上方（位置/皮肤见 scene3d-host.css），仅 3D 就绪时可见；
         // 退出层铺满视窗、只在观景中出现，点到哪里都退出。两者皆 owned，不触发 MutationObserver 重投影。
         sightseeingButton = document.createElement('button'); sightseeingButton.type = 'button'; sightseeingButton.className = 'scene3d-sightseeing'; sightseeingButton.dataset.scene3dOwned = 'sightseeing';
@@ -786,6 +798,7 @@
         sightseeingExit.addEventListener('click', () => setSightseeing(false));
         viewport.append(sightseeingButton, sightseeingExit);
         observer = new MutationObserver(records => {
+            if (menu?.kind === 'npc' && records.some(record => record.target === document.body && record.attributeName === 'class')) placeMenu();
             if (records.some(record => (record.target === menu?.element && ['class', 'hidden'].includes(record.attributeName)) || (!own(record.target) && !(record.target === viewport && record.attributeName === 'data-scene3d-ready')))) notify('ui');
         });
         observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'style', 'hidden'] });

@@ -1,0 +1,52 @@
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { mkdir, writeFile } from 'node:fs/promises';
+const root=process.cwd();
+const require=createRequire(path.join(root,'scene3d/package.json'));
+const puppeteer=require('puppeteer-core');
+const out=path.join(root,'tests/ui-visual/theme-smoke');
+await mkdir(out,{recursive:true});
+const browser=await puppeteer.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--no-sandbox','--disable-gpu','--mute-audio']});
+const checks=[];const errors=[];
+const page=await browser.newPage();
+page.on('pageerror',e=>errors.push(e.stack||e.message));
+const creation={n:'侠客',d:'普通',t:{根骨:20,悟性:15,心性:35,魅力:10},bg:'A'};
+const delay=ms=>new Promise(r=>setTimeout(r,ms));
+async function check(name,fn){try{const result=await fn();checks.push({name,pass:!!result,result});if(!result)console.error('FAIL '+name);else console.log('PASS '+name);}catch(e){checks.push({name,pass:false,error:e.stack});console.error('FAIL '+name+': '+e.message);}}
+async function panelInfo(id){return page.evaluate(id=>{const el=document.getElementById(id);const box=el.getBoundingClientRect();const close=el.querySelector('[data-inventory-close],[data-equipment-close],[data-dialog-close]');const c=close.getBoundingClientRect();return {parent:el.parentElement.tagName,visible:el.checkVisibility(),width:box.width,height:box.height,within:box.left>=0&&box.top>=0&&box.right<=innerWidth&&box.bottom<=innerHeight,closeWithin:c.left>=0&&c.top>=0&&c.right<=innerWidth&&c.bottom<=innerHeight,bg:getComputedStyle(close).backgroundImage};},id);}
+try{
+await page.setViewport({width:390,height:844});
+await page.goto('http://127.0.0.1:8781/index.html?intent=newGame&creation='+encodeURIComponent(JSON.stringify(creation)),{waitUntil:'load',timeout:60000});
+await page.waitForFunction(()=>typeof calculateSeason==='function'&&typeof applyUIStyle==='function');
+await delay(500);
+await page.evaluate(()=>{applyUIStyle(0);layoutMode=0;applyLayoutMode(0);closeModal();Object.entries(item_list).filter(([,v])=>v.装备类型==='武器'||v.可使用).slice(0,12).forEach(([k])=>inventory[k]=3);showInventory();});
+await delay(180);
+await check('portrait inventory uses readable full-device space and ancient frame',async()=>{const p=await panelInfo('inventory-modal');return p.visible&&p.within&&p.height>700&&p.closeWithin&&p.bg.startsWith('url(');});
+await page.screenshot({path:path.join(out,'inventory-portrait.png')});
+await page.setViewport({width:844,height:390});
+await page.evaluate(()=>{layoutMode=1;applyLayoutMode(1);});await delay(220);
+await check('open inventory follows device rotation',async()=>{const p=await panelInfo('inventory-modal');return p.visible&&p.within&&p.closeWithin&&p.height>300;});
+await page.screenshot({path:path.join(out,'inventory-rotated.png')});
+await page.keyboard.press('Escape');
+await check('Escape closes inventory',()=>page.$eval('#inventory-modal',el=>getComputedStyle(el).display==='none'));
+await page.setViewport({width:390,height:844});
+await page.evaluate(()=>{layoutMode=0;applyLayoutMode(0);showEquipment();});await delay(180);
+await check('portrait equipment fits with reachable close',async()=>{const p=await panelInfo('equipment-modal');return p.visible&&p.within&&p.height>700&&p.closeWithin;});
+await page.screenshot({path:path.join(out,'equipment-portrait.png')});
+await page.click('#equipment-modal [data-equipment-close]');
+await check('equipment close control works',()=>page.$eval('#equipment-modal',el=>getComputedStyle(el).display==='none'));
+await page.evaluate(()=>showSkillEquipment());await delay(180);
+await check('shared skill sheet uses readable device space',()=>page.evaluate(()=>{const el=[...document.querySelectorAll('.dialog-panel')].find(el=>el.checkVisibility());if(!el)return false;const b=el.getBoundingClientRect();return b.height>700&&b.bottom<=innerHeight&&b.left>=0;}));
+await page.screenshot({path:path.join(out,'skills-portrait.png')});
+await page.evaluate(()=>{closeAllSpecialModals();applyUIStyle(1);showInventory();});await delay(220);
+await check('flat theme restores original viewport ownership',async()=>{const p=await panelInfo('inventory-modal');return p.visible&&p.parent==='DIV'&&p.height<500;});
+await page.evaluate(()=>{closeAllSpecialModals();applyUIStyle(0);document.getElementById('blackjack-iframe').src='blackjack.html';});
+await page.waitForFunction(()=>document.getElementById('blackjack-iframe').contentDocument?.body?.classList.contains('ui-style-ancient'),{timeout:20000});
+await check('iframe receives ancient theme',()=>page.$eval('#blackjack-iframe',el=>el.contentDocument.body.classList.contains('ui-style-ancient')));
+await page.evaluate(()=>applyUIStyle(1));await delay(200);
+await check('iframe follows live flat switch',()=>page.$eval('#blackjack-iframe',el=>el.contentDocument.body.classList.contains('ui-style-flat')));
+await page.evaluate(()=>applyUIStyle(0));await delay(200);
+await check('iframe follows live ancient switch',()=>page.$eval('#blackjack-iframe',el=>el.contentDocument.body.classList.contains('ui-style-ancient')));
+await check('no page JavaScript errors',async()=>errors.length===0);
+}finally{await browser.close();await writeFile(path.join(out,'report.json'),JSON.stringify({checks,errors},null,2));}
+if(checks.some(c=>!c.pass))process.exitCode=1;

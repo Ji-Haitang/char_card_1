@@ -4000,6 +4000,20 @@ body.ui-style-flat .cfg-footer { border-top-color: #e0e0e0; }
     left: 23px;
 }
 
+.gs-style-select {
+    min-width: 88px;
+    min-height: 30px;
+    padding: 4px 8px;
+    border: 1px solid #b8b8b8;
+    border-radius: 4px;
+    background: #fff;
+    color: #2c2c2c;
+    font: inherit;
+    cursor: pointer;
+}
+
+#gs-ui-style-select + .gs-toggle-track { display: none; }
+
 .gs-toggle-hint {
     font-size: 13px;
     color: #888;

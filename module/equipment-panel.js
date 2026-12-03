@@ -1,7 +1,7 @@
 /* Equipment presentation only; all mutations belong to game-helpers.js (unequipItem). */
 (function () {
     'use strict';
-    let modal, viewport, bound = false, busy = false, opener = null;
+    let modal, viewport, panelViewport, bound = false, busy = false, opener = null;
     const SLOTS = ['武器', '防具', '饰品1', '饰品2'];
     function node(tag, text, className) {
         const el = document.createElement(tag);
@@ -10,20 +10,13 @@
         return el;
     }
     function size() {
-        const style = getComputedStyle(viewport);
-        const left = parseFloat(style.borderLeftWidth) || 0, top = parseFloat(style.borderTopWidth) || 0;
-        modal.style.left = -left + 'px';
-        modal.style.top = -top + 'px';
-        const right = parseFloat(style.borderRightWidth) || 0, bottom = parseFloat(style.borderBottomWidth) || 0;
-        modal.style.width = `calc(100% + ${left + right}px)`;
-        modal.style.height = `calc(100% + ${top + bottom}px)`;
-        modal.style.setProperty('--equipment-font', Math.max(11, Math.min(22, viewport.clientWidth / 42)) + 'px');
+        panelViewport?.size();
     }
     function init() {
         if (bound) return;
         modal = document.getElementById('equipment-modal');
         viewport = document.getElementById('main-viewport');
-        viewport.appendChild(modal);
+        panelViewport = PanelViewport.mount(modal, { fontProperty: '--equipment-font' });
         modal.addEventListener('click', event => {
             const button = event.target.closest('button');
             if (!button || !modal.contains(button)) return;
@@ -44,7 +37,6 @@
                 else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
             }
         });
-        new ResizeObserver(size).observe(viewport);
         bound = true;
     }
     function render() {

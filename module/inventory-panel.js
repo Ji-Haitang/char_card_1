@@ -2,7 +2,7 @@
 (function () {
     'use strict';
     let category = '武器', selected = null, previousNames = [], opener = null;
-    let modal, viewport, bound = false, busy = false;
+    let modal, viewport, panelViewport, bound = false, busy = false;
     const equipmentTypes = ['武器', '防具', '饰品'];
     const classify = item => equipmentTypes.includes(item?.装备类型) ? item.装备类型 : item?.可使用 ? '消耗品' : '其他';
     function node(tag, text, className) {
@@ -12,21 +12,13 @@
         return el;
     }
     function size() {
-        const style = getComputedStyle(viewport);
-        const left = parseFloat(style.borderLeftWidth) || 0, top = parseFloat(style.borderTopWidth) || 0;
-        // Absolute positioning uses the padding box; include the viewport border.
-        modal.style.left = -left + 'px';
-        modal.style.top = -top + 'px';
-        const right = parseFloat(style.borderRightWidth) || 0, bottom = parseFloat(style.borderBottomWidth) || 0;
-        modal.style.width = `calc(100% + ${left + right}px)`;
-        modal.style.height = `calc(100% + ${top + bottom}px)`;
-        modal.style.setProperty('--inventory-font', Math.max(11, Math.min(22, viewport.clientWidth / 42)) + 'px');
+        panelViewport?.size();
     }
     function init() {
         if (bound) return;
         modal = document.getElementById('inventory-modal');
         viewport = document.getElementById('main-viewport');
-        viewport.appendChild(modal);
+        panelViewport = PanelViewport.mount(modal, { fontProperty: '--inventory-font' });
         modal.addEventListener('click', async event => {
             const button = event.target.closest('button');
             if (!button || !modal.contains(button)) return;
@@ -59,7 +51,6 @@
                 else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
             }
         });
-        new ResizeObserver(size).observe(viewport);
         bound = true;
     }
     function render() {

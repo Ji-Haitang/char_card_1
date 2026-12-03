@@ -121,7 +121,7 @@
 }
 
 body.ui-style-flat .viewport-dock .dropdown-menu,
-body.ui-style-ancient .viewport-dock .dropdown-menu {
+:is(body.ui-style-ancient, body.ui-style-pixel) .viewport-dock .dropdown-menu {
     left: 0;
     right: 0;
     width: 100%;
@@ -135,7 +135,7 @@ body.ui-style-ancient .viewport-dock .dropdown-menu {
    宽屏下内容本就窄于主按钮，min-width:100% 使其仍与主按钮同宽，视觉不变。 */
 .viewport-dock .dropdown-menu,
 body.ui-style-flat .viewport-dock .dropdown-menu,
-body.ui-style-ancient .viewport-dock .dropdown-menu {
+:is(body.ui-style-ancient, body.ui-style-pixel) .viewport-dock .dropdown-menu {
     left: 50%;
     right: auto;
     width: max-content;
@@ -146,7 +146,7 @@ body.ui-style-ancient .viewport-dock .dropdown-menu {
 @supports not (translate: -50% 0) {
     .viewport-dock .dropdown-menu,
     body.ui-style-flat .viewport-dock .dropdown-menu,
-    body.ui-style-ancient .viewport-dock .dropdown-menu { left: 0; translate: none; }
+    :is(body.ui-style-ancient, body.ui-style-pixel) .viewport-dock .dropdown-menu { left: 0; translate: none; }
 }
 
 /* 二级下拉按钮：与主按钮同宽、随视窗等比缩放（字体/内边距用 cqw，不用固定 px） */
@@ -162,7 +162,7 @@ body.ui-style-ancient .viewport-dock .dropdown-menu {
     text-overflow: ellipsis;
 }
 
-body.ui-style-ancient .viewport-dock .dropdown-item {
+:is(body.ui-style-ancient, body.ui-style-pixel) .viewport-dock .dropdown-item {
     min-height: 0;
     padding: 0.45em 0.7em !important;
     font-size: clamp(11px, 2cqw, 14px) !important;
@@ -291,7 +291,7 @@ body.layout-landscape #main-viewport .viewport-task-btn { right: 12px; }
 /* 输入栏容器改为纵向两行：第一行 = 输入框 + 发送/重生成，第二行 = 展开/收起按钮。
    去掉旧「绝对定位展开按钮悬挂在 wrapper 外」所需的 36px 预留，收紧留白。 */
 .story-area > .free-action-container,
-body.ui-style-ancient .story-area > .free-action-container,
+:is(body.ui-style-ancient, body.ui-style-pixel) .story-area > .free-action-container,
 body.ui-style-flat .story-area > .free-action-container {
     display: flex;
     flex-direction: column;
@@ -317,7 +317,7 @@ body.ui-style-flat .story-area > .free-action-container {
 /* 输入框占 60%；高度不再按自身宽高比，而是拉伸到与发送/重生成按钮等高
    （contain: size 使其不以内容撑高这一行，行高完全由按钮 3:1 比例决定），多行内容内部滚动 */
 .free-action-row .free-action-input,
-body.ui-style-ancient .free-action-row .free-action-input,
+:is(body.ui-style-ancient, body.ui-style-pixel) .free-action-row .free-action-input,
 body.ui-style-flat .free-action-row .free-action-input {
     flex: 0 0 60%;
     width: 60%;
@@ -336,7 +336,7 @@ body.ui-style-flat .free-action-row .free-action-input {
 
 /* 发送/重生成：各占约 20%，宽高比 3:1（压过主题层 min-height/padding/flex 固定值） */
 .free-action-row .free-action-send-btn,
-body.ui-style-ancient .free-action-row :is(#free-action-send-btn, #regenerate-btn),
+:is(body.ui-style-ancient, body.ui-style-pixel) .free-action-row :is(#free-action-send-btn, #regenerate-btn),
 body.ui-style-flat .free-action-row :is(#free-action-send-btn, #regenerate-btn) {
     flex: 1 1 0 !important;
     min-width: 0;
@@ -416,8 +416,8 @@ body.ui-style-flat .story-expand-slot #stream-stop-btn:hover {
     color: var(--f-danger, #f26d6d) !important;
 }
 /* 古风：与展开按钮同一框3-fill 长框，仅朱砂字（压过 beautify 4.11 的框5-红fill 与其 padding） */
-body.ui-style-ancient .story-expand-slot #stream-stop-btn,
-body.ui-style-ancient .story-expand-slot #stream-stop-btn:hover {
+:is(body.ui-style-ancient, body.ui-style-pixel) .story-expand-slot #stream-stop-btn,
+:is(body.ui-style-ancient, body.ui-style-pixel) .story-expand-slot #stream-stop-btn:hover {
     background-color: transparent !important;
     background-image: url('../assets/image/static/框3-fill.png') !important;
     background-size: 100% 100% !important;
@@ -453,7 +453,7 @@ body.ui-style-ancient .story-expand-slot #stream-stop-btn:hover {
 
 /* 历史页码输入框：尺寸与展开/收起按钮同档，随 story-area 容器宽自适应 */
 .story-expand-bar .story-history-page-input,
-body.ui-style-ancient .story-expand-bar .story-history-page-input,
+:is(body.ui-style-ancient, body.ui-style-pixel) .story-expand-bar .story-history-page-input,
 body.ui-style-flat .story-expand-bar .story-history-page-input {
     width: clamp(58px, 11cqw, 92px);
     height: var(--bar-ctl-h) !important;
@@ -468,8 +468,8 @@ body.ui-style-flat .story-expand-bar .story-history-page-input {
 }
 
 /* 古风：两枚输入框的枯笔边框窄屏下收细（原固定 6px），避免等高后内容区过矮压字 */
-body.ui-style-ancient .free-action-row .free-action-input,
-body.ui-style-ancient .story-expand-bar .story-history-page-input {
+:is(body.ui-style-ancient, body.ui-style-pixel) .free-action-row .free-action-input,
+:is(body.ui-style-ancient, body.ui-style-pixel) .story-expand-bar .story-history-page-input {
     border-width: clamp(3px, 0.8cqw, 6px) !important;
     border-image-width: clamp(3px, 0.8cqw, 6px) !important;
 }
@@ -652,7 +652,7 @@ body.ui-style-flat .sidequest-status-bar {
     color: var(--f-gold);
     border-color: var(--f-gold);
 }
-body.ui-style-ancient .sidequest-status-bar {
+:is(body.ui-style-ancient, body.ui-style-pixel) .sidequest-status-bar {
     background: rgba(244, 241, 229, 0.92);
     color: #7a5b12;
     border-color: #b3a486;
