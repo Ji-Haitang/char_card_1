@@ -88,13 +88,45 @@ var presentationPlan = (function () {
         delete plan.planHash;plan.planHash=hash(JSON.stringify(plan));
         return validate(source,plan);
     }
-    function hasCursor(message,plan,cursor){return cursor&&keys(cursor,['schema','messageId','sourceHash','planHash','unitIndex'])&&cursor.schema===1&&cursor.messageId===message.id&&cursor.sourceHash===plan.sourceHash&&cursor.planHash===plan.planHash&&Number.isInteger(cursor.unitIndex)&&cursor.unitIndex>=0&&cursor.unitIndex<plan.units.length;}
+    function hasCursor(message, plan, cursor) {
+        const fields = ['schema', 'messageId', 'sourceHash', 'planHash', 'unitIndex'];
+        if (cursor && Object.hasOwn(cursor, 'frameOffset')) fields.push('frameOffset');
+        return keys(cursor, fields)
+            && cursor.schema === 1
+            && cursor.messageId === message.id
+            && cursor.sourceHash === plan.sourceHash
+            && cursor.planHash === plan.planHash
+            && Number.isInteger(cursor.unitIndex)
+            && cursor.unitIndex >= 0
+            && cursor.unitIndex < plan.units.length;
+    }
+    function containsOffset(unit, offset) {
+        return Number.isInteger(offset) && unit.start <= offset && offset < unit.end;
+    }
     function cursorIndex(message,plan,cursor){return hasCursor(message,plan,cursor)?cursor.unitIndex:0;}
     function current(){
         var message=storageService.loadUIConversation().slice().reverse().find(function(m){return m&&m.role==='assistant';});
         if(!message||typeof message.id!=='string'||!message.id||message.content!==currentStoryText)return{status:'untracked'};
         if(!message.presentationPlan)return{status:'legacy',messageId:message.id,source:message.content};
-        try{var plan=validate(message.content,message.presentationPlan);return{status:'ready',workspaceId:mediaContext.workspaceId(),messageId:message.id,source:message.content,plan:plan,unitIndex:cursorIndex(message,plan,gameData.presentationCursor)};}
+        try {
+            const plan = validate(message.content, message.presentationPlan);
+            const cursor = gameData.presentationCursor;
+            const valid = hasCursor(message, plan, cursor);
+            const unitIndex = valid ? cursor.unitIndex : 0;
+            const result = {
+                status: 'ready',
+                workspaceId: mediaContext.workspaceId(),
+                messageId: message.id,
+                source: message.content,
+                plan,
+                unitIndex
+            };
+            // 旧档沿用段首；过期或越段的句位置不能借到另一份正文。
+            if (valid && containsOffset(plan.units[unitIndex], cursor.frameOffset)) {
+                result.frameOffset = cursor.frameOffset;
+            }
+            return result;
+        }
         catch(error){return{status:'invalid',messageId:message.id,reason:error.message};}
     }
     function setCursor(request){
@@ -103,7 +135,22 @@ var presentationPlan = (function () {
         var matches=storageService.loadUIConversation().filter(function(m){return m&&m.role==='assistant'&&m.id===request.messageId;});
         if(matches.length!==1)throw new Error('游标正文不存在或ID不唯一');var message=matches[0],plan=validate(message.content,message.presentationPlan);
         if(message.content!==currentStoryText||plan.sourceHash!==request.sourceHash||plan.planHash!==request.planHash||!Number.isInteger(request.unitIndex)||request.unitIndex<0||request.unitIndex>=plan.units.length)throw new Error('游标来源或段序号已失效');
-        var cursor={schema:1,messageId:message.id,sourceHash:plan.sourceHash,planHash:plan.planHash,unitIndex:request.unitIndex};gameData.presentationCursor=cursor;storageService.saveAppState({gameData:gameData});return structuredClone(cursor);
+        const cursor = {
+            schema: 1,
+            messageId: message.id,
+            sourceHash: plan.sourceHash,
+            planHash: plan.planHash,
+            unitIndex: request.unitIndex
+        };
+        if (request.frameOffset !== undefined) {
+            if (!containsOffset(plan.units[request.unitIndex], request.frameOffset)) {
+                throw new Error('游标句位置超出当前段');
+            }
+            cursor.frameOffset = request.frameOffset;
+        }
+        gameData.presentationCursor = cursor;
+        storageService.saveAppState({ gameData });
+        return structuredClone(cursor);
     }
     function unitForPage(plan,pages,pageIndex){
         if(!plan||!Array.isArray(plan.frames)||!Array.isArray(plan.units)||!Array.isArray(pages)||!Number.isInteger(pageIndex)||!pages[pageIndex])return -1;

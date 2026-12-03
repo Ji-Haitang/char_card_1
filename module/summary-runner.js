@@ -13,9 +13,9 @@ var summaryRunner = (function() {
     var _running = false;
     var _retryDelay = 5000;
     var _abortController = null; // 当前飞行中的 LLM 请求取消句柄
-    // 同一请求连续失败计数：达到上限后弹窗提示并自动关闭对应开关（防无限重试循环）
-    var _failKey = null;
-    var _failCount = 0;
+    // 失败次数只属于本次运行中的对应周；轮转、其他周完成都不改变它。
+    var failuresByWeek = new Map();
+    var scheduledTimer = null;
     var _FAIL_LIMIT = 5;
 
     // =========================================================================
@@ -31,26 +31,37 @@ var summaryRunner = (function() {
     // 公开接口
     // =========================================================================
 
-    function isRunning() { return _running; }
+    function isRunning() {
+        return _running || scheduledTimer !== null;
+    }
+
+    function weeklyDisabled() {
+        return typeof gameData !== 'undefined' && gameData?.summaryConfig?.weekly?.enabled === false;
+    }
 
     /**
      * 调度：检查是否有待处理的 buff，若有则异步触发 runSummary
      */
     function scheduleSummary() {
-        // 系统设置-游戏设置-总结管理：关闭「每周总结」开关时，直接跳过（触发时机不变，仅多了个开关控制）
-        if (typeof gameData !== 'undefined' && gameData && gameData.summaryConfig
-            && gameData.summaryConfig.weekly && gameData.summaryConfig.weekly.enabled === false) {
-            console.log('[SummaryRunner] scheduleSummary: 「每周总结」开关已关闭，跳过');
+        scheduleNext(0);
+    }
+
+    function scheduleNext(delay) {
+        if (weeklyDisabled()) {
+            failuresByWeek.clear();
             return;
         }
-        var buff = storageService.peekSummaryBuff();
-        if (!buff || !buff.text || !buff.targetMarkWeek) return;
-        if (_running) {
-            console.log('[SummaryRunner] scheduleSummary: 上次尚未完成，跳过本次调度');
-            return;
-        }
-        console.log('[SummaryRunner] scheduleSummary: 发现待处理 buff, targetMarkWeek=' + buff.targetMarkWeek);
-        setTimeout(function() { runSummary(buff); }, 0);
+        if (isRunning() || !storageService.peekSummaryBuff()) return;
+        scheduledTimer = setTimeout(function () {
+            scheduledTimer = null;
+            if (weeklyDisabled()) {
+                failuresByWeek.clear();
+                return;
+            }
+            // 等待期间可能换档或撤销，发请求时才取当前队首。
+            var buff = storageService.peekSummaryBuff();
+            if (buff && buff.text && buff.targetMarkWeek) runSummary(buff);
+        }, delay);
     }
 
     /**
@@ -58,10 +69,9 @@ var summaryRunner = (function() {
      * （在 storageService.init() 之后调用）
      */
     function resumeOnLoad() {
-        var buff = storageService.peekSummaryBuff();
-        if (!buff || !buff.text || !buff.targetMarkWeek) return;
-        console.log('[SummaryRunner] resumeOnLoad: 发现未完成 buff, targetMarkWeek=' + buff.targetMarkWeek + ', 将自动重试');
-        if (!_running) scheduleSummary();
+        // 当前队列已由读档入口恢复。旧档的延迟任务、在途请求与失败次数均不再适用。
+        cancel();
+        scheduleSummary();
     }
 
     // =========================================================================
@@ -107,6 +117,7 @@ var summaryRunner = (function() {
                 weekHistoryService.hasRunSummaryEntry &&
                 weekHistoryService.hasRunSummaryEntry(buff.targetMarkWeek)) {
                 storageService.dequeueSummaryBuff(buff.targetMarkWeek);
+                failuresByWeek.delete(buff.targetMarkWeek);
                 console.log('[SummaryRunner] 已存在 runSummary 条目, markWeek=' + buff.targetMarkWeek + ', 出队并处理下一条');
                 _running = false;
                 _abortController = null;
@@ -151,8 +162,6 @@ var summaryRunner = (function() {
             // LLM 返回后再次确认未被取消（防止在返回前极短时间内点击重生成）
             if (_signal.aborted) {
                 console.log('[SummaryRunner] runSummary 已被取消（LLM 返回后检测），放弃写入 markWeek=' + buff.targetMarkWeek);
-                _running = false;
-                _abortController = null;
                 return;
             }
 
@@ -184,38 +193,37 @@ var summaryRunner = (function() {
 
             // 出队本周 buff（按 targetMarkWeek 精确移除，不影响队列中其它周）
             storageService.dequeueSummaryBuff(buff.targetMarkWeek);
-            // 成功：清零连续失败计数
-            _failKey = null; _failCount = 0;
+            failuresByWeek.delete(buff.targetMarkWeek);
             console.log('[SummaryRunner] ✓ 周总结替换成功，已出队 buff, markWeek=' + buff.targetMarkWeek);
 
         } catch (e) {
+            // 已取消的旧请求晚到时，不释放新存档正在使用的运行状态。
+            if (_signal.aborted) return;
             _abortController = null;
             // 若是被主动取消（点击重生成），不重试，直接退出
-            if (e.name === 'AbortError' || (_signal && _signal.aborted)) {
+            if (e.name === 'AbortError') {
                 console.log('[SummaryRunner] runSummary 已被主动取消，不重试 markWeek=' + buff.targetMarkWeek);
                 _running = false;
                 return;
             }
-            console.warn('[SummaryRunner] ✗ 总结失败，' + _retryDelay + 'ms 后重试:', e.message);
-            // 同一请求（同 targetMarkWeek）连续失败计数：key 相同累加，换了新请求则重置
-            var reqKey = String(buff.targetMarkWeek);
-            if (_failKey === reqKey) { _failCount++; } else { _failKey = reqKey; _failCount = 1; }
-            if (_failCount >= _FAIL_LIMIT) {
-                console.warn('[SummaryRunner] 同一请求连续失败 ' + _failCount + ' 次，停止重试并自动关闭「每周总结」开关');
-                _failKey = null; _failCount = 0;
-                if (typeof autoDisableSummarySwitch === 'function') autoDisableSummarySwitch('weekly', e.message, _FAIL_LIMIT);
-                _running = false;
-                return; // 不再安排重试（开关已关，scheduleSummary 守卫也会拦截）
+            _running = false;
+            var failures = (failuresByWeek.get(buff.targetMarkWeek) || 0) + 1;
+            failuresByWeek.set(buff.targetMarkWeek, failures);
+            if (failures >= _FAIL_LIMIT) {
+                // 沿用整项关闭的约定：保留每周原文，玩家重新开启后有完整的重试机会。
+                failuresByWeek.clear();
+                if (typeof autoDisableSummarySwitch === 'function') {
+                    autoDisableSummarySwitch('weekly', e.message, _FAIL_LIMIT);
+                }
+                return;
             }
+            console.warn('[SummaryRunner] 周总结失败，稍后重试', buff.targetMarkWeek, failures, e.message);
             // 方案A：失败时将本条 buff 轮转至队尾，避免队头阻塞后续周。
             // 轮转按 targetMarkWeek 精确定位，替换 runTurn 也按 targetMarkWeek 匹配，与队列顺序无关，不会错位。
             if (storageService.rotateSummaryBuff) {
                 storageService.rotateSummaryBuff(buff.targetMarkWeek);
             }
-            setTimeout(function() {
-                _running = false;
-                scheduleSummary();
-            }, _retryDelay);
+            scheduleNext(_retryDelay);
             return;
         }
 
@@ -230,6 +238,11 @@ var summaryRunner = (function() {
      * 中止飞行中的 LLM 请求，防止旧结果写入已还原的 weekHistory
      */
     function cancel() {
+        failuresByWeek.clear();
+        if (scheduledTimer !== null) {
+            clearTimeout(scheduledTimer);
+            scheduledTimer = null;
+        }
         if (_abortController) {
             _abortController.abort();
             _abortController = null;

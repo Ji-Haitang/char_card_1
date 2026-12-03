@@ -10,6 +10,22 @@ const stageStoryMedia = (() => {
         const origin = blocks.slice(0,blocks.indexOf(block)).reduce((n,b) => n+b.text.trim().length+2,0) - (block.text.length-block.text.trimStart().length);
         return origin+unit.start >= base+page.start && origin+unit.end <= base+page.end;
     }
+    // 只记本轮在当前游戏页面看过的分句；退出舞台再进时保留，换回合时释放。
+    let readingTurn;
+    const visitedPages = new Set();
+
+    function takeFirstVisit(record, page) {
+        const turn = JSON.stringify([mediaContext.workspaceId(), record.id, record.createdAt]);
+        if (turn !== readingTurn) {
+            readingTurn = turn;
+            visitedPages.clear();
+        }
+        const position = `${page.frameIndex}:${page.start}:${page.end}`;
+        if (visitedPages.has(position)) return false;
+        visitedPages.add(position);
+        return true;
+    }
+
     function attach({signal,read}) {
         const button=document.getElementById('stage-voice'), status=document.getElementById('stage-media-status');
         button.dataset.label ??= button.title;
@@ -24,7 +40,8 @@ const stageStoryMedia = (() => {
                 stop();
                 identity = key;
                 // 进句时只查本机录音，全文和编辑界面不自动开口。
-                if (v.page && v.enabled && !document.hidden && (v.record?.roundSpeech || v.record?.singleSpeech)) {
+                const hasRecording = v.record?.roundSpeech || v.record?.singleSpeech;
+                if (v.page && v.enabled && !document.hidden && hasRecording && takeFirstVisit(v.record, v.page)) {
                     void play(true);
                 }
             }

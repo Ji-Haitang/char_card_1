@@ -803,7 +803,7 @@ export async function saveEntryMatrix(ctx) {
     for (const key of ['GameMode', 'userLocation', 'actionPoints', 'currentWeek', 'inputEnable', 'currentSpecialEvent', 'currentNpcLocations', 'npcVisibility', 'uiConversation', 'summaryHistory']) assert.deepEqual(imported[key], initial[key], `${fixture} JSON import ${key}`);
     if (imported.GameMode === 0 && imported.inputEnable !== 0) await waitReady(session.page, imported.userLocation); else await assertPaused(session.page);
     const epoch = (await diag(session.page)).epoch;
-    await session.page.evaluate(value => { const id = storageService.importSavePayload(value); loadSaveSlot(id); closeModal(); }, payload);
+    await session.page.evaluate(async value => { const id = await storageService.importSavePayload(value); loadSaveSlot(id); closeModal(); }, payload);
     await quietFrames(session.page); assert.ok((await diag(session.page)).epoch > epoch, 'Slot load must start a new bridge epoch');
     const slotState = await readState(session.page);
     for (const key of ['GameMode', 'userLocation', 'actionPoints', 'currentWeek', 'inputEnable', 'currentSpecialEvent', 'uiConversation', 'summaryHistory']) assert.deepEqual(slotState[key], initial[key], `${fixture} slot load ${key}`);

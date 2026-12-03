@@ -518,21 +518,21 @@
     <script src="module/sync-utils.js"></script>
     <script src="module/game-state.js"></script>
     <!-- 独立前端所需模块 -->
-    <script src="module/idb-storage.js?v=storage-slim-1"></script>
-    <script src="module/storage-service.js?v=stage-unify-20261118c"></script>
+    <script src="module/idb-storage.js?v=import-commit-1203"></script>
+    <script src="module/storage-service.js?v=import-commit-1203"></script>
     <script src="module/st-converter.js"></script>
     <script src="module/response-parser.js?v=side-note-boundary-1"></script>
     <script src="module/vendor/jsonrepair.min.js"></script>
     <script src="module/json-repair-helper.js"></script>
     <script src="module/summary-history-service.js"></script>
-    <script src="module/api-service.js?v=stage-unify-20261118c"></script>
+    <script src="module/api-service.js?v=import-commit-1203"></script>
     <script src="module/embedding-service.js"></script>
     <script src="module/memory-recall.js"></script>
     <link rel="stylesheet" href="ui/speech/settings.css?v=restore-defaults-20261129">
     <script src="module/media-context.js?v=stage-story-p4"></script>
     <script src="module/illustration-http.js?v=stage-unify-20261118c"></script>
     <script src="module/speech/msgpack.js?v=stage-unify-20261118c"></script>
-    <script src="module/speech/provider.js?v=intimate-stages-20261129a"></script>
+    <script src="module/speech/provider.js?v=import-commit-1203"></script>
     <script src="module/speech/plan.js?v=speech-view-20261201"></script>
     <script src="module/speech/config.js?v=stage-unify-20261118c"></script>
     <script src="module/speech/store.js?v=stage-unify-20261118c"></script>
@@ -1171,9 +1171,9 @@
                     input.addEventListener('change', function() {
                         if (!input.files || !input.files[0]) return;
                         if (typeof storageService === 'undefined') { alert('存储服务不可用'); return; }
-                        storageService.importSaveFromJson(input.files[0]).then(function(payload) {
+                        storageService.importSaveFromJson(input.files[0]).then(async function(payload) {
                             // 直接导入完整存档 payload
-                            var id = storageService.importSavePayload(payload);
+                            var id = await storageService.importSavePayload(payload);
                             try { var bgm = document.getElementById('bgm'); if (bgm) { bgm.pause(); bgm.currentTime = 0; } } catch(_){}
                             try { localStorage.setItem('jxz_launchIntent', 'loadSave'); localStorage.setItem('jxz_loadSaveId', id); } catch(_){}
                             location.href = 'index.html?intent=loadSave&saveId=' + encodeURIComponent(id);
@@ -1197,12 +1197,12 @@
                         if (typeof storageService === 'undefined') { alert('存储服务不可用'); return; }
                         if (typeof convertSTJsonl !== 'function') { alert('ST 转换模块未加载，请刷新页面后重试'); return; }
                         var reader = new FileReader();
-                        reader.onload = function(ev) {
+                        reader.onload = async function(ev) {
                             var result = convertSTJsonl(ev.target.result);
                             if (!result.success) { alert('转换失败：' + result.error); return; }
                             if (result.warnings && result.warnings.length > 0) console.warn('[ImportST]', result.warnings.join('; '));
                             try {
-                                var id = storageService.importSavePayload(result.payload);
+                                var id = await storageService.importSavePayload(result.payload);
                                 var warnText = result.warnings && result.warnings.length > 0 ? '\n提示：' + result.warnings.join('；') : '';
                                 alert('ST 存档导入成功！\n存档名：' + result.saveName + warnText + '\n即将进入游戏…');
                                 try { var bgm = document.getElementById('bgm'); if (bgm) { bgm.pause(); bgm.currentTime = 0; } } catch(_){}

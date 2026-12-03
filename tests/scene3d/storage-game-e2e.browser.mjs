@@ -22,7 +22,7 @@ try {
     const id = await p.evaluate(async () => {
         storageService.appendUIConversation({ role: 'assistant', content: 'e2e-marker' });
         gameData.currentWeek = 7; storageService.saveAppState({ gameData });
-        const id = storageService.createSave('e2e-slot');
+        const id = await storageService.createSave('e2e-slot');
         await storageService.saveFullSnapshot();
         await new Promise(r => setTimeout(r, 400));
         return id;

@@ -288,6 +288,10 @@ var speechDrama3 = (function () {
             for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>8192)return '';chunks.push(value);}
             const data=new Uint8Array(size);let at=0;for(const chunk of chunks){data.set(chunk,at);at+=chunk.byteLength;}
             const raw=new TextDecoder().decode(data);let obj;try{obj=JSON.parse(raw);}catch{obj=raw;}
+            // 代理已隔离上游诊断；这里只接受约定的单声线失败类别。
+            if (obj?.code === 'missing-reference') {
+                return { label: '声线不存在', missingReference: true };
+            }
             const detail=obj?.detail??obj?.error??obj?.message??obj;
             const item=Array.isArray(detail)?detail[0]:detail;
             const msg=typeof item==='string'?item:String(item?.msg??item?.message??'');
@@ -402,9 +406,14 @@ var speechDrama3 = (function () {
                 ) {
                     error.status = response.status;
                     error.message += '（' + response.status + '）';
-                    const reason=response.status===400 && /json/i.test(response.headers.get('content-type')||'') && typeof setTimeout==='function' ? await wait(safeHttpReason(response)) : '';
-                    if(reason?.label)error.message+='：'+reason.label;
-                    if(reason?.missingReference)error.missingReference=true;
+                    const canIdentifyVoiceFailure = [400, 404, 422].includes(response.status)
+                        && /json/i.test(response.headers.get('content-type') || '')
+                        && typeof setTimeout === 'function';
+                    if (canIdentifyVoiceFailure) {
+                        const reason = await wait(safeHttpReason(response));
+                        if (reason?.label) error.message += '：' + reason.label;
+                        if (reason?.missingReference) error.missingReference = true;
+                    }
                 }
                 throw error;
             }

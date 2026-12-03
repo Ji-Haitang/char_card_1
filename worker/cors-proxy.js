@@ -33,6 +33,42 @@ const CORS_HEADERS = {
   'Access-Control-Max-Age': '86400',
 };
 
+// 只读取小型 JSON 错误里的诊断字段，原文、请求参数和上游响应头都不发给页面。
+async function fishFailureCode(response) {
+  if (![400, 404, 422].includes(response.status)) return null;
+  if (!response.headers.get('content-type')?.toLowerCase().includes('application/json')) return null;
+  if (!response.body) return null;
+
+  const reader = response.body.getReader();
+  const timer = setTimeout(() => reader.cancel().catch(() => {}), 1200);
+  try {
+    const decoder = new TextDecoder();
+    let size = 0;
+    let text = '';
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > 8192) return null;
+      text += decoder.decode(value, { stream: true });
+    }
+    const body = JSON.parse(text + decoder.decode());
+    const detail = body?.detail ?? body?.error ?? body?.message;
+    const item = Array.isArray(detail) ? detail[0] : detail;
+    const message = typeof item === 'string' ? item : item?.msg ?? item?.message;
+    if (typeof message === 'string' && /\breference(?:_id)?\s+(?:was\s+|is\s+)?not found\b/i.test(message)) {
+      return 'missing-reference';
+    }
+    return null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+    reader.cancel().catch(() => {});
+    reader.releaseLock();
+  }
+}
+
 export default {
   async fetch(request, env, ctx) {
     // 处理 OPTIONS 预检请求
@@ -81,9 +117,16 @@ export default {
 
     const isFishSpeech=targetUrl.origin==='https://api.fish.audio'&&targetUrl.pathname==='/v1/tts';
     let upstreamResponse;
-    function speechError(status,message){
-      try{if(upstreamResponse?.body)Promise.resolve(upstreamResponse.body.cancel()).catch(()=>{});}catch(_){}
-      return new Response(JSON.stringify({error:message}),{status,headers:{...CORS_HEADERS,'Content-Type':'application/json'}});
+    function speechError(status, message, code) {
+      if (upstreamResponse?.body && !upstreamResponse.body.locked) {
+        upstreamResponse.body.cancel().catch(() => {});
+      }
+      const body = { error: message };
+      if (code) body.code = code;
+      return new Response(JSON.stringify(body), {
+        status,
+        headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
+      });
     }
     if(isFishSpeech&&request.signal.aborted)return speechError(499,'Speech request cancelled');
     // 转发请求
@@ -107,7 +150,10 @@ export default {
     if(isFishSpeech){
       if(request.signal.aborted)return speechError(499,'Speech request cancelled');
       if(upstreamResponse.redirected||(upstreamResponse.status>=300&&upstreamResponse.status<400))return speechError(502,'Speech upstream redirect refused');
-      if(!upstreamResponse.ok)return speechError(upstreamResponse.status,'Speech upstream returned an error');
+      if (!upstreamResponse.ok) {
+        const code = await fishFailureCode(upstreamResponse);
+        return speechError(upstreamResponse.status, 'Speech upstream returned an error', code);
+      }
     }
     // 构建响应头：透传上游响应头 + 添加 CORS 头
     const responseHeaders = new Headers(upstreamResponse.headers);

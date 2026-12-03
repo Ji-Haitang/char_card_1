@@ -157,7 +157,7 @@ try {
             await page.evaluate(async () => {
                 for (let i = 0; i < 30; i++) storageService.appendUIConversation({ role: 'assistant', content: 'n'.repeat(5000) });
                 storageService.saveAppState({ gameData: { currentWeek: 13 } });
-                storageService.createSave('after-fix');
+                await storageService.createSave('after-fix');
                 await new Promise(r => setTimeout(r, 300));
             });
             const grown = await snapshotState(page);

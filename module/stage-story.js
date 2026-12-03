@@ -163,7 +163,12 @@ const stageStory = (() => {
                     saved = presentationPlan.current(); plan = saved.status === 'ready' ? saved.plan : presentationPlan.captureCurrent(currentStoryText,'initial-state');
                     pages = pagesFor(plan.frames);
                     const unit = plan.units[saved.status==='ready' ? saved.unitIndex : presentationPlan.unitForPage(plan,storySpeechPages,currentPage)];
-                    if (unit) index = Math.max(0,pages.findIndex(p => p.frameIndex === unit.frameIndex && p.end > unit.start));
+                    if (unit) {
+                        const offset = saved.frameOffset ?? unit.start;
+                        index = pages.findIndex(page => page.frameIndex === unit.frameIndex
+                            && page.start <= offset
+                            && offset < page.end);
+                    }
                 }
                 book = {saved, context:mediaContext.capture(), source:currentStoryText, mode:GameMode, plan, pages, index, full:!pages.length, history:0, scroll:0};
             }
@@ -221,10 +226,22 @@ const stageStory = (() => {
         area().querySelector('.stage-line p').scrollTop=0;
     }
     function go(index) {
-        const page=book.pages[index];book.index=index;currentPage=page.frameIndex;
-        if (book.saved?.status==='ready') {
-            const unitIndex=book.plan.units.findIndex(u=>u.frameIndex===page.frameIndex && u.end>page.start);
-            presentationPlan.setCursor({...book.saved,context:book.context,sourceHash:book.plan.sourceHash,planHash:book.plan.planHash,unitIndex});
+        const page = book.pages[index];
+        book.index = index;
+        currentPage = page.frameIndex;
+        if (!storyHistoryOffset && book.saved?.status === 'ready') {
+            const unitIndex = book.plan.units.findIndex(unit => unit.frameIndex === page.frameIndex
+                && unit.end > page.start);
+            // 段号继续供旧入口使用；横屏另记帧内 UTF-16 句首，不复制正文。
+            presentationPlan.setCursor({
+                workspaceId: book.saved.workspaceId,
+                messageId: book.saved.messageId,
+                context: book.context,
+                sourceHash: book.plan.sourceHash,
+                planHash: book.plan.planHash,
+                unitIndex,
+                frameOffset: page.start
+            });
         }
         sync();
     }

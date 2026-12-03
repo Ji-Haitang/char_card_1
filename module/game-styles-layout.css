@@ -593,6 +593,8 @@ body.layout-landscape .story-text {
         flex-direction: column;
         overflow: hidden;
     }
+    /* 分页使用最终字号和行高；旋屏过渡中的中间字号会让同一段出现在相邻两页。 */
+    body.layout-portrait #story-text { transition-property: color, opacity; }
     body.layout-portrait .story-content-wrapper {
         flex: 1 1 auto;
         min-height: 0;

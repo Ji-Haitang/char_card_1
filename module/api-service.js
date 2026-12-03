@@ -1055,7 +1055,7 @@ var apiService = (function() {
             // 流结束但没收到 [DONE]
             callbacks.onComplete(fullContent, null, {finishReason:controller.signal.aborted?'aborted':finishReason,toolOutput:false});
         } catch (err) {
-            if (toolMode ? controller.signal.aborted : err.name === 'AbortError') {
+            if (controller.signal.aborted) {
                 // 取消沿用 onComplete 契约，避免触发正文自动重试；工具预览不作为可提交结果。
                 callbacks.onComplete(toolMode ? '' : fullContent, toolMode ? toolState.usage : null, {finishReason:'aborted',toolOutput:toolMode});
             } else {
@@ -1147,7 +1147,7 @@ var apiService = (function() {
             }
             callbacks.onComplete(fullContent, null, {finishReason:controller.signal.aborted?'aborted':finishReason,toolOutput:false});
         } catch (err) {
-            if (toolMode ? controller.signal.aborted : err.name === 'AbortError') {
+            if (controller.signal.aborted) {
                 callbacks.onComplete(toolMode ? '' : fullContent, toolMode ? toolState.usage : null, {finishReason:'aborted',toolOutput:toolMode});
             } else {
                 callbacks.onError(err);

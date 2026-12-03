@@ -81,6 +81,21 @@ var idbStorage = (function() {
         });
     }
 
+    // 导入正文与目录必须同时可读；事务内再取目录，避免两个导入用旧列表相互覆盖。
+    async function appendIndexedRecord(indexKey, entry, value) {
+        let committedIndex;
+        await _write(function (store) {
+            const request = store.get(indexKey);
+            request.onsuccess = function () {
+                const index = request.result ?? [];
+                committedIndex = index.concat(entry);
+                store.add(value, entry.id);
+                store.put(committedIndex, indexKey);
+            };
+        });
+        return committedIndex;
+    }
+
     /**
      * 删除值（事务提交后 resolve）
      * @param {string} key
@@ -155,6 +170,7 @@ var idbStorage = (function() {
         get: get,
         put: put,
         putMany: putMany,
+        appendIndexedRecord,
         remove: remove,
         getAllKeys: getAllKeys,
         getAll: getAll

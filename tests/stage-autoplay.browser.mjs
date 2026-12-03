@@ -53,5 +53,17 @@ await withPublicRound(lines, async (page, send) => {
     assert.equal(away.phase, 'idle');
     assert.equal(away.requests, 2);
     assert.deepEqual(away.ids, last.ids);
-    console.log('两句对白各自动播放一次，旁白无声，退出停播，回听新增请求为零。');
+    // 重新打开末页、翻回首句都应保持安静，只有明确按重播才再听一次。
+    await page.click('#stage-book');
+    await page.waitForSelector('.stage-line p', { visible: true });
+    assert.equal(await page.$eval('#stage-voice', node => node.getAttribute('aria-pressed')), 'false');
+    await page.click('.stage-line button:first-child');
+    await page.click('.stage-line button:first-child');
+    assert.equal(await page.$eval('#stage-voice', node => node.getAttribute('aria-pressed')), 'false');
+    await page.click('#stage-voice');
+    await page.waitForFunction(() => publicRound.plays.length === 3);
+    const replay = await observed();
+    assert.deepEqual(replay.ids, [...last.ids, first.ids[0]]);
+    assert.equal(replay.requests, 2);
+    console.log('首次进页自动播放；返回与重进不自动播；手动重播命中同一句，零新增合成。');
 });

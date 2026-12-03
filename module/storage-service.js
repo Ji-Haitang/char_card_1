@@ -61,7 +61,6 @@ var storageService = (function() {
     // --- 内部状态 ---
     var _cache = {};
     var _idbAvailable = false;
-    var _initialized = false;
 
     // --- 快照内存缓存（对应 jxz_snapshot_db）---
     var _snapshotCache = null;
@@ -152,8 +151,18 @@ var storageService = (function() {
      * 2. 加载 IDB 数据到缓存
      * 3. 如有必要从 localStorage 迁移
      */
-    async function init() {
-        if (_initialized) return;
+    let initialization;
+    function init() {
+        if (!initialization) {
+            initialization = initializeStorage().catch(error => {
+                initialization = null;
+                throw error;
+            });
+        }
+        return initialization;
+    }
+
+    async function initializeStorage() {
         try {
             await idbStorage.open();
             _idbAvailable = true;
@@ -220,8 +229,6 @@ var storageService = (function() {
                 _snapshotCache = { appState: _lsSnapFallback };
             }
         }
-
-        _initialized = true;
 
         // IDB 可用时，把旧版本镜像到 localStorage 的游戏数据安全移出，释放给 API 配置等小配置使用
         if (_idbAvailable) {
@@ -1218,8 +1225,7 @@ var storageService = (function() {
         }
     }
 
-    function createSave(saveName) {
-        var id = 'save_' + Date.now();
+    function createSave(saveName, activeEvent) {
         // Phase 3：序列化 embeddings（Float32Array → number[]）
         var embRecords = loadAllEmbeddings();
         var embExport = embRecords.map(function(r) {
@@ -1229,7 +1235,6 @@ var storageService = (function() {
         });
         var l2Export = _serializeL2Embeddings();
         var payload = {
-            id: id,
             saveName: saveName,
             gameData: (typeof gameData !== 'undefined') ? structuredClone(gameData) : null,
             summaryHistory: (typeof summaryHistoryService !== 'undefined') ? structuredClone(summaryHistoryService.getAll()) : [],
@@ -1250,26 +1255,10 @@ var storageService = (function() {
             createdAt: Date.now()
         };
 
-        // 写入独立 key
-        _cache[id] = payload;
-        _idbPut(id, payload);
-
-        // 更新索引
-        var index = _getSaveIndex();
-        index.push({
-            id: id,
-            saveName: saveName,
-            previewWeek: payload.previewWeek,
-            previewLocation: payload.previewLocation,
-            createdAt: payload.createdAt
-        });
-        _setSaveIndex(index);
-
-        // 兼容：同时写 localStorage 完整存档（降级用）
-        _syncSavesToLocalStorage();
-
-        console.log('[Storage] 存档创建: ' + id + ' (' + saveName + ')');
-        return id;
+        if (payload.gameData && activeEvent !== undefined) {
+            payload.gameData._activeEvent = structuredClone(activeEvent);
+        }
+        return persistNewSave(payload);
     }
 
     function loadSave(saveId) {
@@ -1296,72 +1285,38 @@ var storageService = (function() {
         console.log('[Storage] 存档删除: ' + saveId);
     }
 
-    /** 导入完整存档 payload（从 JSON 文件导入时使用） */
+    // 只登记可重新打开的存档。活动对话、向量和事件由读档入口在登记成功后恢复。
     function importSavePayload(payload) {
-        var id = 'save_' + Date.now();
-        payload.id = id;
-        if (!payload.createdAt) payload.createdAt = Date.now();
+        const record = structuredClone(payload);
+        record.saveName = record.saveName || '导入存档';
+        record.createdAt = record.createdAt || Date.now();
+        record.previewWeek = record.gameData?.currentWeek;
+        record.previewLocation = record.gameData?.mapLocation;
+        return persistNewSave(record);
+    }
 
-        // 写入独立 key
-        _cache[id] = payload;
-        _idbPut(id, payload);
-
-        // 更新索引
-        var index = _getSaveIndex();
-        index.push({
-            id: id,
-            saveName: payload.saveName || '导入存档',
-            previewWeek: payload.gameData && payload.gameData.currentWeek,
-            previewLocation: payload.gameData && payload.gameData.mapLocation,
-            createdAt: payload.createdAt
-        });
-        _setSaveIndex(index);
-        _syncSavesToLocalStorage();
-
-        // Phase 3：恢复 embeddings（number[] → Float32Array → saveEmbedding）
-        if (Array.isArray(payload.embeddings) && payload.embeddings.length > 0) {
-            for (var ei = 0; ei < payload.embeddings.length; ei++) {
-                var er = payload.embeddings[ei];
-                if (!er || !er.id) continue;
-                var vecArr = Array.isArray(er.vector) ? er.vector : [];
-                var f32 = new Float32Array(vecArr);
-                saveEmbedding(er.id, f32, {
-                    text: er.text || '',
-                    week: er.week || 0,
-                    fingerprint: er.fingerprint || '',
-                    createdAt: er.createdAt || 0
-                });
+    async function persistNewSave(record) {
+        await init();
+        const id = 'save_' + Date.now() + '_' + crypto.getRandomValues(new Uint32Array(2)).join('_');
+        record.id = id;
+        const entry = _saveIndexEntry(id, record);
+        let index;
+        try {
+            if (_idbAvailable) {
+                index = await idbStorage.appendIndexedRecord(KEY_SAVE_INDEX, entry, record);
+            } else {
+                // 降级格式本身就是完整存档数组，单次替换成功即可在刷新后重建目录。
+                const saves = JSON.parse(localStorage.getItem(LS_SAVES) || '[]');
+                saves.push(record);
+                localStorage.setItem(LS_SAVES, JSON.stringify(saves));
+                index = saves.map((save, i) => _saveIndexEntry(save.id || 'save_' + i, save));
             }
-            // 刷新内存召回缓存
-            if (typeof memoryRecall !== 'undefined') {
-                memoryRecall.clearCache();
-                memoryRecall.init();
-            }
-            console.log('[Storage] 已恢复 ' + payload.embeddings.length + ' 条 embedding 记录');
+        } catch (error) {
+            console.error('[Storage] 存档写入失败：', _errorCode(error));
+            throw new Error('存档未写入。请检查可用空间后重试，或导出备份。');
         }
-
-        // 恢复 weekHistory
-        if (Array.isArray(payload.weekHistory)) {
-            saveWeekHistory(payload.weekHistory);
-            console.log('[Storage] 已恢复 ' + payload.weekHistory.length + ' 条 weekHistory 记录');
-        }
-
-        // 恢复 markWeekUiIndex 和 summaryBuff（周总结优化；老存档无此字段时默认为存档 uiConversation 长度）
-        var _mwIdx = typeof payload.markWeekUiIndex === 'number' ? payload.markWeekUiIndex : (Array.isArray(payload.uiConversation) ? payload.uiConversation.length : 0);
-        setMarkWeekUiIndex(_mwIdx);
-        console.log('[Storage] 已恢复 markWeekUiIndex=' + _mwIdx);
-        setSummaryBuffQueue(payload.summaryBuff);
-        console.log('[Storage] 已恢复 summaryBuff 队列, 条数=' + getSummaryBuffQueue().length);
-
-        // 恢复 L2 事件层（eventHistory/eventMeta/watermark/step + wevt_ 向量）
-        _restoreL2FromPayload(payload);
-
-        // 恢复 L-地点 记忆层（locationMemory/locationBuff；老存档/ST导入无此字段时回退空字典/空队列）
-        saveLocationMemory(payload.locationMemory || {});
-        setLocationBuffQueue(payload.locationBuff);
-        console.log('[Storage] 已恢复 locationMemory(' + Object.keys(payload.locationMemory || {}).length + '个地点) / locationBuff(' + (Array.isArray(payload.locationBuff) ? payload.locationBuff.length : 0) + '条)');
-
-        console.log('[Storage] 存档导入: ' + id + ' (' + (payload.saveName || '导入存档') + ')');
+        _cache[id] = record;
+        _cache[KEY_SAVE_INDEX] = index;
         return id;
     }
 

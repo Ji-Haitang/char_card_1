@@ -84,7 +84,7 @@
     <link rel="stylesheet" href="module/game-styles-beautify.css?v=ui-click-title-2" id="beautify-css">
     <link rel="stylesheet" href="module/scene3d-host.css">
     <!-- 布局迭代层：视窗右下角控制面板、文本区输入栏、横屏（左右分栏）布局 -->
-    <link rel="stylesheet" href="module/game-styles-layout.css?v=scene-snapshot-20261129">
+    <link rel="stylesheet" href="module/game-styles-layout.css?v=portrait-paper-1203">
     <link rel="stylesheet" href="module/mobile-density-overrides.css">
     <!-- 字体文件较大且 file:// 协议下会被浏览器 CORS 拦截，故仅在线/WebView 环境加载（双击打开时回退本地楷体） -->
     <script>
@@ -1255,7 +1255,7 @@
     <script src="module/game-state.js"></script>
     <!-- 舞台素材规则（场景图/立绘/CG/地点匾）唯一来源：galPresentation.renderLayers 与横屏阅卷共用 -->
     <script src="module/gal-scene-resources.js?v=stage-unify-20261118c"></script>
-    <script src="module/game-ui.js?v=speech-view-20261201"></script>
+    <script src="module/game-ui.js?v=portrait-paper-1203"></script>
     <script src="module/profile-folio.js"></script>
     <script src="module/game-helpers.js?v=stage-story-p4"></script>
     <script src="module/game-events.js?v=bounty-return-1"></script>
@@ -1271,7 +1271,7 @@
     <script src="module/prompt-data-extra.js"></script>
     <script src="module/prompt-overrides.js"></script>
     <script src="module/token-utils.js"></script>
-    <script src="module/api-service.js?v=stage-unify-20261118c"></script>
+    <script src="module/api-service.js?v=import-commit-1203"></script>
     <script src="module/worldbook-engine.js"></script>
     <script src="module/custom-worldbook.js"></script>
     <script src="module/prompt-builder.js?v=scene-snapshot-20261129"></script>
@@ -1280,13 +1280,13 @@
     <script src="module/json-repair-helper.js"></script>
     <script src="module/summary-history-service.js"></script>
     <script src="module/week-history-service.js"></script>
-    <script src="module/summary-runner.js"></script>
+    <script src="module/summary-runner.js?v=import-commit-1203"></script>
     <script src="module/bounty-service.js?v=stage-unify-20261118c"></script>
     <script src="module/embedding-service.js"></script>
     <script src="module/reranker.js"></script>
-    <script src="module/idb-storage.js?v=storage-slim-1"></script>
+    <script src="module/idb-storage.js?v=import-commit-1203"></script>
     <script src="module/idb-snapshot.js?v=storage-slim-1"></script>
-    <script src="module/storage-service.js?v=stage-unify-20261118c"></script>
+    <script src="module/storage-service.js?v=import-commit-1203"></script>
     <script src="module/event-history-service.js"></script>
     <script src="module/st-converter.js"></script>
     <script src="module/st-exporter.js"></script>
@@ -1297,7 +1297,7 @@
     <script src="module/side-quest-service.js?v=stage-unify-20261118c"></script>
     <script src="module/side-quest-runner.js?v=stage-unify-20261118c"></script>
     <script src="module/side-quest-panel.js?v=task-info-1"></script>
-    <script src="module/pipeline.js?v=scene-snapshot-20261129"></script>
+    <script src="module/pipeline.js?v=import-commit-1203"></script>
     
     <!-- UI 模块 -->
     <script src="ui/config-modal.js?v=ai-speech-settings-1201"></script>
@@ -1307,7 +1307,7 @@
     <script src="module/media-context.js?v=stage-story-p4"></script>
     <script src="module/illustration-http.js?v=stage-unify-20261118c"></script>
     <script src="module/speech/msgpack.js?v=stage-unify-20261118c"></script>
-    <script src="module/speech/provider.js?v=intimate-stages-20261129a"></script>
+    <script src="module/speech/provider.js?v=import-commit-1203"></script>
     <script src="module/speech/plan.js?v=speech-view-20261201"></script>
     <script src="module/speech/config.js?v=stage-unify-20261118c"></script>
     <script src="module/speech/store.js?v=stage-unify-20261118c"></script>
@@ -1316,12 +1316,12 @@
     <script src="module/speech/service.js?v=speech-view-20261201"></script>
 
     <script src="module/presentation-adapter.js?v=stage-story-p4"></script>
-    <script src="module/presentation-plan.js?v=stage-unify-20261118c"></script>
+    <script src="module/presentation-plan.js?v=import-commit-1203"></script>
 
     <script src="ui/speech/settings.js?v=ai-speech-settings-1201"></script>
     <script src="ui/speech/playback.js?v=portrait-replay-20261129"></script>
-    <script src="module/stage-story-media.js?v=stage-voice-20261129"></script>
-    <script src="module/stage-story.js?v=scene-snapshot-20261129"></script>
+    <script src="module/stage-story-media.js?v=first-visit-1203"></script>
+    <script src="module/stage-story.js?v=import-commit-1203"></script>
 
     <script>
         // 记录原始渲染环境状态
@@ -3343,12 +3343,11 @@ const outPut = `
             if (!isInRenderEnvironment()) {
                 if (!(await _waitForSideQuestSaveSettled())) return;
                 syncGameDataFromVariables();
-                // 独立前端专用：将当前活跃事件存入存档
-                gameData._activeEvent = currentRandomEvent || currentBattleEvent || null;
                 try {
-                    storageService.createSave(saveName);
-                } finally {
-                    delete gameData._activeEvent;
+                    await storageService.createSave(saveName, currentRandomEvent || currentBattleEvent || null);
+                } catch (error) {
+                    showModal('存档失败，请检查可用空间后重试或导出备份。');
+                    return;
                 }
                 showModal('存档成功！<br>存档名称：' + saveName);
                 toggleDropdown('system-dropdown');
@@ -3446,13 +3445,12 @@ async function _waitForSideQuestSaveSettled() {
 var AUTO_SAVE_PREFIX = '[自动]';
 var AUTO_SAVE_MAX = 3;
 
-function autoSave() {
+async function autoSave() {
     if (isInRenderEnvironment()) return; // 仅独立前端
     try {
         syncGameDataFromVariables();
-        gameData._activeEvent = currentRandomEvent || currentBattleEvent || null;
         var saveName = AUTO_SAVE_PREFIX + buildSaveName();
-        storageService.createSave(saveName);
+        await storageService.createSave(saveName, currentRandomEvent || currentBattleEvent || null);
 
         // FIFO：超出上限时删除最老的自动存档
         var all = storageService.listSaves();
@@ -3467,9 +3465,7 @@ function autoSave() {
         console.log('[AutoSave] 自动存档完成: ' + saveName + '，当前自动存档数: ' + Math.min(autoSlots.length, AUTO_SAVE_MAX));
     } catch(e) {
         console.error('[AutoSave] 自动存档失败:', e);
-        showModal('本次回复内容格式不完整，自动存档失败，建议重生成');
-    } finally {
-        delete gameData._activeEvent;
+        showModal('本轮正文已保留，自动存档未写入。请检查可用空间后手动保存或导出。');
     }
 }
 
@@ -3539,14 +3535,17 @@ function importSaveFromLoadModal() {
     importSave();
 }
 
-function importSTSaveFromLoadModal() {
-    if (typeof pipeline !== 'undefined' && pipeline.isBusy && pipeline.isBusy()) return;
-    closeLoadModal();
-    // 取消上一个存档可能还在飞行中的 周总结/事件总结/地点更新 请求，避免旧结果写回导入后的新存档
+function stopPreviousSaveTasks() {
+    // 选文件或写入失败时，原局仍在游玩；真正切换前才停止原局后台任务。
     if (typeof summaryRunner !== 'undefined' && summaryRunner.isRunning()) summaryRunner.cancel();
     if (typeof eventRunner !== 'undefined') eventRunner.cancel();
     if (typeof locationRunner !== 'undefined') locationRunner.cancel();
     if (typeof sideQuestRunner !== 'undefined') sideQuestRunner.cancel();
+}
+
+function importSTSaveFromLoadModal() {
+    if (typeof pipeline !== 'undefined' && pipeline.isBusy && pipeline.isBusy()) return;
+    closeLoadModal();
     var input = document.createElement('input');
     input.type = 'file';
     input.accept = '.jsonl';
@@ -3554,7 +3553,7 @@ function importSTSaveFromLoadModal() {
         var file = e.target.files[0];
         if (!file) return;
         var reader = new FileReader();
-        reader.onload = function(ev) {
+        reader.onload = async function(ev) {
             if (typeof pipeline !== 'undefined' && pipeline.isBusy && pipeline.isBusy()) return;
             var text = ev.target.result;
             if (typeof convertSTJsonl !== 'function') {
@@ -3570,11 +3569,15 @@ function importSTSaveFromLoadModal() {
                 console.warn('[ImportST]', result.warnings.join('; '));
             }
             try {
-                if(typeof mediaContext!=='undefined')mediaContext.invalidate();
-                if (window.GameSceneBridge) GameSceneBridge.invalidate('st-import-begin');
                 var payload = result.payload;
-                // 深拷贝隔断：下面 importSavePayload(payload) 会把这个 payload 存进 _cache[id]，
-                // mergeWithDefaults 不克隆数组字段（如 companionNPC/triggeredEvents），若不先克隆会与该存档槽共享引用
+                await storageService.importSavePayload(payload);
+                if (typeof pipeline !== 'undefined' && pipeline.isBusy && pipeline.isBusy()) {
+                    showModal('导入的存档已保存，可在本轮结束后从列表打开。');
+                    return;
+                }
+                stopPreviousSaveTasks();
+                if (typeof mediaContext !== 'undefined') mediaContext.invalidate();
+                if (window.GameSceneBridge) GameSceneBridge.invalidate('st-import-begin');
                 gameData = mergeWithDefaults(structuredClone(payload.gameData), defaultGameData);
                 hydrateVariableSystemFromGameData(gameData);
                 var summaryHistory = payload.summaryHistory || [];
@@ -3641,8 +3644,8 @@ function importSTSaveFromLoadModal() {
                     if (gameData.bgmName) bgmManager.resume(gameData.bgmName);
                     else bgmManager.stop();
                 }
-                // 保存到本地存档槽
-                var id = storageService.importSavePayload(payload);
+                // ST 没有旧局的事件记忆，不把切换前的事件游标留给新局。
+                storageService.restoreL2FromPayload(payload);
                 storageService.saveAppState({ gameData: gameData });
                 // Phase L2：ST 存档无事件层，导入后从 watermark=0 起补建 L2
                 if (typeof eventRunner !== 'undefined') eventRunner.resumeOnLoad();
@@ -3905,11 +3908,6 @@ async function _doExportSave(customName, defaultName) {
 
 function importSave() {
     if (typeof pipeline !== 'undefined' && pipeline.isBusy && pipeline.isBusy()) return;
-    // 取消上一个存档可能还在飞行中的 周总结/事件总结/地点更新 请求，避免旧结果写回导入后的新存档
-    if (typeof summaryRunner !== 'undefined' && summaryRunner.isRunning()) summaryRunner.cancel();
-    if (typeof eventRunner !== 'undefined') eventRunner.cancel();
-    if (typeof locationRunner !== 'undefined') locationRunner.cancel();
-    if (typeof sideQuestRunner !== 'undefined') sideQuestRunner.cancel();
     var input = document.createElement('input');
     input.type = 'file';
     input.accept = '.json';
@@ -3917,16 +3915,19 @@ function importSave() {
         if (typeof pipeline !== 'undefined' && pipeline.isBusy && pipeline.isBusy()) return;
         var file = e.target.files[0];
         if (!file) return;
-        if(typeof mediaContext!=='undefined')mediaContext.invalidate();
-        if (window.GameSceneBridge) {
-            GameSceneBridge.invalidate('json-import-begin');
-            GameSceneBridge.setBusy('json-import', true);
-        }
         try {
-            var payload = await storageService.importSaveFromJson(file);
-            if (typeof pipeline !== 'undefined' && pipeline.isBusy && pipeline.isBusy()) return;
-            // 深拷贝隔断：即使这里的 payload 是本次新解析出的对象，克隆一层也能保证以后无论
-            // 是否有代码把它缓存进 _cache，gameData 的数组字段都不会与其它对象共享引用
+            const payload = await storageService.importSaveFromJson(file);
+            await storageService.importSavePayload(payload);
+            if (typeof pipeline !== 'undefined' && pipeline.isBusy && pipeline.isBusy()) {
+                showModal('导入的存档已保存，可在本轮结束后从列表打开。');
+                return;
+            }
+            stopPreviousSaveTasks();
+            if (typeof mediaContext !== 'undefined') mediaContext.invalidate();
+            if (window.GameSceneBridge) {
+                GameSceneBridge.invalidate('json-import-begin');
+                GameSceneBridge.setBusy('json-import', true);
+            }
             gameData = mergeWithDefaults(structuredClone(payload.gameData), defaultGameData);
             hydrateVariableSystemFromGameData(gameData);
             var summaryHistory = payload.summaryHistory || [];
@@ -5639,6 +5640,12 @@ function buildSaveName() {
                 // 读档意图：加载指定存档
                 if (launchIntent === 'loadSave' && loadSaveId) {
                     var savePayload = storageService.loadSave(loadSaveId);
+                    if (!savePayload?.gameData) {
+                        alert('所选存档未找到，请返回列表重新选择，或重新导入原文件。');
+                        const title = location.pathname.endsWith('/game.html') ? 'index.html' : 'start-screen-noST.html';
+                        location.replace(title);
+                        return;
+                    }
                     if (savePayload && savePayload.gameData) {
                         // 深拷贝隔断：savePayload === _cache[loadSaveId] 的直接引用，理由同 loadSaveSlot()
                         gameData = mergeWithDefaults(structuredClone(savePayload.gameData), defaultGameData);

@@ -801,6 +801,11 @@ var pipeline = (function() {
                         reject(err);
                         return;
                     }
+                    // 正文和思考片段都表明服务端已经开始生成。保留预览，让玩家决定是否重新请求。
+                    if (accumulatedText || accumulatedThinking) {
+                        reject(new Error('回复中途断开，本轮未提交，也没有自动重试。可重新发起行动。'));
+                        return;
+                    }
                     // 降级：尝试非流式
                     console.warn('[Pipeline] 流式失败，尝试非流式降级:', err.message);
                     _setStreamLog('施延年另起新卷');
@@ -1152,7 +1157,7 @@ var pipeline = (function() {
             if (typeof autoSave === 'function' && parsed.sideNote !== null && _sideQuestSettled !== false) {
                 if (_autoSaveTicket === _autoSaveGeneration && _autoSaveGameData === gameData) {
                     _setStreamLog('施延年收卷归档');
-                    autoSave();
+                    await autoSave();
                 } else {
                     console.log('[Pipeline] 跳过过期自动存档：回合或存档上下文已切换');
                 }

@@ -1,23 +1,87 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import {launchBrowser,newGameContext,startGame,json,fixturesRoot,workspace} from '../scene3d/scripts/test-support.mjs';
-import {startTestServer} from '../scene3d/scripts/test-server.mjs';
-const server=await startTestServer({gameRoot:workspace}),browser=await launchBrowser();let s;
-try{
- s=await newGameContext(browser,server,{payload:await json(path.join(fixturesRoot,'saves/map.json')),channel:'portrait-folio',viewport:{width:390,height:844,isMobile:true,hasTouch:true}});
- await startGame(s,server);const p=s.page;
- const before=await p.evaluate(()=>{closeModal();applyLayoutMode(0);GameMode=0;renderMainText(Array.from({length:18},(_,i)=>`公开样例第${i+1}段，山路渐渐安静下来。|演武场|10:${String(i).padStart(2,'0')}|${i % 2 ? '钱塘君:平静' : '萧白瑚:平静'}|none`).join('\n'));galPresentation.exit({curtain:false});currentPage=0;updateStoryDisplay();return {frames:storyPages.length,dots:document.querySelectorAll('#page-indicator .page-dot').length};});
- const seen=[];for(let i=0;i<before.dots;i++){seen.push(...await p.$eval('#story-text',n=>Array.from(n.textContent.matchAll(/第(\d+)段/g),m=>+m[1])));if(i+1<before.dots)await p.click('#story-next-btn');}
- assert.deepEqual(seen,Array.from({length:18},(_,i)=>i+1));assert.ok(before.dots<before.frames);await p.click('#story-prev-btn');await p.click('#page-indicator .page-dot');assert.equal(await p.evaluate(()=>currentPage),0);console.log('Portrait:',before,'all paragraphs visited once');
- await p.click('#story-next-btn');const anchor=await p.evaluate(()=>currentPage);
- await p.setViewport({width:844,height:390,isMobile:true,hasTouch:true});await p.evaluate(()=>{applyLayoutMode(1);updateStoryDisplay();});
- assert.equal(await p.evaluate(()=>currentPage),anchor);assert.equal(await p.$$eval('#page-indicator .page-dot',ns=>ns.length),before.frames);
- await p.setViewport({width:390,height:844,isMobile:true,hasTouch:true});await p.evaluate(()=>{applyLayoutMode(0);updateStoryDisplay();});assert.equal(await p.evaluate(()=>currentPage),anchor);console.log('PASS rotation keeps frame anchor');
- const readParagraphs = () => p.$eval('#story-text', el => {
-     const style = getComputedStyle(el);
-     return [el.innerText, style.fontSize, style.lineHeight, style.textAlign];
- });
- const operationPage = await readParagraphs();
- await p.click('.story-content-wrapper');await p.waitForFunction(()=>galPresentation.isPlaying());await p.evaluate(()=>updateStoryDisplay());const grouped=await p.$$eval('#page-indicator .page-dot',dots=>dots.length);assert.equal(grouped, before.dots, '演出与操作的分页应一致');
- assert.deepEqual(await readParagraphs(), operationPage, '两态当前页的段落与排版应一致');assert.ok(await p.evaluate(()=>!stripInlineSpeechMarkers('完整正文。【D；'+'长'.repeat(25)+'】|山门|10:00|none|none').includes('【')));console.log('PASS portrait GAL spreads:',grouped,'and long marker is hidden');
-}finally{if(s)await s.close();await browser.close();await server.close();}
+import { launchBrowser, newGameContext, startGame, json, fixturesRoot, workspace } from '../scene3d/scripts/test-support.mjs';
+import { startTestServer } from '../scene3d/scripts/test-server.mjs';
+
+const portrait = { width: 390, height: 844, isMobile: true, hasTouch: true };
+const landscape = { ...portrait, width: 844, height: 390 };
+const pageDots = '#page-indicator .page-dot';
+const expectedParagraphs = Array.from({ length: 18 }, (_, index) => index + 1);
+const story = expectedParagraphs.map(number => {
+    const minute = String(number - 1).padStart(2, '0');
+    const cast = number % 2 ? '萧白瑚:平静' : '钱塘君:平静';
+    return `公开样例第${number}段，山路渐渐安静下来。|演武场|10:${minute}|${cast}|none`;
+}).join('\n');
+
+function readCurrentParagraphs(page) {
+    return page.$eval('#story-text', element => {
+        const style = getComputedStyle(element);
+        return [element.innerText, style.fontSize, style.lineHeight, style.textAlign];
+    });
+}
+
+const server = await startTestServer({ gameRoot: workspace });
+let browser;
+let session;
+try {
+    browser = await launchBrowser();
+    session = await newGameContext(browser, server, {
+        payload: await json(path.join(fixturesRoot, 'saves/map.json')),
+        channel: 'portrait-folio',
+        viewport: portrait,
+    });
+    await startGame(session, server);
+    const page = session.page;
+    await page.evaluate(source => {
+        closeModal();
+        applyLayoutMode(0);
+        GameMode = 0;
+        renderMainText(source);
+        galPresentation.exit({ curtain: false });
+        currentPage = 0;
+        updateStoryDisplay();
+    }, story);
+
+    // 从第一页读到最后一页：合页后每段仍按原顺序出现一次。
+    const frames = await page.evaluate(() => storyPages.length);
+    const pages = await page.$$eval(pageDots, dots => dots.length);
+    const seen = [];
+    for (let i = 0; i < pages; i++) {
+        const numbers = await page.$eval('#story-text', el => Array.from(el.textContent.matchAll(/第(\d+)段/g), m => Number(m[1])));
+        seen.push(...numbers);
+        if (i + 1 < pages) await page.click('#story-next-btn');
+    }
+    assert.deepEqual(seen, expectedParagraphs);
+    assert.ok(pages < frames);
+    await page.click('#story-prev-btn');
+    await page.click(pageDots);
+    assert.equal(await page.evaluate(() => currentPage), 0);
+
+    // 停在中途旋屏，两种布局继续读同一原帧。
+    await page.click('#story-next-btn');
+    const anchor = await page.evaluate(() => currentPage);
+    for (const [viewport, mode] of [[landscape, 1], [portrait, 0]]) {
+        await page.setViewport(viewport);
+        await page.evaluate(layout => {
+            applyLayoutMode(layout);
+            updateStoryDisplay();
+        }, mode);
+        assert.equal(await page.evaluate(() => currentPage), anchor);
+        if (mode === 1) assert.equal(await page.$$eval(pageDots, dots => dots.length), frames);
+    }
+
+    // 在同一页从操作切到演出，对比玩家实际读到的段落及其排版。
+    const operationPage = await readCurrentParagraphs(page);
+    await page.click('.story-content-wrapper');
+    await page.waitForFunction(() => galPresentation.isPlaying());
+    await page.evaluate(() => updateStoryDisplay());
+    assert.equal(await page.$$eval(pageDots, dots => dots.length), pages);
+    assert.deepEqual(await readCurrentParagraphs(page), operationPage);
+    const markerHidden = await page.evaluate(() => !stripInlineSpeechMarkers('完整正文。【D；' + '长'.repeat(25) + '】|山门|10:00|none|none').includes('【'));
+    assert.ok(markerHidden);
+    console.log(`${frames} 帧 → ${pages} 页；正文次序、旋屏锚点、两态排版及末标隐藏通过。`);
+} finally {
+    await session?.close();
+    await browser?.close();
+    await server.close();
+}

@@ -1207,46 +1207,76 @@ function updateStoryText(text) {
 // 修改 updateStoryDisplay 函数
 // 竖屏两种视图共用同一份正文分页；画面仍使用原帧。
 let portraitSpread = null;
+function groupPortraitFrames(rows, heightBudget) {
+    const pages = [];
+    let usedHeight = 0;
+    for (const [index, row] of rows.entries()) {
+        const previous = rows[index - 1];
+        // 事件独占一页；普通正文沿用既有地点、CG 和容量边界。
+        const startsPage = !previous || row.event || previous.event ||
+            row.scene !== previous.scene || row.cg !== previous.cg ||
+            usedHeight + row.height > heightBudget;
+        if (startsPage) {
+            pages.push({ first: index, last: index });
+            usedHeight = row.height;
+        } else {
+            pages[pages.length - 1].last = index;
+            usedHeight += row.height;
+        }
+    }
+    return pages;
+}
+
 function layoutPortraitSpread(element, wrapper) {
-    if (isStoryExpanded ||
-        !document.body.classList.contains('layout-portrait') || storyPages.length < 2 ||
-        storySpeechPages.length !== storyPages.length || !slgModeData.length) return null;
+    if (isStoryExpanded || !document.body.classList.contains('layout-portrait')) return null;
+    if (storyPages.length < 2 || storySpeechPages.length !== storyPages.length || !slgModeData.length) return null;
 
     const style = getComputedStyle(element);
     const width = element.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-    const height = wrapper.clientHeight - (document.getElementById('page-indicator')?.offsetHeight || 0);
+    // 操作栏在滚动区之外。页点的位置由样式预留，只扣纸面的实际内边距。
+    const paper = getComputedStyle(wrapper);
+    const height = wrapper.clientHeight - parseFloat(paper.paddingTop) - parseFloat(paper.paddingBottom);
     if (!(width > 0 && height > 0)) return null;
     const geometry = [cgContentEnabled, width, height, style.fontFamily, style.fontSize, style.lineHeight, style.letterSpacing].join('|');
     if (portraitSpread?.source === storyPages && portraitSpread.geometry === geometry) return portraitSpread.pages;
 
-    // 只测纯文本，避免测量时重复加载图片或注册原控件。预留一行给段落间距和阅读留白。
+    // 只测纯文本，避免分页时加载图片或注册游戏控件。
     const probe = document.createElement('div');
-    Object.assign(probe.style, {position:'absolute', visibility:'hidden', pointerEvents:'none',
-        width:width+'px', fontFamily:style.fontFamily, fontSize:style.fontSize, lineHeight:style.lineHeight,
-        letterSpacing:style.letterSpacing, whiteSpace:'pre-wrap', overflowWrap:'anywhere', textIndent:'2em'});
+    Object.assign(probe.style, {
+        position: 'absolute',
+        visibility: 'hidden',
+        pointerEvents: 'none',
+        width: width + 'px',
+        fontFamily: style.fontFamily,
+        fontSize: style.fontSize,
+        lineHeight: style.lineHeight,
+        letterSpacing: style.letterSpacing,
+        whiteSpace: 'pre-wrap',
+        overflowWrap: 'anywhere',
+        textIndent: style.textIndent,
+        fontWeight: style.fontWeight,
+    });
+    const line = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.6;
+    // 按玩家当前字号尽量排满一页，末尾留半行呼吸空间，不强制固定行数。
+    const heightBudget = height - line / 2;
+    const rows = [];
     wrapper.append(probe);
-    const line = parseFloat(style.lineHeight) || parseFloat(style.fontSize)*1.6;
-    const budget = Math.min(height-line, line*8);
-    const pages = [];
-    let used = 0;
     try {
-        storySpeechPages.forEach((entry,i) => {
-            const frame = slgModeData[i], prev = slgModeData[i-1];
-            probe.textContent = entry.text.replace(/<br\s*\/?\s*>/gi,'\n');
-            const cost = probe.offsetHeight + 0.45*line;
-            // 同一画面可以容纳多段对白；事件、地点和实际展示的 CG 切换各自保留边界。
-            const eventBoundary = entry.event || storySpeechPages[i - 1]?.event;
-            const pictureChanged = galPresentation.cgKeyOf(frame) !== galPresentation.cgKeyOf(prev);
-            if (!i || eventBoundary || pictureChanged || frame?.scene !== prev?.scene || used + cost > budget) {
-                pages.push({first:i,last:i});
-                used = cost;
-            } else {
-                pages[pages.length-1].last = i;
-                used += cost;
-            }
-        });
-    } finally { probe.remove(); }
-    portraitSpread = {source:storyPages, geometry, pages};
+        for (const [index, entry] of storySpeechPages.entries()) {
+            const frame = slgModeData[index];
+            probe.textContent = entry.text.replace(/<br\s*\/?\s*>/gi, '\n');
+            rows.push({
+                height: probe.offsetHeight,
+                event: entry.event,
+                scene: frame?.scene,
+                cg: galPresentation.cgKeyOf(frame),
+            });
+        }
+    } finally {
+        probe.remove();
+    }
+    const pages = groupPortraitFrames(rows, heightBudget);
+    portraitSpread = { source: storyPages, geometry, pages };
     return pages;
 }
 function updateStoryDisplay() {
