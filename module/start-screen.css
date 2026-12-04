@@ -1,0 +1,388 @@
+/* Standalone title screen only; the shared game skin continues to own dialogs. */
+body.start-screen-no-st {
+    --start-edge-x: max(clamp(24px, 6vw, 96px), env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
+    --start-edge-y: max(clamp(24px, 6vh, 64px), env(safe-area-inset-top, 0px));
+    --start-bottom: max(clamp(24px, 6vh, 64px), env(safe-area-inset-bottom, 0px));
+    /* Pixel unit of the gold title rule; 2px keeps every step hard-edged. */
+    --start-u: 2px;
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+}
+
+body.start-screen-no-st .viewport-box,
+body.start-screen-no-st .frame {
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    min-width: 0;
+    overflow: hidden;
+}
+
+body.start-screen-no-st .frame {
+    isolation: isolate;
+    background: url('../assets/image/static/开局界面2.jpg') center center / cover no-repeat;
+}
+
+/* The title block and the menu no longer own plates, so the two corners they sit in
+   carry a soft ink shade instead; the artwork stays readable in the middle. */
+body.start-screen-no-st .frame::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background:
+        radial-gradient(78% 60% at 0% 0%, #050506B8 0%, #05050666 46%, transparent 74%),
+        radial-gradient(64% 60% at 100% 100%, #050506B8 0%, #05050666 46%, transparent 74%),
+        linear-gradient(0deg, #05050640, transparent 40%);
+}
+
+body.start-screen-no-st .start-scene {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    opacity: 0;
+    pointer-events: none;
+    overflow: hidden;
+    transition: opacity 900ms ease;
+}
+
+body.start-screen-no-st .start-scene.scene-ready { opacity: 1; }
+body.start-screen-no-st .start-scene canvas {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+
+/* Title block: brush title with the seal tucked beside it, then the gold pixel rule. */
+body.start-screen-no-st .start-brand {
+    position: absolute;
+    z-index: 1;
+    top: var(--start-edge-y);
+    left: var(--start-edge-x);
+    max-width: calc(100% - var(--start-edge-x) * 2);
+    --start-title-size: clamp(48px, 5.6vw, 84px);
+    --start-ring: 6px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 0;
+    color: var(--rouge-text);
+    background: none !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    pointer-events: none;
+}
+
+body.start-screen-no-st .start-title-row {
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+    max-width: 100%;
+}
+
+body.ui-style-pixel.start-screen-no-st .start-brand .start-title {
+    margin: 0;
+    color: #F4EFE3;
+    font-family: 'Ma Shan Zheng', 'STKaiti', 'KaiTi', serif !important;
+    font-size: var(--start-title-size);
+    font-weight: 400;
+    line-height: 1.1;
+    letter-spacing: .12em;
+    white-space: nowrap;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    /* A crisp 2px edge keeps the ivory strokes apart from the artwork, and blurred ink
+       carries the outline the rest of the way out; hard steps at the full radius only
+       left a staircase along the diagonal strokes. */
+    text-shadow:
+        calc(var(--start-ring) / 3) 0 0 #000, calc(var(--start-ring) / -3) 0 0 #000,
+        0 calc(var(--start-ring) / 3) 0 #000, 0 calc(var(--start-ring) / -3) 0 #000,
+        calc(var(--start-ring) / 3) calc(var(--start-ring) / 3) 0 #000,
+        calc(var(--start-ring) / -3) calc(var(--start-ring) / -3) 0 #000,
+        calc(var(--start-ring) / 3) calc(var(--start-ring) / -3) 0 #000,
+        calc(var(--start-ring) / -3) calc(var(--start-ring) / 3) 0 #000,
+        0 0 calc(var(--start-ring) * .45) #000,
+        0 0 calc(var(--start-ring) * .8) #000D,
+        0 0 calc(var(--start-ring) * 1.2) #0009,
+        0 calc(var(--start-ring) * .8) calc(var(--start-ring) * 1.5) #000A !important;
+}
+
+/* Author seal: cinnabar block, ivory inner rule and the name set upright in pixels.
+   It sits to the right of the title, about half its height, with its bottom edge on
+   the bottom of the brush glyphs rather than on the bottom of the line box. The height
+   follows the three upright glyphs, and the size snaps to 2px so the pixel font stays
+   crisp; browsers without round() keep the plain 12px declaration above it. */
+body.start-screen-no-st .start-author {
+    flex: 0 0 auto;
+    display: inline-block;
+    box-sizing: border-box;
+    margin: 0 0 calc(var(--start-title-size) * .17);
+    padding: 5px 9px;
+    writing-mode: vertical-rl;
+    text-orientation: upright;
+    color: #F4EFE3;
+    background-color: #8A2219;
+    border: 0 !important;
+    box-shadow:
+        inset 0 0 0 3px #8A2219,
+        inset 0 0 0 5px #F4EFE3,
+        0 0 0 1px #000,
+        2px 2px 0 #0008 !important;
+    font: 400 12px/1 var(--rouge-font);
+    font: 400 clamp(10px, round(calc(var(--start-title-size) * .15), 2px), 12px)/1 var(--rouge-font);
+    letter-spacing: 0;
+    text-align: center;
+    white-space: nowrap;
+}
+
+body.start-screen-no-st .start-author span:first-child { display: none; }
+body.start-screen-no-st .start-author span:last-child { color: inherit; letter-spacing: inherit; text-shadow: none; }
+
+/* Gold pixel rule: 2px line, cloud-hook ends and a stepped diamond in the middle. */
+body.start-screen-no-st .start-rule {
+    display: flex;
+    align-items: flex-start;
+    width: 100%;
+    height: calc(var(--start-u) * 7);
+    margin-top: clamp(6px, .8vw, 12px);
+    filter: drop-shadow(1px 0 0 #000A) drop-shadow(-1px 0 0 #000A) drop-shadow(0 1px 0 #000A) drop-shadow(0 -1px 0 #000A);
+}
+
+body.start-screen-no-st .start-rule > i {
+    display: block;
+    flex: 0 0 auto;
+    background: no-repeat center / 100% 100%;
+    image-rendering: pixelated;
+}
+
+body.start-screen-no-st .start-rule > i.start-rule-hook {
+    width: calc(var(--start-u) * 6);
+    height: calc(var(--start-u) * 4);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8' shape-rendering='crispEdges' fill='%23E3B65A'%3E%3Crect x='0' y='0' width='8' height='2'/%3E%3Crect x='0' y='2' width='2' height='2'/%3E%3Crect x='6' y='2' width='2' height='2'/%3E%3Crect x='0' y='4' width='2' height='2'/%3E%3Crect x='4' y='4' width='4' height='2'/%3E%3Crect x='0' y='6' width='2' height='2'/%3E%3Crect x='8' y='6' width='4' height='2'/%3E%3C/svg%3E");
+}
+
+body.start-screen-no-st .start-rule > i.start-rule-hook:last-child { transform: scaleX(-1); }
+
+body.start-screen-no-st .start-rule > i.start-rule-line {
+    flex: 1 1 auto;
+    height: var(--start-u);
+    margin-top: calc(var(--start-u) * 3);
+    background-image: none;
+    background-color: var(--rouge-gold);
+}
+
+body.start-screen-no-st .start-rule > i.start-rule-gem {
+    width: calc(var(--start-u) * 7);
+    height: calc(var(--start-u) * 7);
+    margin: 0 calc(var(--start-u) * 2);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14' shape-rendering='crispEdges' fill='%23E3B65A'%3E%3Crect x='6' y='0' width='2' height='2'/%3E%3Crect x='4' y='2' width='6' height='2'/%3E%3Crect x='2' y='4' width='10' height='2'/%3E%3Crect x='0' y='6' width='14' height='2'/%3E%3Crect x='2' y='8' width='10' height='2'/%3E%3Crect x='4' y='10' width='6' height='2'/%3E%3Crect x='6' y='12' width='2' height='2'/%3E%3C/svg%3E");
+}
+
+/* Menu: no panel and no heading, just the framed buttons over the artwork. */
+body.start-screen-no-st .menu {
+    position: absolute;
+    z-index: 2;
+    top: auto;
+    left: auto;
+    right: var(--start-edge-x);
+    bottom: var(--start-bottom);
+    width: clamp(220px, 22vw, 320px);
+    max-width: calc(100% - var(--start-edge-x) * 2);
+    max-height: calc(100% - var(--start-bottom) - 16px);
+    transform: none;
+    align-items: stretch;
+    gap: 10px;
+    padding: 8px;
+    background: transparent !important;
+    background-image: none !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    overscroll-behavior: contain;
+    /* Button frames, drawn as one 20px tile sliced at 8: a 1px ink hairline, the 2px
+       edge with 45-degree cut corners, and the fill inside it. */
+    --start-frame-idle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20' shape-rendering='crispEdges'%3E%3Cpath fill='%230B0B0D' d='M6.5 3H13.5L17 6.5V13.5L13.5 17H6.5L3 13.5V6.5Z'/%3E%3Cpath fill='%23000' fill-opacity='.78' fill-rule='evenodd' d='M5 0H15L20 5V15L15 20H5L0 15V5ZM5.5 1H14.5L19 5.5V14.5L14.5 19H5.5L1 14.5V5.5Z'/%3E%3Cpath fill='%23E6E1D6' fill-rule='evenodd' d='M5.5 1H14.5L19 5.5V14.5L14.5 19H5.5L1 14.5V5.5ZM6.5 3H13.5L17 6.5V13.5L13.5 17H6.5L3 13.5V6.5Z'/%3E%3C/svg%3E");
+    --start-frame-hover: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20' shape-rendering='crispEdges'%3E%3Cpath fill='%23221B0C' d='M6.5 3H13.5L17 6.5V13.5L13.5 17H6.5L3 13.5V6.5Z'/%3E%3Cpath fill='%23000' fill-opacity='.78' fill-rule='evenodd' d='M5 0H15L20 5V15L15 20H5L0 15V5ZM5.5 1H14.5L19 5.5V14.5L14.5 19H5.5L1 14.5V5.5Z'/%3E%3Cpath fill='%23E3B65A' fill-rule='evenodd' d='M5.5 1H14.5L19 5.5V14.5L14.5 19H5.5L1 14.5V5.5ZM6.5 3H13.5L17 6.5V13.5L13.5 17H6.5L3 13.5V6.5Z'/%3E%3C/svg%3E");
+    --start-frame-selected: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20' shape-rendering='crispEdges'%3E%3Cpath fill='%238A2219' d='M6.5 3H13.5L17 6.5V13.5L13.5 17H6.5L3 13.5V6.5Z'/%3E%3Cpath fill='%23000' fill-opacity='.78' fill-rule='evenodd' d='M5 0H15L20 5V15L15 20H5L0 15V5ZM5.5 1H14.5L19 5.5V14.5L14.5 19H5.5L1 14.5V5.5Z'/%3E%3Cpath fill='%23E3B65A' fill-rule='evenodd' d='M5.5 1H14.5L19 5.5V14.5L14.5 19H5.5L1 14.5V5.5ZM6.5 3H13.5L17 6.5V13.5L13.5 17H6.5L3 13.5V6.5Z'/%3E%3C/svg%3E");
+    --start-frame-selected-hover: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20' shape-rendering='crispEdges'%3E%3Cpath fill='%23A8301F' d='M6.5 3H13.5L17 6.5V13.5L13.5 17H6.5L3 13.5V6.5Z'/%3E%3Cpath fill='%23000' fill-opacity='.78' fill-rule='evenodd' d='M5 0H15L20 5V15L15 20H5L0 15V5ZM5.5 1H14.5L19 5.5V14.5L14.5 19H5.5L1 14.5V5.5Z'/%3E%3Cpath fill='%23F4EFE3' fill-rule='evenodd' d='M5.5 1H14.5L19 5.5V14.5L14.5 19H5.5L1 14.5V5.5ZM6.5 3H13.5L17 6.5V13.5L13.5 17H6.5L3 13.5V6.5Z'/%3E%3C/svg%3E");
+    --start-frame-pressed: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20' shape-rendering='crispEdges'%3E%3Cpath fill='%23F4EFE3' d='M6.5 3H13.5L17 6.5V13.5L13.5 17H6.5L3 13.5V6.5Z'/%3E%3Cpath fill='%23000' fill-opacity='.78' fill-rule='evenodd' d='M5 0H15L20 5V15L15 20H5L0 15V5ZM5.5 1H14.5L19 5.5V14.5L14.5 19H5.5L1 14.5V5.5Z'/%3E%3Cpath fill='%23F4EFE3' fill-rule='evenodd' d='M5.5 1H14.5L19 5.5V14.5L14.5 19H5.5L1 14.5V5.5ZM6.5 3H13.5L17 6.5V13.5L13.5 17H6.5L3 13.5V6.5Z'/%3E%3C/svg%3E");
+    /* Second hairline for the selected entry: the reference draws its focus ring 2px
+       wide, 4px outside the button, with the same cut corners. */
+    --start-ring-frame: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20' shape-rendering='crispEdges'%3E%3Cpath fill='%23E3B65A' fill-rule='evenodd' d='M4.5 0H15.5L20 4.5V15.5L15.5 20H4.5L0 15.5V4.5ZM5.33 2H14.67L18 5.33V14.67L14.67 18H5.33L2 14.67V5.33Z'/%3E%3C/svg%3E");
+}
+
+body.start-screen-no-st .menu::before { display: none !important; content: none !important; }
+
+/* game-styles-rouge.css claims .menu through an :is() list that also holds an id, so the
+   panel has to be cleared with an id of our own to win the cascade. */
+body.start-screen-no-st #start-menu {
+    background: transparent !important;
+    background-image: none !important;
+    border: 0 !important;
+    box-shadow: none !important;
+}
+
+/* Buttons follow the reference frame: solid ink fill, 2px edge with cut corners, and the
+   current entry in solid cinnabar with a gold edge. */
+body.start-screen-no-st #start-menu .menu-btn {
+    --start-frame: var(--start-frame-idle);
+    position: relative;
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    width: auto;
+    height: auto;
+    min-width: 0;
+    min-height: 52px;
+    padding: 2px 12px;
+    color: #F4EFE3 !important;
+    background: transparent !important;
+    background-image: none !important;
+    border: 8px solid transparent !important;
+    border-image: var(--start-frame) 8 fill / 8px / 0 stretch !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    font: 400 20px/1.35 var(--rouge-font) !important;
+    letter-spacing: .12em;
+    text-align: center;
+    text-shadow: none !important;
+    /* The outer ring of the selected entry has to reach past the button box. */
+    overflow: visible !important;
+    /* The page-level hover rule scales and brightens the button, which resamples the
+       2px frame and lets the fill bleed past the edge. */
+    transform: none !important;
+    filter: none !important;
+    cursor: pointer;
+    transition: color 140ms ease;
+}
+
+body.start-screen-no-st #start-menu .menu-btn::before,
+body.start-screen-no-st #start-menu .menu-btn::after { display: none !important; content: none !important; }
+
+/* Outer gold hairline of the selected entry, drawn 5px outside the button so the two
+   gold lines keep a dark seam between them. It doubles as the keyboard focus ring. */
+body.start-screen-no-st #start-menu .menu-btn::after {
+    content: '' !important;
+    display: block !important;
+    position: absolute;
+    top: -5px;
+    right: -5px;
+    bottom: -5px;
+    left: -5px;
+    width: auto;
+    height: auto;
+    z-index: 1;
+    pointer-events: none;
+    opacity: 0;
+    background: none !important;
+    border: 8px solid transparent !important;
+    border-image: var(--start-ring-frame) 8 / 8px / 0 stretch !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    transform: none !important;
+    filter: none !important;
+    transition: opacity 140ms ease;
+}
+
+body.start-screen-no-st #start-menu .menu-btn[aria-selected="true"]::after,
+body.start-screen-no-st #start-menu .menu-btn:focus-visible::after { opacity: 1; }
+
+body.start-screen-no-st #start-menu .menu-btn:hover,
+body.start-screen-no-st #start-menu .menu-btn:focus-visible {
+    --start-frame: var(--start-frame-hover);
+    color: #FFFFFF !important;
+}
+
+body.start-screen-no-st #start-menu .menu-btn[aria-selected="true"] {
+    --start-frame: var(--start-frame-selected);
+    color: #E3B65A !important;
+}
+
+body.start-screen-no-st #start-menu .menu-btn[aria-selected="true"]:hover,
+body.start-screen-no-st #start-menu .menu-btn[aria-selected="true"]:focus-visible {
+    --start-frame: var(--start-frame-selected-hover);
+    color: #FFFFFF !important;
+}
+
+body.start-screen-no-st #start-menu .menu-btn:active,
+body.start-screen-no-st #start-menu .menu-btn[aria-selected="true"]:active {
+    --start-frame: var(--start-frame-pressed);
+    color: #050506 !important;
+}
+
+body.start-screen-no-st #start-menu .menu-btn:focus-visible { outline: none !important; }
+
+/* Dialogs retain their existing opening and scrolling behavior above the title. */
+body.start-screen-no-st #new-journey-modal { z-index: 3; }
+
+@media (orientation: landscape) and (min-width: 768px) {
+    body.start-screen-no-st #start-menu .menu-btn { min-height: 56px; font-size: 24px !important; }
+}
+
+@media (min-width: 1800px) and (min-height: 900px) {
+    body.start-screen-no-st { --start-u: 3px; }
+}
+
+/* Phones held upright: the title takes the width it deserves and the buttons step back. */
+@media (orientation: portrait) {
+    body.start-screen-no-st {
+        --start-edge-x: max(16px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
+        --start-edge-y: max(clamp(28px, 7vh, 72px), env(safe-area-inset-top, 0px));
+        --start-bottom: max(clamp(20px, 4vh, 42px), env(safe-area-inset-bottom, 0px));
+    }
+    body.start-screen-no-st .start-brand {
+        left: 50%;
+        width: max-content;
+        transform: translateX(-50%);
+        --start-title-size: clamp(40px, 13vw, 58px);
+        --start-ring: 5px;
+    }
+    body.ui-style-pixel.start-screen-no-st .start-brand .start-title { letter-spacing: .08em; }
+    body.start-screen-no-st .start-author { font: 400 10px/1 var(--rouge-font); }
+    body.start-screen-no-st .menu {
+        left: 50%;
+        right: auto;
+        width: min(248px, calc(100% - 48px));
+        transform: translateX(-50%);
+        gap: 8px;
+        padding: 6px;
+    }
+    body.start-screen-no-st #start-menu .menu-btn { min-height: 44px; padding: 0 8px; font-size: 18px !important; }
+}
+
+@media (orientation: portrait) and (max-height: 650px) {
+    body.start-screen-no-st { --start-edge-y: max(20px, env(safe-area-inset-top, 0px)); --start-bottom: max(16px, env(safe-area-inset-bottom, 0px)); }
+    body.start-screen-no-st .start-brand { --start-title-size: clamp(40px, 12.4vw, 48px); --start-ring: 4px; }
+    body.start-screen-no-st .menu { width: min(220px, calc(100% - 40px)); gap: 6px; }
+    body.start-screen-no-st #start-menu .menu-btn { font-size: 16px !important; }
+}
+
+/* A phone held sideways needs two distinct columns and full touch targets. */
+@media (orientation: landscape) and (max-height: 520px) {
+    body.start-screen-no-st {
+        --start-edge-x: max(clamp(18px, 4vw, 48px), env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
+        --start-edge-y: max(22px, env(safe-area-inset-top, 0px));
+        --start-bottom: max(16px, env(safe-area-inset-bottom, 0px));
+    }
+    body.start-screen-no-st .start-brand { --start-title-size: clamp(24px, 5.4vw, 46px); --start-ring: 3px; max-width: 52%; }
+    body.start-screen-no-st .start-author { font: 400 10px/1 var(--rouge-font); }
+    body.start-screen-no-st .menu { width: clamp(200px, 26vw, 260px); max-width: 43%; gap: 6px; padding: 6px; }
+    body.start-screen-no-st #start-menu .menu-btn { min-height: 44px; padding: 0 8px; font-size: 16px !important; }
+}
+
+@media (orientation: landscape) and (max-height: 290px) {
+    body.start-screen-no-st { --start-edge-y: max(12px, env(safe-area-inset-top, 0px)); --start-bottom: max(10px, env(safe-area-inset-bottom, 0px)); }
+    body.start-screen-no-st .start-brand { --start-title-size: 26px; --start-ring: 3px; }
+    body.start-screen-no-st .start-author { font: 400 8px/1 var(--rouge-font); padding: 4px 7px; }
+    body.start-screen-no-st .menu { gap: 4px; padding: 4px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    body.start-screen-no-st .start-scene { transition: none; }
+    body.start-screen-no-st #start-menu .menu-btn { transition: none; }
+}

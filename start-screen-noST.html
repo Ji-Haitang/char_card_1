@@ -39,7 +39,7 @@
             pointer-events: none;
         }
 
-        /* 外层占位容器：全屏，黑色背景充当超宽时的黑边 */
+        /* 全屏背景：3D 就绪前保留静态门派图。 */
         .viewport-box {
             width: 100vw;
             height: 100vh;
@@ -52,11 +52,11 @@
             justify-content: center;
         }
 
-        /* 中央框体：宽高比超过1.46:1时加黑边，不再继续裁剪图片 */
+        /* 中央框体始终铺满视窗。 */
         .frame {
             position: relative;
             width: 100%;
-            max-width: calc(1.46 * 100vh);
+            max-width: none;
             height: 100%;
             aspect-ratio: auto;
             display: flex;
@@ -65,16 +65,7 @@
             border: none;
             box-shadow: none;
             backdrop-filter: none;
-            /* 横屏：以距top约30%为中线裁剪 */
-            background: url('assets/image/static/开局界面.jpg') center 30% / cover no-repeat;
-        }
-
-        /* 竖屏（手机端）：居中裁剪，正常显示纵图 */
-        @media (orientation: portrait) {
-            .frame {
-                background-position: center center;
-                max-width: 100vw;
-            }
+            background: url('assets/image/static/开局界面2.jpg') center center / cover no-repeat;
         }
 
         /* 确保 .frame 高度始终填满，aspect-ratio 不干扰 */
@@ -470,13 +461,22 @@
     <!-- 后续交互逻辑可在此处添加脚本 -->
     <link rel="stylesheet" href="secondary-pages-responsive.css">
     <link rel="stylesheet" href="module/game-styles-rouge.css?v=20261203-pixel">
+    <link rel="stylesheet" href="module/start-screen.css?v=20261204-title-pixel3">
 </head>
-<body class="ui-style-pixel" data-responsive-page="start">
+<body class="ui-style-pixel start-screen-no-st" data-responsive-page="start">
     <div class="backdrop"></div>
     <audio id="bgm" src="bgm/主界面.mp3" autoplay loop preload="auto" crossorigin="anonymous" playsinline></audio>
     <div class="viewport-box">
     <main class="frame" role="application" aria-label="开局界面">
-        <nav class="menu" aria-label="主菜单">
+        <div id="start-scene" class="start-scene" aria-hidden="true"></div>
+        <header class="start-brand">
+            <div class="start-title-row">
+                <h1 class="start-title" id="start-title">瀚海归义录</h1>
+                <p class="start-author"><span>——by</span><span>姬海棠</span></p>
+            </div>
+            <div class="start-rule" aria-hidden="true"><i class="start-rule-hook"></i><i class="start-rule-line"></i><i class="start-rule-gem"></i><i class="start-rule-line"></i><i class="start-rule-hook"></i></div>
+        </header>
+        <nav class="menu" id="start-menu" aria-label="主菜单">
             <button class="menu-btn" type="button" data-action="new" aria-selected="true">江湖新篇</button>
             <button class="menu-btn" type="button" data-action="load">重续前缘</button>
             <button class="menu-btn" type="button" data-action="difficulty">武林快报</button>
@@ -1253,6 +1253,7 @@
     })();
     </script>
     <script src="module/button-sfx.js"></script>
+    <script type="module" src="assets/start-screen3d/entry.mjs?v=20261204"></script>
 </body>
 </html>
 

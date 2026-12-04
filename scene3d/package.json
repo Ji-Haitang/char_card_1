@@ -11,6 +11,7 @@
     "test:browser": "node scripts/run-browser.mjs",
     "import-assets": "node scripts/import-assets.mjs",
     "build": "node scripts/build.mjs",
+    "build:start-screen": "node scripts/build-start-screen.mjs",
     "publish:assets": "node scripts/publish-assets.mjs",
     "verify:web": "node scripts/verify-web.mjs",
     "prepare:apk": "node scripts/prepare-apk.mjs",
