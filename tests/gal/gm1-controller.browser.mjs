@@ -45,7 +45,9 @@ try {
   for (const width of [1280, 390]) {
     const payload = await json(path.join(fixturesRoot, 'saves/gal.json'));
     payload.gameData.companionNPC = ['H', 'I'];
-    payload.uiConversation[0].content = '甲。|街道|09:00|雨烛:微笑|none\n乙。|街道|09:30|安慕:平静|none\n丙。|街道|10:00|安慕:微笑|none';
+    // 该用例验证逐页动画；各宽度均用长帧超过纸面预算，避免被正常的合页规则合为一页。
+    const filler = '公开长段占位，确保本帧独立翻页。'.repeat(60);
+    payload.uiConversation[0].content = `甲。${filler}|街道|09:00|雨烛:微笑|none\n乙。${filler}|街道|09:30|安慕:平静|none\n丙。${filler}|街道|10:00|安慕:微笑|none`;
     const session = await newGameContext(browser, server, {
       payload, channel: `gm1-turn-${width}`, scene3dPreferences: { enabled: false },
       viewport: { width, height: 900, deviceScaleFactor: 1 },
@@ -53,7 +55,7 @@ try {
     try {
       const page = session.page;
       await startGame(session, server);
-      await page.evaluate(() => closeModal());
+      await page.evaluate(() => { closeModal(); applyLayoutMode(0); });
       assert.equal(await page.evaluate(() => GameMode), 1);
       assert.equal(await page.evaluate(() => GameSceneBridge.getDiagnostics().preferences.enabled), false);
       assert.equal(await page.evaluate(() => window.__lastValidSlgIndex), 0);

@@ -3464,7 +3464,13 @@ async function autoSave() {
         }).sort(function(a, b) { return a.createdAt - b.createdAt; });
 
         while (autoSlots.length > AUTO_SAVE_MAX) {
-            storageService.deleteSave(autoSlots[0].id);
+            try {
+                await storageService.deleteSave(autoSlots[0].id);
+            } catch (error) {
+                console.error('[AutoSave] 旧自动存档清理失败:', error);
+                showModal('新自动存档已保存，但旧自动存档清理失败。旧档已保留，可稍后重试删除。');
+                return;
+            }
             autoSlots.shift();
         }
         console.log('[AutoSave] 自动存档完成: ' + saveName + '，当前自动存档数: ' + Math.min(autoSlots.length, AUTO_SAVE_MAX));
@@ -3829,10 +3835,14 @@ function loadSaveSlot(saveId) {
 }
 
 function deleteSaveSlot(saveId) {
-    showConfirmModal('确认删除', '确定要删除这个存档吗？此操作不可撤销。', function() {
-        storageService.deleteSave(saveId);
-        closeSaveListModal();
-        showSaveListModal();
+    showConfirmModal('确认删除', '确定要删除这个存档吗？此操作不可撤销。', async function() {
+        try {
+            await storageService.deleteSave(saveId);
+            closeSaveListModal();
+            showSaveListModal();
+        } catch (error) {
+            showModal('存档删除失败，原存档已保留。请重试，或先导出备份。');
+        }
     });
 }
 

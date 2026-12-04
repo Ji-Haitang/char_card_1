@@ -15,8 +15,30 @@ var summaryRunner = (function() {
     var _abortController = null; // 当前飞行中的 LLM 请求取消句柄
     // 失败次数只属于本次运行中的对应周；轮转、其他周完成都不改变它。
     var failuresByWeek = new Map();
+    var failureNotified = false; // 整个自动重试批次只提示首次异常，耗尽时沿用关闭提示。
     var scheduledTimer = null;
     var _FAIL_LIMIT = 5;
+
+    function modalText(value) {
+        // showModal 使用 innerHTML；上游诊断只能作为文本显示。
+        return String(value || '未知错误').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function failureMessage(error) {
+        return String(error && error.message || (typeof error === 'string' && error) || '未知错误');
+    }
+
+    function notifyRetry(error) {
+        if (failureNotified) return;
+        var message = '后台「每周总结」请求失败，已保留待办原文，将自动重试；同一周连续失败 ' + _FAIL_LIMIT + ' 次后会暂停该功能并再次提醒。\n\n失败原因：' + failureMessage(error);
+        if (typeof showModal === 'function') {
+            showModal(modalText(message).replace(/\n/g, '<br>'));
+            failureNotified = true;
+        } else if (typeof alert === 'function') {
+            alert(message);
+            failureNotified = true;
+        }
+    }
 
     // =========================================================================
     // System Prompt
@@ -49,13 +71,19 @@ var summaryRunner = (function() {
     function scheduleNext(delay) {
         if (weeklyDisabled()) {
             failuresByWeek.clear();
+            failureNotified = false;
             return;
         }
-        if (isRunning() || !storageService.peekSummaryBuff()) return;
+        if (isRunning()) return;
+        if (!storageService.peekSummaryBuff()) {
+            failureNotified = false;
+            return;
+        }
         scheduledTimer = setTimeout(function () {
             scheduledTimer = null;
             if (weeklyDisabled()) {
                 failuresByWeek.clear();
+                failureNotified = false;
                 return;
             }
             // 等待期间可能换档或撤销，发请求时才取当前队首。
@@ -197,27 +225,24 @@ var summaryRunner = (function() {
             console.log('[SummaryRunner] ✓ 周总结替换成功，已出队 buff, markWeek=' + buff.targetMarkWeek);
 
         } catch (e) {
-            // 已取消的旧请求晚到时，不释放新存档正在使用的运行状态。
+            // 只以本次 signal 判定主动取消；上游也可能用 AbortError 报告非主动断流。
+            // 已取消的旧请求晚到时，不释放新存档正在使用的运行状态，也不提示或重试。
             if (_signal.aborted) return;
             _abortController = null;
-            // 若是被主动取消（点击重生成），不重试，直接退出
-            if (e.name === 'AbortError') {
-                console.log('[SummaryRunner] runSummary 已被主动取消，不重试 markWeek=' + buff.targetMarkWeek);
-                _running = false;
-                return;
-            }
             _running = false;
             var failures = (failuresByWeek.get(buff.targetMarkWeek) || 0) + 1;
             failuresByWeek.set(buff.targetMarkWeek, failures);
             if (failures >= _FAIL_LIMIT) {
                 // 沿用整项关闭的约定：保留每周原文，玩家重新开启后有完整的重试机会。
                 failuresByWeek.clear();
+                failureNotified = false;
                 if (typeof autoDisableSummarySwitch === 'function') {
-                    autoDisableSummarySwitch('weekly', e.message, _FAIL_LIMIT);
+                    autoDisableSummarySwitch('weekly', modalText(failureMessage(e)), _FAIL_LIMIT);
                 }
                 return;
             }
-            console.warn('[SummaryRunner] 周总结失败，稍后重试', buff.targetMarkWeek, failures, e.message);
+            notifyRetry(e);
+            console.warn('[SummaryRunner] 周总结失败，稍后重试', buff.targetMarkWeek, failures, failureMessage(e));
             // 方案A：失败时将本条 buff 轮转至队尾，避免队头阻塞后续周。
             // 轮转按 targetMarkWeek 精确定位，替换 runTurn 也按 targetMarkWeek 匹配，与队列顺序无关，不会错位。
             if (storageService.rotateSummaryBuff) {
@@ -239,6 +264,7 @@ var summaryRunner = (function() {
      */
     function cancel() {
         failuresByWeek.clear();
+        failureNotified = false;
         if (scheduledTimer !== null) {
             clearTimeout(scheduledTimer);
             scheduledTimer = null;

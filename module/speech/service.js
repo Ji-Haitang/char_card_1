@@ -275,8 +275,23 @@ var speechService = (function () {
                 result.push({ unitId: unit.id, speakerId: unit.speakerId });
                 if (options.onProgress) options.onProgress(result.length, units.length);
             }
+            // 最后一次进度回调也可能停止本轮；取消后不再显示部分失败汇总。
+            check();
             if (options.partialRound && !result.length && unavailable.length && firstError)
-                throw firstError;
+                throw firstError; // 全部失败由整轮既有的重试／无声继续决策弹窗处理。
+            if (options.partialRound && unavailable.length) {
+                // 按本次准备汇总一次，不能逐片弹窗，也不能把部分就绪当作完全成功。
+                var notice = '本轮配音未全部完成（已准备 ' + result.length + '/' + units.length + ' 个片段）。';
+                if (badVoices.size)
+                    notice += '\n有 ' + badVoices.size + ' 条声线不存在，已跳过这些声线的未缓存对白，请在语音配置中检查绑定。';
+                if (halted)
+                    notice += '\n语音服务请求失败，已停止其余未缓存片段的合成，请检查服务配置或网络后再试。';
+                notice += '\n已准备成功的录音已保留，其余对白本轮无录音。';
+                if (firstError) notice += '\n首次失败原因：' + firstError.message;
+                if (typeof showModal === 'function')
+                    showModal(notice.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>'));
+                else if (typeof alert === 'function') alert(notice);
+            }
             return { disabled: false, clips: result, unavailable };
         } finally {
             if (options.signal) options.signal.removeEventListener('abort', abort);

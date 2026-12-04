@@ -1,7 +1,7 @@
 /**
  * storage-service.js - 存储服务（Write-Through Cache + IndexedDB 后端）
  *
- * Phase 2.2：内存缓存 + IndexedDB 持久化，对外同步 API 不变。
+ * Phase 2.2：内存缓存 + IndexedDB 持久化；读取保持同步，存档增删返回提交后的 Promise。
  * 启动时需 await storageService.init() 加载缓存。
  * IDB 不可用时自动降级到纯 localStorage。
  *
@@ -1179,11 +1179,38 @@ var storageService = (function() {
         return _cache[KEY_SAVE_INDEX] || [];
     }
 
-    function _setSaveIndex(index) {
+    // 增删共用提交队列：持久化和缓存发布保持调用顺序，失败不会阻塞后续操作。
+    var saveMutationQueue = Promise.resolve();
+    function queueSaveMutation(mutate) {
+        var pending = saveMutationQueue.then(async function() {
+            await init();
+            return mutate();
+        });
+        saveMutationQueue = pending.catch(function() {});
+        return pending;
+    }
+
+    function knownCachedSaveIds() {
+        return _getSaveIndex().filter(function(entry) { return !!_cache[entry.id]; })
+            .map(function(entry) { return entry.id; });
+    }
+
+    function publishSaveIndex(index, records) {
+        var indexedIds = new Set(index.map(function(entry) { return entry.id; }));
+        _getSaveIndex().forEach(function(entry) {
+            if (!indexedIds.has(entry.id)) delete _cache[entry.id];
+        });
+        (records || []).forEach(function(record) {
+            if (record && record.id && record.value) _cache[record.id] = record.value;
+        });
         _cache[KEY_SAVE_INDEX] = index;
-        _idbPut(KEY_SAVE_INDEX, index);
-        // 同时维护 localStorage 兼容格式（只存索引元数据，不存完整存档）
-        _lsSet(LS_SAVES + '_index', index);
+    }
+
+    function loadFallbackSaveRecords() {
+        return JSON.parse(localStorage.getItem(LS_SAVES) || '[]').map(function(save, i) {
+            // 旧格式可能无 id，首次变更时固定它，删除前面的槽不会改变其他槽的身份。
+            return save.id ? save : Object.assign({}, save, { id: 'save_' + i });
+        });
     }
 
     function listSaves() {
@@ -1275,14 +1302,27 @@ var storageService = (function() {
     }
 
     function deleteSave(saveId) {
-        delete _cache[saveId];
-        _idbRemove(saveId);
-
-        var index = _getSaveIndex().filter(function(s) { return s.id !== saveId; });
-        _setSaveIndex(index);
-
-        _syncSavesToLocalStorage();
-        console.log('[Storage] 存档删除: ' + saveId);
+        return queueSaveMutation(async function() {
+            let committed;
+            try {
+                if (_idbAvailable) {
+                    committed = await idbStorage.removeIndexedRecord(KEY_SAVE_INDEX, saveId, knownCachedSaveIds());
+                } else {
+                    const saves = loadFallbackSaveRecords().filter(save => save.id !== saveId);
+                    localStorage.setItem(LS_SAVES, JSON.stringify(saves));
+                    committed = {
+                        index: saves.map(save => _saveIndexEntry(save.id, save)),
+                        records: saves.map(save => ({ id: save.id, value: save }))
+                    };
+                }
+            } catch (error) {
+                console.error('[Storage] 存档删除失败：', _errorCode(error));
+                throw new Error('存档未删除。请重试，或先导出备份。');
+            }
+            // 失败时保留原缓存；提交后补齐其他标签页新增的正文，并移除已删除项。
+            publishSaveIndex(committed.index, committed.records);
+            console.log('[Storage] 存档删除: ' + saveId);
+        });
     }
 
     // 只登记可重新打开的存档。活动对话、向量和事件由读档入口在登记成功后恢复。
@@ -1295,40 +1335,32 @@ var storageService = (function() {
         return persistNewSave(record);
     }
 
-    async function persistNewSave(record) {
-        await init();
-        const id = 'save_' + Date.now() + '_' + crypto.getRandomValues(new Uint32Array(2)).join('_');
-        record.id = id;
-        const entry = _saveIndexEntry(id, record);
-        let index;
-        try {
-            if (_idbAvailable) {
-                index = await idbStorage.appendIndexedRecord(KEY_SAVE_INDEX, entry, record);
-            } else {
-                // 降级格式本身就是完整存档数组，单次替换成功即可在刷新后重建目录。
-                const saves = JSON.parse(localStorage.getItem(LS_SAVES) || '[]');
-                saves.push(record);
-                localStorage.setItem(LS_SAVES, JSON.stringify(saves));
-                index = saves.map((save, i) => _saveIndexEntry(save.id || 'save_' + i, save));
+    function persistNewSave(record) {
+        return queueSaveMutation(async function() {
+            const id = 'save_' + Date.now() + '_' + crypto.getRandomValues(new Uint32Array(2)).join('_');
+            record.id = id;
+            const entry = _saveIndexEntry(id, record);
+            let committed;
+            try {
+                if (_idbAvailable) {
+                    committed = await idbStorage.appendIndexedRecord(KEY_SAVE_INDEX, entry, record, knownCachedSaveIds());
+                } else {
+                    // 降级格式本身就是完整存档数组，单次替换成功即可在刷新后重建目录。
+                    const saves = loadFallbackSaveRecords();
+                    saves.push(record);
+                    localStorage.setItem(LS_SAVES, JSON.stringify(saves));
+                    committed = {
+                        index: saves.map(save => _saveIndexEntry(save.id, save)),
+                        records: saves.map(save => ({ id: save.id, value: save }))
+                    };
+                }
+            } catch (error) {
+                console.error('[Storage] 存档写入失败：', _errorCode(error));
+                throw new Error('存档未写入。请检查可用空间后重试，或导出备份。');
             }
-        } catch (error) {
-            console.error('[Storage] 存档写入失败：', _errorCode(error));
-            throw new Error('存档未写入。请检查可用空间后重试，或导出备份。');
-        }
-        _cache[id] = record;
-        _cache[KEY_SAVE_INDEX] = index;
-        return id;
-    }
-
-    /** 将存档同步到 localStorage（兼容降级） */
-    function _syncSavesToLocalStorage() {
-        var index = _getSaveIndex();
-        var saves = [];
-        for (var i = 0; i < index.length; i++) {
-            var payload = _cache[index[i].id];
-            if (payload) saves.push(payload);
-        }
-        _lsSet(LS_SAVES, saves);
+            publishSaveIndex(committed.index, committed.records);
+            return id;
+        });
     }
 
     // --- 导入导出 ---

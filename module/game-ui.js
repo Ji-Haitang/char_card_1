@@ -292,6 +292,9 @@ const galPresentation = (() => {
         } catch (e) { return false; }
     }
     const frames = () => (typeof slgModeData !== 'undefined' && Array.isArray(slgModeData)) ? slgModeData : [];
+    function frameForDisplay(i) {
+        return (typeof portraitFrameForPage === 'function' && portraitFrameForPage(i)) || frames()[i];
+    }
     const viewportEl = () => { const d = doc(); return d ? d.getElementById('main-viewport') : null; };
     const assetUrl = p => (typeof _assetUrl === 'function') ? _assetUrl(p) : p;
 
@@ -302,6 +305,8 @@ const galPresentation = (() => {
     // 双人站位记忆（最近一次双人帧的左→右 NPC 序）：相邻双人帧还是同两人（仅主次互换）时沿用旧站位，
     // 避免 AB/BA 左右来回对调；渲染任一双人帧即刷新；enter/exit 清空，GM1 直接 renderLayers 时靠集合比对自校正
     let lastPairOrder = null;
+    let displayedFrame = null; // 原游标不变时，合页重排/CG 开关也可能要求重绘。
+    let pendingGoto = 0;
     let chain = Promise.resolve();
     let slgSession = null; // GM1 当前已显示帧与排队换帧的所有权；新文本/清层/reset 后旧任务失效
 
@@ -331,7 +336,7 @@ const galPresentation = (() => {
             mapLocation: (typeof mapLocation !== 'undefined' && mapLocation) || '',
             cgEnabled: (typeof cgContentEnabled !== 'undefined') && !!cgContentEnabled,
             cgVariant: (typeof randIdx !== 'undefined') ? randIdx : undefined,
-            frames: list, frameIndex: frame ? list.indexOf(frame) : -1,
+            frames: list, frameIndex: Number.isInteger(frame?.portraitFrameIndex) ? frame.portraitFrameIndex : (frame ? list.indexOf(frame) : -1),
         };
     }
     function contextFor(mode, frame, frozen) {
@@ -422,12 +427,17 @@ const galPresentation = (() => {
         }
 
         // 2) NPC 表情图层：1 人居中；2 人 .slg-cast-left / .slg-cast-right。
-        //    冻结帧按 anchor 排位（阅卷可随机跳段，站位必须可重算）；
-        //    原演出帧沿用站位记忆：与上一双人帧同两人仅主次互换时不左右对调；焦点/CG 仍认 cast[0]，不受站位影响。
+        //    竖屏合页使用按页重算的左右序；冻结帧使用 anchor；其他原帧沿用站位记忆。
+        //    焦点/CG 始终认 cast[0]，视觉左右独立于焦点。
         const members = castOf(frame);
         let displayMembers = members;
         const anchored = members.length > 0 && members.every(m => m.anchor !== null);
-        if (anchored) {
+        const portraitOrder = frame.portraitCastOrder;
+        const hasPortraitOrder = Array.isArray(portraitOrder) && portraitOrder.length === members.length &&
+            members.every(m => portraitOrder.includes(m.npc));
+        if (hasPortraitOrder) {
+            displayMembers = portraitOrder.map(npc => members.find(m => m.npc === npc));
+        } else if (anchored) {
             displayMembers = members.slice().sort((a, b) => a.anchor - b.anchor);
         } else if (members.length === 2) {
             const samePair = lastPairOrder && members.every(m => lastPairOrder.indexOf(m.npc) >= 0);
@@ -439,7 +449,7 @@ const galPresentation = (() => {
             emotionLayer.className = 'slg-layer slg-emotion-layer';
             if (members.length === 2) emotionLayer.classList.add(i === 0 ? 'slg-cast-left' : 'slg-cast-right');
             if (/^特殊CG\d+$/.test(m.emotion)) emotionLayer.classList.add('slg-emotion-special-cg');
-            if (anchored) emotionLayer.style.left = m.anchor + '%';
+            if (anchored && !hasPortraitOrder) emotionLayer.style.left = m.anchor + '%';
             if (opts.allowEnamor && m.emotion === '发情' && typeof enamor !== 'undefined' && enamor === 0) enamor = 1;
             // 像素皮肤走像素目录；「特殊CGn」在像素目录不存在，照走 portraitFallback 回退常规立绘，与现状一致。
             const base = (opts.portraitFallback && typeof npcPortraits !== 'undefined' && npcPortraits && npcPortraits[m.id]) ? npcPortraits[m.id] : null;
@@ -524,7 +534,8 @@ const galPresentation = (() => {
         if (!vp || !list.length) return false;
         index = clamp(i);
         clearLayers(vp);
-        renderLayers(vp, list[index], {
+        displayedFrame = frameForDisplay(index);
+        renderLayers(vp, displayedFrame, {
             mask: true, allowEnamor: false, recordLastValid: false, mode: 0, portraitFallback: true,
             onMaskClick: () => { exit({ reason: 'stage-click', curtain: true }); },
         });
@@ -546,7 +557,7 @@ const galPresentation = (() => {
         const myGen = ++gen;
         setPresenting(true);
         syncOver3dTurn();
-        const frame = list[target];
+        const frame = frameForDisplay(target);
         const curtain = !!opts.curtain;
         const b = bridge();
         galLog('enter', { source: opts.source, target, frames: list.length, curtain, bridgeTurn: !!(b && typeof b.hasPendingApply === 'function' && b.hasPendingApply()) });
@@ -604,10 +615,12 @@ const galPresentation = (() => {
         if (!vp || !list.length) return false;
         opts = opts || {};
         const target = clamp(i);
+        const targetFrame = frameForDisplay(target);
         function paintSlg(session) {
             removeLayers(vp);
             session.index = target;
-            session.layer = renderLayers(vp, list[target], opts);
+            session.frame = targetFrame;
+            session.layer = renderLayers(vp, session.frame, opts);
             try { window.__lastValidSlgIndex = target; } catch (e) {}
         }
         if (!slgSession || slgSession.viewport !== vp || slgSession.list !== list ||
@@ -619,7 +632,7 @@ const galPresentation = (() => {
         }
         const session = slgSession;
         if (target === session.index && !session.pending) { paintSlg(session); return true; }
-        const valid = () => slgSession === session && frames() === list &&
+        const valid = () => slgSession === session && frames() === list && frameForDisplay(target) === targetFrame &&
             (typeof GameMode === 'undefined' || GameMode === 1) &&
             !(typeof isStoryExpanded !== 'undefined' && isStoryExpanded) &&
             vp.querySelector('.slg-layer-container') === session.layer;
@@ -629,8 +642,9 @@ const galPresentation = (() => {
                 if (!valid()) return false;
                 // 同页只合并翻页动画，仍重绘以应用揭纸期间变更的 CG 等显示设置。
                 if (target === session.index) { paintSlg(session); return true; }
-                const curtain = needsGotoCurtain(list[session.index], list[target], has(opts.mode) ? opts.mode : 1);
-                if (curtain) await playCurtain(true, `第${cnNumber(target + 1)}回`, curtainDetail(list[target]));
+                const frame = frameForDisplay(target);
+                const curtain = needsGotoCurtain(session.frame, frame, has(opts.mode) ? opts.mode : 1);
+                if (curtain) await playCurtain(true, `第${cnNumber(target + 1)}回`, curtainDetail(frame));
                 if (!valid()) {
                     if (curtain) await playCurtain(false);
                     return false;
@@ -658,16 +672,19 @@ const galPresentation = (() => {
         const list = frames();
         const target = clamp(i);
         const vp = viewportEl();
-        if (target === index && vp && vp.querySelector('.slg-layer-container')) return true;
+        if (!pendingGoto && target === index && displayedFrame === frameForDisplay(target) && vp && vp.querySelector('.slg-layer-container')) return true;
         const myGen = gen; // 不递增：不抢占进行中的 enter；exit/reset/新 enter 会 ++gen 使本次翻页让位
         galLog('goto', { from: index, target });
         const run = async () => {
             // 执行时刻再判：目标已被前序 run 画过 → 合并跳过本次（同帧双触发只播一次纸）
             if (gen !== myGen || state !== 'playing') { galLog('goto aborted by newer op', { target }); return false; }
-            if (target === index) { galLog('goto merged: already on target', { target }); return true; }
-            // 幕布判定同样按执行时刻的当前帧计算（调用时刻的 index 可能还是排队前的旧值）
-            const curtain = needsGotoCurtain(list[index], list[target], 0);
-            const frame = list[target];
+            const frame = frameForDisplay(target);
+            if (target === index && displayedFrame === frame && viewportEl()?.querySelector('.slg-layer-container')) {
+                galLog('goto merged: already on target', { target });
+                return true;
+            }
+            // 比较实际已显示的合页快照；同原游标重排只重绘，不重复播放入场。
+            const curtain = target !== index && needsGotoCurtain(displayedFrame || frameForDisplay(index), frame, 0);
             if (curtain) await playCurtain(true, `第${cnNumber(target + 1)}回`, curtainDetail(frame));
             if (gen !== myGen || state !== 'playing') {
                 // 封面期间被 exit/reset 抢先：补揭开，避免纸张永久遮蔽视窗（与 enter 同一兜底）
@@ -679,7 +696,8 @@ const galPresentation = (() => {
             if (curtain) await playCurtain(false);
             return gen === myGen && state === 'playing';
         };
-        chain = chain.then(run, run);
+        pendingGoto++;
+        chain = chain.then(run, run).finally(() => { pendingGoto--; });
         return chain;
     }
     /** exit({ reason, curtain }) → Promise<boolean>；幂等。curtain:false 时同步清层。 */
@@ -736,7 +754,7 @@ const galPresentation = (() => {
         get state() { return state; },
         get index() { return index; },
         enter, goto, gotoSlg, exit, onCommit, reset, isPlaying,
-        renderLayers, clearLayers, sceneUrlFor, cgKeyOf, cnNumber,
+        renderLayers, clearLayers, sceneUrlFor, cgKeyOf, castOf, cnNumber,
         whenSettled: () => chain, // Drain the existing queue before a reading host acquires the shared curtain.
     });
 })();
@@ -1205,26 +1223,81 @@ function updateStoryText(text) {
 }
 
 // 修改 updateStoryDisplay 函数
-// 竖屏两种视图共用同一份正文分页；画面仍使用原帧。
+// 竖屏两种视图共用正文分组与显示快照，原帧及阅读游标保持不变。
 let portraitSpread = null;
+let displayedPortraitSpread = null; // 仅正文提交更新；取帧器提前测量不能吞掉待显示的重排。
+let portraitFontEpoch = 0;
 function groupPortraitFrames(rows, heightBudget) {
     const pages = [];
     let usedHeight = 0;
+    let pageCast = new Set();
     for (const [index, row] of rows.entries()) {
         const previous = rows[index - 1];
-        // 事件独占一页；普通正文沿用既有地点、CG 和容量边界。
+        const cast = (row.cast || []).map(actor => actor.npc);
+        const combinedCast = new Set([...pageCast, ...cast]);
+        // 事件独占；无 CG 时，一页只能容纳两名不同 NPC 的立绘。
         const startsPage = !previous || row.event || previous.event ||
             row.scene !== previous.scene || row.cg !== previous.cg ||
-            usedHeight + row.height > heightBudget;
+            (!row.cg && combinedCast.size > 2) || usedHeight + row.height > heightBudget;
         if (startsPage) {
             pages.push({ first: index, last: index });
             usedHeight = row.height;
+            pageCast = new Set(cast);
         } else {
             pages[pages.length - 1].last = index;
             usedHeight += row.height;
+            pageCast = combinedCast;
         }
     }
     return pages;
+}
+
+// 只生成显示快照：表情逐人取末次，昼夜沿用末帧时间与其原始位置的回溯规则。
+function buildPortraitPresentations(rows, pages) {
+    let previousPair = null;
+    return pages.map(page => {
+        const span = rows.slice(page.first, page.last + 1);
+        const last = span[span.length - 1];
+        if (!last?.frame) {
+            previousPair = null;
+            return null; // 附加事件页仍由演出控制器回退到最后原帧。
+        }
+        const latest = new Map();
+        for (const row of span) {
+            for (const actor of row.cast || []) latest.set(actor.npc, actor);
+        }
+        // 末帧单人/无人时，从最近的出场记录补齐本页另一人。
+        const order = [];
+        const candidates = last.cg ? [last] : span.slice().reverse();
+        for (const row of candidates) {
+            for (const actor of row.cast || []) {
+                if (!order.includes(actor.npc)) order.push(actor.npc);
+            }
+        }
+        const samePair = order.length === 2 && previousPair?.length === 2 &&
+            order.every(npc => previousPair.includes(npc));
+        const visualOrder = samePair ? previousPair : order;
+        const cast = order.map(npc => ({ ...latest.get(npc), anchor: null }));
+        previousPair = order.length === 2 ? visualOrder.slice() : null;
+        return {
+            ...last.frame,
+            cg: last.cg ? last.frame.cg : 'none',
+            cast,
+            portraitCastOrder: visualOrder.slice(),
+            npc: cast[0]?.npc || 'none',
+            emotion: cast[0]?.emotion || 'none',
+            portraitFrameIndex: page.last,
+        };
+    });
+}
+
+function portraitFrameForPage(pageIndex) {
+    const element = document.getElementById('story-text');
+    if (!element?.parentElement) return null;
+    const pages = layoutPortraitSpread(element, element.parentElement);
+    if (!pages) return null;
+    const at = pages.findIndex(page => page.first <= pageIndex && page.last >= pageIndex);
+    return portraitSpread.views[at] || null;
 }
 
 function layoutPortraitSpread(element, wrapper) {
@@ -1237,8 +1310,10 @@ function layoutPortraitSpread(element, wrapper) {
     const paper = getComputedStyle(wrapper);
     const height = wrapper.clientHeight - parseFloat(paper.paddingTop) - parseFloat(paper.paddingBottom);
     if (!(width > 0 && height > 0)) return null;
-    const geometry = [cgContentEnabled, width, height, style.fontFamily, style.fontSize, style.lineHeight, style.letterSpacing].join('|');
-    if (portraitSpread?.source === storyPages && portraitSpread.geometry === geometry) return portraitSpread.pages;
+    const geometry = [GameMode, cgContentEnabled, portraitFontEpoch, width, height, style.fontFamily, style.fontSize,
+        style.lineHeight, style.letterSpacing, style.fontWeight, style.textIndent].join('|');
+    if (portraitSpread?.source === storyPages && portraitSpread.frames === slgModeData &&
+        portraitSpread.speech === storySpeechPages && portraitSpread.geometry === geometry) return portraitSpread.pages;
 
     // 只测纯文本，避免分页时加载图片或注册游戏控件。
     const probe = document.createElement('div');
@@ -1270,15 +1345,58 @@ function layoutPortraitSpread(element, wrapper) {
                 event: entry.event,
                 scene: frame?.scene,
                 cg: galPresentation.cgKeyOf(frame),
+                cast: frame ? galPresentation.castOf(frame) : [],
+                frame,
             });
         }
     } finally {
         probe.remove();
     }
     const pages = groupPortraitFrames(rows, heightBudget);
-    portraitSpread = { source: storyPages, geometry, pages };
+    portraitSpread = {
+        source: storyPages, frames: slgModeData, speech: storySpeechPages, geometry, pages,
+        views: buildPortraitPresentations(rows, pages),
+    };
     return pages;
 }
+
+// 旋屏、窗口和字号变化后，正文与合页演出一并重算；几何未变时不触发重绘。
+function observePortraitLayout() {
+    const element = document.getElementById('story-text');
+    const wrapper = element?.parentElement;
+    if (!wrapper || typeof requestAnimationFrame !== 'function') return;
+    let pending = false;
+    const schedule = () => {
+        if (pending) return;
+        pending = true;
+        requestAnimationFrame(() => {
+            pending = false;
+            if (isStoryExpanded || !document.body.classList.contains('layout-portrait')) return;
+            if (typeof presentationAdapter !== 'undefined' && presentationAdapter.blocksOriginal()) return;
+            if (layoutPortraitSpread(element, wrapper) && portraitSpread !== displayedPortraitSpread) updateStoryDisplay();
+        });
+    };
+    window.addEventListener('resize', schedule);
+    if (typeof ResizeObserver === 'function') {
+        const observer = new ResizeObserver(schedule);
+        observer.observe(wrapper);
+        observer.observe(element);
+    }
+    if (typeof MutationObserver === 'function') {
+        const observer = new MutationObserver(schedule);
+        observer.observe(element, { attributes: true, attributeFilter: ['style', 'class'] });
+        observer.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    }
+    if (document.fonts?.addEventListener) document.fonts.addEventListener('loadingdone', () => {
+        portraitFontEpoch++; // font-display:swap 可只改变字形宽度，计算样式和容器尺寸不变。
+        schedule();
+    });
+}
+if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', observePortraitLayout, { once: true });
+    else observePortraitLayout();
+}
+
 function updateStoryDisplay() {
     if (typeof stageStory !== 'undefined' && stageStory.beforeDisplay()) return;
     const storyElement = document.getElementById('story-text');
@@ -1294,6 +1412,7 @@ function updateStoryDisplay() {
     const stageReading = typeof stageStory !== 'undefined' && stageStory.reading();
     const readingLease = typeof presentationAdapter !== 'undefined' && presentationAdapter.blocksOriginal();
     const spreads = layoutPortraitSpread(storyElement, storyWrapper);
+    displayedPortraitSpread = spreads ? portraitSpread : null;
     const pageIndex = spreads ? spreads.findIndex(p => p.first <= currentPage && p.last >= currentPage) : currentPage;
     const spread = spreads?.[pageIndex];
     const pageCount = spreads?.length ?? storyPages.length;

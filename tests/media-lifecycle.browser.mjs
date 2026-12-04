@@ -106,7 +106,12 @@ try{
 
     await runCase('gm1-queue-orientation',1,async p=>{
         await p.evaluate(()=>{
-            applyLayoutMode(0);const sentinel=document.createElement('div');sentinel.id='public-inert-sentinel';sentinel.inert=true;document.getElementById('main-viewport').appendChild(sentinel);
+            applyLayoutMode(0);
+            // 独立地点保证三个原帧各占一页，本例才能在换页纸期间切走图层所有权。
+            const source='公开第一段。|街道|09:00|萧白瑚:平静|none\n公开第二段。|客房|19:00|玄天青:平静|none\n公开第三段。|树林|20:00|萧白瑚:平静|none';
+            renderMainText(source);const plan=presentationPlan.captureCurrent(source,'committed','');
+            storageService.replaceUIConversation([{id:'public-lifecycle-source',role:'assistant',content:source,createdAt:1,presentationPlan:plan}]);__life.source=source;
+            const sentinel=document.createElement('div');sentinel.id='public-inert-sentinel';sentinel.inert=true;document.getElementById('main-viewport').appendChild(sentinel);
             GameSceneBridge.setBusy('public-independent-lock',true);
             __life.queueDone=false;Promise.all([galPresentation.gotoSlg(1,_slgLayerOptsGm1()),galPresentation.gotoSlg(2,_slgLayerOptsGm1())]).then(()=>__life.queueDone=true);
         });

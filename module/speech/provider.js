@@ -296,10 +296,13 @@ var speechDrama3 = (function () {
             const item=Array.isArray(detail)?detail[0]:detail;
             const msg=typeof item==='string'?item:String(item?.msg??item?.message??'');
             const names=['text','reference_id','model','format','sample_rate','latency','prosody','speed','body'];
-            const field=Array.isArray(item?.loc)?[...item.loc].reverse().find(x=>names.includes(x)):names.find(x=>new RegExp('\\b'+x+'\\b','i').test(msg));
+            const missingField=/\b(text|reference_id|model|format|sample_rate|latency|prosody|speed|body)\s+(?:was\s+|is\s+)?not found\b/i.exec(msg)?.[1]?.toLowerCase();
+            const field=Array.isArray(item?.loc)?[...item.loc].reverse().find(x=>names.includes(x)):missingField||names.find(x=>new RegExp('\\b'+x+'\\b','i').test(msg));
             const type=({missing:'缺少必填字段',string_type:'字段应为字符串',json_invalid:'JSON格式无效',model_attributes_type:'请求体应为对象'})[Object.hasOwn({missing:1,string_type:1,json_invalid:1,model_attributes_type:1},item?.type)?item.type:''];
             const reason=type||(/not found|does not exist/i.test(msg)?'资源不存在':/invalid|validation|not valid|unsupported/i.test(msg)?'参数无效或不支持':/quota|balance/i.test(msg)?'额度不足':'');
-            return {label:[field,reason].filter(Boolean).join('：'),missingReference: /\breference(?:_id)?\b.{0,120}\bnot found\b/i.test(msg)};
+            // 原生连接不经 Worker，同样只接受紧邻声线名的明确不存在诊断。
+            // “reference_id was valid; model not found” 属于全局失败，不能隔离声线后继续。
+            return {label:[field,reason].filter(Boolean).join('：'),missingReference: /\breference(?:_id)?\s+(?:was\s+|is\s+)?not found\b/i.test(msg)};
         }catch{return '';}finally{clearTimeout(timer);reader.cancel().catch(()=>{});}
     }
     async function synthesize(config, request, options) {

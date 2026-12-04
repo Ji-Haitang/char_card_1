@@ -82,18 +82,51 @@ var idbStorage = (function() {
     }
 
     // 导入正文与目录必须同时可读；事务内再取目录，避免两个导入用旧列表相互覆盖。
-    async function appendIndexedRecord(indexKey, entry, value) {
-        let committedIndex;
+    async function appendIndexedRecord(indexKey, entry, value, knownIds) {
+        let committed;
+        const known = new Set(knownIds || []);
         await _write(function (store) {
             const request = store.get(indexKey);
             request.onsuccess = function () {
                 const index = request.result ?? [];
-                committedIndex = index.concat(entry);
+                committed = { index: index.concat(entry), records: [{ id: entry.id, value: value }] };
+                for (const existing of index) {
+                    if (known.has(existing.id)) continue;
+                    const recordRequest = store.get(existing.id);
+                    recordRequest.onsuccess = function () {
+                        if (recordRequest.result !== undefined)
+                            committed.records.push({ id: existing.id, value: recordRequest.result });
+                    };
+                }
                 store.add(value, entry.id);
-                store.put(committedIndex, indexKey);
+                store.put(committed.index, indexKey);
             };
         });
-        return committedIndex;
+        return committed;
+    }
+
+    // 删除正文与目录项也必须原子提交，并以事务内的最新目录为准。
+    async function removeIndexedRecord(indexKey, recordId, knownIds) {
+        let committed;
+        const known = new Set(knownIds || []);
+        await _write(function (store) {
+            const request = store.get(indexKey);
+            request.onsuccess = function () {
+                const index = request.result ?? [];
+                committed = { index: index.filter(entry => entry.id !== recordId), records: [] };
+                for (const entry of committed.index) {
+                    if (known.has(entry.id)) continue;
+                    const recordRequest = store.get(entry.id);
+                    recordRequest.onsuccess = function () {
+                        if (recordRequest.result !== undefined)
+                            committed.records.push({ id: entry.id, value: recordRequest.result });
+                    };
+                }
+                store.delete(recordId);
+                store.put(committed.index, indexKey);
+            };
+        });
+        return committed;
     }
 
     /**
@@ -171,6 +204,7 @@ var idbStorage = (function() {
         put: put,
         putMany: putMany,
         appendIndexedRecord,
+        removeIndexedRecord,
         remove: remove,
         getAllKeys: getAllKeys,
         getAll: getAll
