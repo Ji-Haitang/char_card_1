@@ -4,6 +4,14 @@ var speechService = (function () {
     var active = null,
         generation = 0,
         unsaved = null;
+    // 按游戏角色校准新录音，换模型仍用同一补偿；回听不再叠加增益。
+    const volumeDbBySpeaker = Object.freeze({
+        D: -3,   // 萧白瑚
+        H: -2.5, // 雨烛
+        J: 3.5,  // 唐沐梨
+        K: 2,    // 洛潜幽
+        G: -2,   // 呼延显
+    });
     function owner() {
         return mediaContext.workspaceId();
     }
@@ -177,7 +185,7 @@ var speechService = (function () {
                 }
             }
             turn.renderVersion = 'drama3-v1';
-            turn.model = await speechDrama3.recordingModel(settings.provider, plan.units, plan.nsfwScene);
+            turn.model = speechDrama3.modelForScene(settings.provider, plan.nsfwScene);
             turn.renderHash = await renderHash(plan.units, turn.model);
             check();
             var existing = await speechStore.listTurns(turn.workspaceId);
@@ -212,7 +220,8 @@ var speechService = (function () {
             for (const [index,unit] of units.entries()) {
                 check();
                 var voice = settings.voices[unit.speakerId];
-                const model = speechDrama3.modelForDirection(settings.provider, unit.emotion, plan.nsfwScene);
+                const model = turn.model;
+                const volumeDb = volumeDbBySpeaker[unit.speakerId] ?? 0;
                 var spoken = speechDrama3.composeText(unit.text, unit.emotion || '');
                 var cacheKey = await speechPlan.hash(
                     JSON.stringify([
@@ -223,6 +232,7 @@ var speechService = (function () {
                         voice.version,
                         spoken,
                         provider.speed,
+                        ...(volumeDb ? [volumeDb] : []),
                         'mp3',
                         44100,
                     ]),
@@ -243,6 +253,7 @@ var speechService = (function () {
                             { ...settings.provider, model },
                             {
                                 text: unit.text,
+                                volumeDb,
                                 direction: unit.emotion || '',
                                 voice: resolved.get(unit.speakerId),
                             },

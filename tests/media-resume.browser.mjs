@@ -108,7 +108,7 @@ try{
             const assistant=completed.history.filter(m=>m.role==='assistant');assert.equal(assistant.length,baseline.history.filter(m=>m.role==='assistant').length+1);assert.equal(assistant.at(-1).content,plain);
             assert.equal(assistant.at(-1).roundSpeech.draftId,paused.draft.id);assert.equal(assistant.at(-1).roundSpeech.status,mode==='continue'?'ready':'silent');
             assert.equal(completed.clips.length,mode==='continue'?2:1);assert.equal(completed.net.voice.length,mode==='continue'?1:0);assert.equal(completed.clips.find(c=>c.speakerId==='D').cacheKey,paused.clips[0].cacheKey);
-            if(mode==='continue')assert.deepEqual(completed.net.voice,[{text:'[平静] 第二句公开续配对白。',voice:'public-resume-M',model:'s2.1-pro',keyOK:true}]);
+            if(mode==='continue')assert.deepEqual(completed.net.voice,[{text:'[平静] 第二句公开续配对白。',voice:'public-resume-M',model:'s3-pro',keyOK:true}]);
             assertSessionSafe(session,server,channel);await p.screenshot({path:path.join(out,mode+'-published.png')});
             checks.push({mode,status:'PASS',mainRequests:paused.net.main+completed.net.main,voiceRequests:paused.net.voice.length+completed.net.voice.length,clips:completed.clips.length,afterCommitCalls:completed.net.side,phase:completed.draft.phase});
         }catch(error){

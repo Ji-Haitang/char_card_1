@@ -45,33 +45,18 @@ var speechDrama3 = (function () {
         }
         return true;
     }
-    const models = Object.freeze(['s2.1-pro', 'drama-3']);
+    const models = Object.freeze(['s3-pro', 'drama-3']);
     const intimateStagePattern = /^(?:调情|诱惑|挑逗|欲迎还拒|前戏中|亲密前戏|欲望升温|性爱中|交合中|激情性爱|激烈性爱|快感强烈|接近高潮|正在高潮|达到高潮|高潮刚过|高潮后喘息|性爱后|事后温存|余韵中)[，,]/u;
 
     function intimateStagePrefix(direction = '') {
         return intimateStagePattern.exec(String(direction).trim())?.[0] || '';
     }
 
-    function modelForDirection(provider, direction = '', nsfwScene = false) {
+    function modelForScene(provider, nsfwScene = false) {
         const selected = provider.model ?? MODEL;
-        if (selected !== 's2.1-pro' || provider.sceneD3 !== true) return selected;
-
-        // 开关启用后，亲密场景整轮保持同一模型，包含开场尚未带亲密指导的对白。
-        if (nsfwScene) return MODEL;
-
-        // 普通回合沿用原逐句情绪判定；不扫描正文或立绘。
-        if (intimateStagePrefix(direction)) return 'drama-3';
-        if (/怒|气愤|气恼|恼火|生气|气冲冲|火冒三丈/u.test(direction)) return selected;
-        const emotional = /悲伤|伤心|哽咽|哭腔|啜泣|含泪|欣喜|喜悦|雀跃|兴奋|惊喜|惊恐|恐惧|害怕|惊慌|焦急|焦虑|紧张|羞涩|羞怯|委屈|失落|沮丧|绝望|激动|狂喜|惊讶/u;
-        return emotional.test(direction) ? 'drama-3' : selected;
-    }
-
-    async function recordingModel(provider, units, nsfwScene = false) {
-        const models = units.map(unit => modelForDirection(provider, unit.emotion, nsfwScene));
-        if (!models.length) return provider.model ?? MODEL;
-        if (models.every(model => model === models[0])) return models[0];
-        // 混合轮次的录音身份绑定实际模型顺序；历史回听只读发布时的身份。
-        return 'mixed:' + await speechPlan.hash(JSON.stringify(models));
+        // 只认生成该回合时的注入快照。台词语气指导原样发送，不决定模型或费用。
+        if (selected === 's3-pro' && provider.sceneD3 === true && nsfwScene === true) return 'drama-3';
+        return selected;
     }
 
     function normalizeConfig(config) {
@@ -90,7 +75,7 @@ var speechDrama3 = (function () {
                 speed > 2
             )
                 throw fault('configuration');
-            // 未记录模型的旧配置沿用原 D3；新建配置在设置层明确选择 S2.1 Pro。
+            // 未记录模型的旧配置沿用原 D3；新建配置在设置层明确选择 S3 Pro。
             const model = config.model === undefined ? MODEL : config.model;
             if (!models.includes(model)) throw fault('configuration');
             var fixed = {
@@ -359,6 +344,7 @@ var speechDrama3 = (function () {
                 latency: 'normal',
                 prosody: { speed: settings.speed },
             };
+            if (request.volumeDb) body.prosody.volume = request.volumeDb;
             var contentType = 'application/json';
             if (voice.referenceId) {
                 body.reference_id = voice.referenceId;
@@ -504,8 +490,7 @@ var speechDrama3 = (function () {
         format: FORMAT,
         sampleRate: SAMPLE_RATE,
         intimateStagePrefix,
-        modelForDirection,
-        recordingModel,
+        modelForScene,
         normalizeConfig: normalizeConfig,
         composeText: composeText,
         voiceIdentity: voiceIdentity,

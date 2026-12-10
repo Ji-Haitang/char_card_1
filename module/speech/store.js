@@ -23,8 +23,14 @@ var speechStore = (function () {
     function db() {
         if (!opening)
             opening = new Promise(function (resolve, reject) {
-                var request = indexedDB.open('jxz_speech_v1', 1);
-                request.onupgradeneeded = function () {
+                var request = indexedDB.open('jxz_speech_v1', 2);
+                request.onupgradeneeded = function (event) {
+                    // 升级只清实验版录音，不碰声线、参考样本、配置或尚未发布的正文。
+                    if (event.oldVersion === 1) {
+                        request.transaction.objectStore('turns').clear();
+                        request.transaction.objectStore('clips').clear();
+                        return;
+                    }
                     request.result.createObjectStore('turns', { keyPath: 'id' });
                     var clips = request.result.createObjectStore('clips', { keyPath: 'id' });
                     clips.createIndex('turnKey', 'turnKey');

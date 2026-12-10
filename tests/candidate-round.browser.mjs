@@ -75,7 +75,7 @@ try {
                     await speechService.saveConfig({
                         provider: {
                             kind: 'fish-drama3', apiKey: 'fixture', speed: 1,
-                            model: name === 'balance' ? 'drama-3' : 's2.1-pro',
+                            model: name === 'balance' ? 'drama-3' : 's3-pro',
                         },
                         voices: {
                             D: { kind: 'fish-drama3', speakerId: 'voice-D', version: '1' },
@@ -129,7 +129,7 @@ try {
                         }
                         if (u.searchParams.get('target') !== 'https://api.fish.audio/v1/tts')
                             throw Error('unexpected target');
-                        const expectedModel = name === 'balance' ? 'drama-3' : 's2.1-pro';
+                        const expectedModel = name === 'balance' ? 'drama-3' : 's3-pro';
                         if (new Headers(opts.headers).get('model') !== expectedModel) {
                             throw Error('合成请求未使用已选模型');
                         }

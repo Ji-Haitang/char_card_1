@@ -15,7 +15,7 @@ test('同一待办换模型保留两套录音；旧 D3 消息仍从自己的录�
         delete original.audioModel;
         const oldTurn = h.turns.get(JSON.stringify(['main', original.audioTurnId]));
         delete oldTurn.model;
-        await config.save({ provider: { kind: 'fish-drama3', model: 's2.1-pro' } });
+        await config.save({ provider: { kind: 'fish-drama3', model: 's3-pro' } });
         const captured = await round.settings('main');
         const next = await round.prepare(first, { adoptSettings: captured.fingerprint });
         const current = round.record(next);

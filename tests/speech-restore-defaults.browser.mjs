@@ -34,7 +34,7 @@ for (const [width, height] of [[390, 844], [844, 390]]) {
         await clickVisibleControl(page, '#speech-restore-dialog [data-restore]');
         await page.waitForFunction(() => !document.querySelector('#speech-restore-dialog').open);
         const after = await page.evaluate(() => speechService.getConfig());
-        assert.equal(after.voices.A.speakerId, 'b6e44b2400a84a2d82ac006b2718aeb1');
+        assert.equal(after.voices.A.speakerId, 'cd43bd24eed44fe5ad97f051fbf386be');
         assert.equal(after.voices.A.version, '1');
         assert.equal(after.voices.B.speakerId, '2e86853070c844bf98c37c55ca597846');
         assert.deepEqual(after.provider, original.provider);

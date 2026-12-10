@@ -432,7 +432,7 @@ var speechSingleTest = (function () {
                 throw new Error('本小节只测试不超过240字的一条台词，不截断或拆成额外请求');
             const savedConfig = await speechService.getConfig(workspaceId);
             current(true);
-            const model = speechDrama3.modelForDirection(savedConfig.provider, unit.emotion, saved.nsfwScene);
+            const model = speechDrama3.modelForScene(savedConfig.provider, saved.nsfwScene);
             selection = { plan, unit, model, turnId: speechReplay.singleTurnId(record.id, model) };
             $('sst-line').textContent = `${npcs[unit.speakerId].name}（${model}）：${unit.text}`;
             var cost = speechDrama3.estimate(unit.text, unit.emotion || '', Date.now(), model);
@@ -509,7 +509,7 @@ var speechSingleTest = (function () {
                 if (!preferences.enabled) throw new Error('配音已关闭，可回听本机录音。');
                 var settings = await speechService.getConfig(workspaceId);
                 current(true);
-                if (speechDrama3.modelForDirection(settings.provider, selection.unit.emotion, record.singleSpeech.nsfwScene) !== selection.model) {
+                if (speechDrama3.modelForScene(settings.provider, record.singleSpeech.nsfwScene) !== selection.model) {
                     throw new Error('配音模型已更改，请重新打开单句测试再试听。');
                 }
                 if (!settings.voices?.[selection.unit.speakerId]?.speakerId)
@@ -586,7 +586,7 @@ var speechUI = (function () {
                 '<div id="speech-round-controls"></div><form id="speech-config-form" autocomplete="off"><label>Fish API Key <input name="apiKey" type="password" autocomplete="new-password"></label>' +
                 '<label>语速（0.5～2，默认1）<input name="speed" type="number" min="0.5" max="2" step="0.05"></label>' +
                 `<label>配音模型<select name="model">${modelOptions}</select></label>` +
-                '<div id="speech-route-option"><label><input id="speech-scene-d3" name="sceneD3" type="checkbox">亲密指导开启时整轮使用 Drama 3（含暧昧 BGM 触发）；其余回合仅明显情绪对白切换，愤怒除外。按实际模型计费。</label></div>' +
+                '<div id="speech-route-option"><label><input id="speech-scene-d3" name="sceneD3" type="checkbox">亲密指导开启时整轮使用 Drama 3（含暧昧 BGM 触发）；其余回合一律使用 S3 Pro。按实际模型计费。</label></div>' +
                 '<p>音频：MP3 / 44.1kHz。Fish Key保存在本机，合成使用当前玩家的账户。</p><p id="speech-connection-status" role="status"></p><p id="speech-price"></p>' +
                 '<p><button type="submit" class="modal-btn">保存语音配置</button></p><p id="speech-status" role="status"></p>' +
                 '<div data-speech-advanced hidden><header class="speech-voice-heading"><h4>角色声线</h4><button id="speech-restore" type="button" class="modal-btn">恢复默认声线</button></header>' +
@@ -598,7 +598,7 @@ var speechUI = (function () {
                 '<label>准确转录 <textarea id="speech-reference-text" rows="3"></textarea></label><button id="speech-reference-save" type="button" class="modal-btn">本机保存参考绑定</button></details>' +
                 '<hr><p id="speech-cache-status"></p><button type="button" id="speech-clear" class="modal-btn">清除本机语音</button> <button type="button" class="modal-btn" id="speech-single-open">单句试听</button></div>';
             function showPrice() {
-                root.querySelector('#speech-route-option').hidden = field('model').value !== 's2.1-pro';
+                root.querySelector('#speech-route-option').hidden = field('model').value !== 's3-pro';
                 const quote = speechDrama3.estimate('示例', '', Date.now(), field('model').value);
                 root.querySelector('#speech-price').textContent = `台词及语气提示按 UTF-8 字节估算：$${quote.usdPerMillionBytes}/百万字节。` +
                     (quote.promotional ? `活动至2026-12-01 08:00 UTC，之后标准价 $${quote.standardUsdPerMillionBytes}。` : '');
@@ -684,7 +684,7 @@ var speechUI = (function () {
                         apiKey: field('apiKey').value.trim(),
                         speed: Number(field('speed').value),
                         model: field('model').value,
-                        sceneD3: field('model').value === 's2.1-pro' && field('sceneD3').checked,
+                        sceneD3: field('model').value === 's3-pro' && field('sceneD3').checked,
                     },
                     voices: {},
                 };

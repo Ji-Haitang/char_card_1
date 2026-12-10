@@ -35,7 +35,7 @@ function safe(error, code) {
     assert.equal(error.cause, undefined); return true;
 }
 test('两种显式选择使用相应请求头和价格；旧配置仍走 D3', async () => {
-    for (const [model, rate] of [['s2.1-pro', 15], ['drama-3', 50]]) {
+    for (const [model, rate] of [['s3-pro', 15], ['drama-3', 50]]) {
         let sentModel;
         const result = await api.synthesize({ ...config, model }, request, {
             fetch: async (_url, options) => {
@@ -83,7 +83,7 @@ test('fixed public constants and explicit config; never reinterpret old provider
         { ...config, provider: 'other-tts' }, { ...config, apiKey: '' }, { ...config, apiKey: '\n' },
         { ...config, apiKey: secret + '\r\nheader' }, { ...config, apiKey: 42 },
         ...[0.49, 2.01, NaN, Infinity, null, '1'].map(speed => ({ ...config, speed })),
-        { ...config, endpoint: 'https://evil.invalid' }, { ...config, model: 's2.1-pro-free' },
+        { ...config, endpoint: 'https://evil.invalid' }, { ...config, model: 's3-pro-free' },
         { ...config, proxyUrl: 'https://evil.invalid' }, { ...config, sampleRate: 24000 }, { ...config, format: 'wav' }]) {
         assert.throws(() => api.normalizeConfig(bad), e => safe(e, 'configuration'));
     }

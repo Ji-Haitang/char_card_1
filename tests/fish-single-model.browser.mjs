@@ -22,6 +22,7 @@ try {
         renderMainText(plan.source);
         apiService.updateConfig({ corsProxyEnabled: true, corsProxyUrl: 'https://proxy.example' });
         await speechService.saveConfig({ enabled: true, provider: { kind: 'fish-drama3', apiKey: 'fixture', model: 'drama-3' } });
+        await speechRound.savePreferences({ enabled: true, mode: 'single', targetNpcId: 'D' });
         window.__voices = [];
         window.__played = [];
         speechPlayer.subscribe(s => { if (s.phase === 'playing') __played.push(s.turnId); });
@@ -34,7 +35,7 @@ try {
     }, mp3);
     page.removeAllListeners('dialog');
     page.on('dialog', dialog => dialog.type() === 'confirm' ? dialog.accept() : dialog.dismiss());
-    for (const [i, model] of ['drama-3','s2.1-pro','drama-3'].entries()) {
+    for (const [i, model] of ['drama-3','s3-pro','drama-3'].entries()) {
         await page.evaluate(async model => {
             await speechService.saveConfig({ provider: { kind: 'fish-drama3', model } });
             await speechSingleTest.open();
@@ -45,7 +46,7 @@ try {
         await page.click('#sst-close');
     }
     const result = await page.evaluate(() => ({ sent: __voices, played: __played }));
-    assert.deepEqual(result.sent, ['drama-3','s2.1-pro']);
+    assert.deepEqual(result.sent, ['drama-3','s3-pro']);
     assert.equal(result.played[0],result.played[2]);
     assert.notEqual(result.played[0],result.played[1]);
     console.log('PASS: 同句两模型合成两次，三次实点播放，切回 D3 复用原录音。');

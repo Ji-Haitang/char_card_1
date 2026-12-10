@@ -41,22 +41,22 @@ const stagePrefixes = [
     '余韵中，疲惫满足',
 ];
 
-test('S2.1场景路由开关将全部亲密阶段前缀送往Drama 3', () => {
-    const config = { model: 's2.1-pro', sceneD3: true };
+test('保留阶段指导；普通回合开路由仍选 S3 Pro', () => {
+    const config = { model: 's3-pro', sceneD3: true };
     for (const direction of stagePrefixes) {
-        assert.equal(provider.modelForDirection(config, direction, false), 'drama-3', direction);
+        assert.equal(provider.modelForScene(config, false), 's3-pro', direction);
         assert.ok(provider.intimateStagePrefix(direction), direction);
     }
 });
 
 test('普通调侃和愤怒不因亲密路由开关切换模型', () => {
-    const config = { model: 's2.1-pro', sceneD3: true };
-    assert.equal(provider.modelForDirection(config, '散漫调侃，尾音带笑', false), 's2.1-pro');
-    assert.equal(provider.modelForDirection(config, '压着怒气，最后两字咬重', false), 's2.1-pro');
+    const config = { model: 's3-pro', sceneD3: true };
+    assert.equal(provider.modelForScene(config, false), 's3-pro');
+    assert.equal(provider.modelForScene(config, false), 's3-pro');
 });
 
 test('关闭场景路由时沿用玩家选定模型，整轮NSFW标识仍固定Drama 3', () => {
-    assert.equal(provider.modelForDirection({ model: 's2.1-pro', sceneD3: false }, '前戏中，强忍轻喘', false), 's2.1-pro');
-    assert.equal(provider.modelForDirection({ model: 's2.1-pro', sceneD3: true }, '普通', true), 'drama-3');
-    assert.equal(provider.modelForDirection({ model: 'drama-3', sceneD3: false }, '普通', false), 'drama-3');
+    assert.equal(provider.modelForScene({ model: 's3-pro', sceneD3: false }, false), 's3-pro');
+    assert.equal(provider.modelForScene({ model: 's3-pro', sceneD3: true }, true), 'drama-3');
+    assert.equal(provider.modelForScene({ model: 'drama-3', sceneD3: false }, false), 'drama-3');
 });

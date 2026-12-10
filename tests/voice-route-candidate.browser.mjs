@@ -46,7 +46,7 @@ export async function withPublicRound(lines, check, viewport = { width: 1280, he
                 corsProxyUrl: 'https://proxy.example/',
             });
             await speechService.saveConfig({
-                provider: { kind: 'fish-drama3', apiKey: 'fixture', speed: 1, model: 's2.1-pro' },
+                provider: { kind: 'fish-drama3', apiKey: 'fixture', speed: 1, model: 's3-pro' },
             });
             await speechRound.savePreferences({ enabled: true });
             const probe = window.publicRound = { requests: [], plays: [], replies: 0 };
@@ -125,7 +125,7 @@ if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === imp
                 return { requests: publicRound.requests, marks };
             });
             assert.deepEqual(result.requests, emotions.map((emotion, index) => ({
-                model: enabled && index >= 2 ? 'drama-3' : 's2.1-pro',
+                model: 's3-pro',
                 text: `[${emotion}] 「公开第${index + 1}句。」`,
             })));
             assert.deepEqual(result.marks, [1, 2, 3, 4]);

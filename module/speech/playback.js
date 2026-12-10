@@ -141,7 +141,7 @@ var speechReplay = (function () {
     function singleTurnId(messageId, model = 'drama-3') {
         // 旧 D3 录音沿用原键。另一模型在独立位置保存，不会顶掉已付费的录音。
         if (model === 'drama-3') return 'd3-m2a:' + messageId;
-        if (model === 's2.1-pro') return 's2-m2a:' + messageId;
+        if (model === 's3-pro') return 's3-m2a:' + messageId;
         throw new Error('不支持的单句配音模型');
     }
 
@@ -219,8 +219,8 @@ var speechReplay = (function () {
         const preferred = options.model ?? 'drama-3';
         let turnId = singleTurnId(record.id, preferred);
         let turn = await speechStore.getTurn(workspaceId, turnId);
-        if (!turn && (options.model === undefined || preferred === 's2.1-pro')) {
-            turnId = singleTurnId(record.id, preferred === 's2.1-pro' ? 'drama-3' : 's2.1-pro');
+        if (!turn && (options.model === undefined || preferred === 's3-pro')) {
+            turnId = singleTurnId(record.id, preferred === 's3-pro' ? 'drama-3' : 's3-pro');
             turn = await speechStore.getTurn(workspaceId, turnId);
         }
         if (turn && options.model !== undefined && (turn.model ?? 'drama-3') !== preferred) return null;

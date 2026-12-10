@@ -34,7 +34,7 @@ function audioResponse() {
     return new Response(MP3, { headers: { 'Content-Type': 'audio/mpeg' } });
 }
 
-test('S2.1 Pro 与 Drama 3 分别发送精确模型头，Free 在联网前拒绝', async () => {
+test('S3 Pro 与 Drama 3 分别发送精确模型头，Free 在联网前拒绝', async () => {
     const provider = loadProvider();
     const request = {
         text: '公开模型选择测试。',
@@ -42,7 +42,7 @@ test('S2.1 Pro 与 Drama 3 分别发送精确模型头，Free 在联网前拒绝
         voice: { kind: 'fish-drama3', referenceId: 'public-model-selection-voice' },
     };
 
-    assert.deepEqual(Array.from(provider.models), ['s2.1-pro', 'drama-3']);
+    assert.deepEqual(Array.from(provider.models), ['s3-pro', 'drama-3']);
     for (const model of provider.models) {
         let sent;
         const result = await provider.synthesize(
@@ -64,7 +64,7 @@ test('S2.1 Pro 与 Drama 3 分别发送精确模型头，Free 在联网前拒绝
     let requests = 0;
     await assert.rejects(
         provider.synthesize(
-            { kind: 'fish-drama3', apiKey: PUBLIC_KEY, model: 's2.1-pro-free' },
+            { kind: 'fish-drama3', apiKey: PUBLIC_KEY, model: 's3-pro-free' },
             request,
             {
                 fetch: async () => {
@@ -78,7 +78,7 @@ test('S2.1 Pro 与 Drama 3 分别发送精确模型头，Free 在联网前拒绝
     assert.equal(requests, 0);
 });
 
-test('旧配置继续按 Drama 3 解释，新配置默认 S2.1 Pro，切换模型不改凭据和绑定', async () => {
+test('旧配置继续按 Drama 3 解释，新配置默认 S3 Pro，切换模型不改凭据和绑定', async () => {
     const provider = loadProvider();
     const old = harness();
     const oldRecord = {
@@ -94,10 +94,18 @@ test('旧配置继续按 Drama 3 解释，新配置默认 S2.1 Pro，切换模�
     assert.equal(old.writes.length, 0);
     assert.deepEqual(old.settings.get('config:main'), oldRecord);
 
+    oldRecord.provider.model = 's2.1-pro';
+    oldRecord.provider.sceneD3 = true;
+    old.settings.set('config:main', structuredClone(oldRecord));
+    const migrated = await old.get('speechConfig').get();
+    assert.equal(migrated.provider.model, 's3-pro');
+    assert.equal(migrated.provider.sceneD3, true);
+    assert.deepEqual(migrated.voices, oldRecord.voices);
+
     const saved = await old.get('speechConfig').save({
-        provider: { kind: 'fish-drama3', model: 's2.1-pro' },
+        provider: { kind: 'fish-drama3', model: 's3-pro' },
     });
-    assert.equal(saved.provider.model, 's2.1-pro');
+    assert.equal(saved.provider.model, 's3-pro');
     assert.equal(saved.provider.apiKey, PUBLIC_KEY);
     assert.equal(saved.provider.speed, 1.25);
     assert.deepEqual(saved.voices, oldRecord.voices);
@@ -106,14 +114,14 @@ test('旧配置继续按 Drama 3 解释，新配置默认 S2.1 Pro，切换模�
     // 没有历史记录时才采用新默认，读取默认值本身不应落盘。
     const fresh = harness();
     const defaults = await fresh.get('speechConfig').get();
-    assert.equal(defaults.provider.model, 's2.1-pro');
+    assert.equal(defaults.provider.model, 's3-pro');
     assert.equal(defaults.provider.apiKey, '');
     assert.equal(fresh.writes.length, 0);
 
     // 即使尚未填写 API Key，保存非法模型也须立刻拒绝。
     await assert.rejects(
         fresh.get('speechConfig').save({ provider: { kind: 'fish-drama3', model: 'free' } }),
-        /仅支持S2\.1 Pro或Drama 3/,
+        /仅支持S3 Pro或Drama 3/,
     );
     assert.equal(fresh.writes.length, 0);
 });
@@ -124,7 +132,7 @@ test('费用按实际 UTF-8 请求字节计算，模型价格和 D3 活动价保
     const direction = '轻声、稍慢';
     const expectedBytes = new TextEncoder().encode(`[${direction}] ${text}`).length;
 
-    const s21 = provider.estimate(text, direction, '2026-11-25T00:00:00.000Z', 's2.1-pro');
+    const s21 = provider.estimate(text, direction, '2026-11-25T00:00:00.000Z', 's3-pro');
     assert.equal(s21.billableBytes, expectedBytes);
     assert.equal(s21.usdPerMillionBytes, 15);
     assert.equal(s21.standardUsdPerMillionBytes, 15);

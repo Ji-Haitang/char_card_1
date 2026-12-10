@@ -372,7 +372,7 @@ var speechRound = (function () {
             throw error;
         }
         plan.nsfwScene = draft.input.nsfwScene === true;
-        plan.audioModel = await speechDrama3.recordingModel(captured.settings.provider, plan.units, plan.nsfwScene);
+        plan.audioModel = speechDrama3.modelForScene(captured.settings.provider, plan.nsfwScene);
         draft = await update(draft, { phase: 'preparing', error: '' });
         check(draft.workspaceId, options.signal);
         if (plan.units.length){

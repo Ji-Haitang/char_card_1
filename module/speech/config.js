@@ -2,13 +2,13 @@
 var speechVoiceDefaults = (function () {
     'use strict';
     var ids = Object.freeze({
-        A: 'b6e44b2400a84a2d82ac006b2718aeb1', // 破阵子
+        A: 'cd43bd24eed44fe5ad97f051fbf386be', // 破阵子
         B: '2e86853070c844bf98c37c55ca597846', // 洞庭君
-        C: '2e801eb2ed5c442da7763ff17df83bff', // 钱塘君
+        C: '38b503b947e84345abecc39c7beb3dbe', // 钱塘君
         D: 'bd6f7862753f46908ac19b19ba84eb3c', // 萧白瑚
         E: '085f3ff87ada45db94f3bd316f070f15', // 姬姒
         F: 'b49bda63a3704dbaad59b0fb3d330dd1', // 施延年
-        G: 'b5e3eb9d3cbc4c558304ad023147406a', // 呼延显
+        G: '72b186efda5d4270806a6ae0044740b1', // 呼延显
         H: 'e2bd626e3f364c0c914892dc082c8d79', // 雨烛
         I: '4ca68a299cb24ae599dbb828dc31a73c', // 安慕
         J: 'cab93dd5e1684a648dbfde02bff2c0dc', // 唐沐梨
@@ -69,20 +69,34 @@ var speechConfig = (function () {
         });
         return out;
     }
+    const retiredVoiceIds = Object.freeze({
+        A: 'b6e44b2400a84a2d82ac006b2718aeb1',
+        C: '2e801eb2ed5c442da7763ff17df83bff',
+        G: 'b5e3eb9d3cbc4c558304ad023147406a',
+        B: '2e86853070c844bf98c37c55ca597844',
+    });
+
     function project(raw) {
         if (!raw) {
             const fresh = defaults();
-            fresh.provider.model = 's2.1-pro';
+            fresh.provider.model = 's3-pro';
             return fresh;
         }
         if (!object(raw) || !raw.provider || raw.provider.kind !== KIND)
             throw new Error('本机语音配置版本不受支持，原记录保持不变');
-        const voices=structuredClone(raw.voices || {});
-        if(voices.B?.kind===KIND && voices.B.speakerId==='2e86853070c844bf98c37c55ca597844')
-            voices.B.speakerId=speechVoiceDefaults.create().B.speakerId;
+        const provider = merge(defaults().provider, raw.provider);
+        if (provider.model === 's2.1-pro') provider.model = 's3-pro';
+        const voices = structuredClone(raw.voices || {});
+        const defaultVoices = speechVoiceDefaults.create();
+        // 只迁移仍指向退役默认 ID 的绑定；手动声线、本地参考和已解绑角色保持原样。
+        for (const [id, previous] of Object.entries(retiredVoiceIds)) {
+            if (voices[id]?.kind === KIND && voices[id].speakerId === previous) {
+                voices[id].speakerId = defaultVoices[id].speakerId;
+            }
+        }
         return {
             enabled: raw.enabled === true,
-            provider: merge(defaults().provider, raw.provider),
+            provider,
             voices,
         };
     }
@@ -151,7 +165,7 @@ var speechConfig = (function () {
             next.provider.model !== undefined &&
             !speechDrama3.models.includes(next.provider.model)
         )
-            throw new Error('仅支持S2.1 Pro或Drama 3配音模型');
+            throw new Error('仅支持S3 Pro或Drama 3配音模型');
         if (next.enabled || next.provider.apiKey) speechDrama3.normalizeConfig(next.provider);
         verify();
         await speechStore.setSetting('config:' + id, next);
