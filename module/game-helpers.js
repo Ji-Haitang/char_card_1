@@ -1113,10 +1113,7 @@ function switchScene(sceneName) {
             try { galPresentation.exit({ reason: 'special-scene', curtain: false }); } catch (e) {}
         }
         const viewport = document.getElementById('main-viewport');
-        const existingLayers = viewport.querySelectorAll('.slg-layer-container, .slg-layer');
-        existingLayers.forEach(layer => layer.remove());
-        const existingMask = viewport.querySelector('.slg-interaction-mask');
-        if (existingMask) existingMask.remove();
+        galPresentation.clearLayers(viewport);
         
         // 不要记录这两个特殊场景为userLocation
     } else {

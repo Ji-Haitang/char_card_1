@@ -1,0 +1,1878 @@
+{
+  "checks": [
+    "新增角色进场 + 留场角色走位：13帧真实动画采样，校验保留角色位移和进退场透明度端点",
+    "同场景从单人到双人保留舞台根与D演员节点",
+    "两人主次互换保留左右，明确说话人从D切换到M",
+    "新情绪页播放一次动作，回看和重进不补播",
+    "退场 + 留场角色回到单人站位：13帧真实动画采样，校验保留角色位移和进退场透明度端点",
+    "一人退场，留下角色保留节点并回归单人站位",
+    "快速前后翻最终文字和立绘目标一致",
+    "立绘无持续呼吸动画，等待画面为落定的静态克隆",
+    "系统减少动态效果时翻页直接落定",
+    "惊讶与生气分别捕获16帧真实WAAPI时间线，确认中间帧变换实际变化",
+    "GM1/GM0共享增量根，特殊页面和reset清掉演员与mask",
+    "本地真实素材；零LLM/TTS请求；无未捕获页面异常"
+  ],
+  "screenshots": [
+    "01-单人连续留场.png",
+    "07-新增角色进场与原角色走位-中间帧.png",
+    "02-双人入场与说话聚焦.png",
+    "03-接话时保持站位.png",
+    "04-生气时轻微前倾.png",
+    "08-角色退场与回位走位-中间帧.png"
+  ],
+  "motionClips": [
+    {
+      "key": "angry",
+      "label": "生气",
+      "directory": "C:\\Users\\xpeng\\AppData\\Local\\Temp\\gal-motion-XwnRGE\\angry",
+      "actions": [
+        {
+          "npcId": "D",
+          "durationMs": 320,
+          "keyframes": [
+            {
+              "offset": null,
+              "easing": "linear",
+              "composite": "auto",
+              "transform": "none",
+              "computedOffset": 0
+            },
+            {
+              "offset": 0.35,
+              "easing": "linear",
+              "composite": "auto",
+              "transform": "translate(0px, -3.3684px) scale(1.012)",
+              "computedOffset": 0.35
+            },
+            {
+              "offset": null,
+              "easing": "linear",
+              "composite": "auto",
+              "transform": "none",
+              "computedOffset": 1
+            }
+          ]
+        }
+      ],
+      "frames": [
+        {
+          "file": "motion-00.png",
+          "progress": 0,
+          "transforms": [
+            {
+              "npcId": "D",
+              "currentTime": 0,
+              "transform": "matrix(1, 0, 0, 1, 0, 0)"
+            }
+          ]
+        },
+        {
+          "file": "motion-01.png",
+          "progress": 0.06666666666666667,
+          "transforms": [
+            {
+              "npcId": "D",
+              "currentTime": 21.333333333333332,
+              "transform": "matrix(1.00373, 0, 0, 1.00373, 0, -1.04628)"
+            }
+          ]
+        },
+        {
+          "file": "motion-02.png",
+          "progress": 0.13333333333333333,
+          "transforms": [
+            {
+              "npcId": "D",
+              "currentTime": 42.666666666666664,
+              "transform": "matrix(1.00724, 0, 0, 1.00724, 0, -2.03151)"
+            }
+          ]
+        },
+        {
+          "file": "motion-03.png",
+          "progress": 0.2,
+          "transforms": [
+            {
+              "npcId": "D",
+              "currentTime": 64,
+              "transform": "matrix(1.01057, 0, 0, 1.01057, 0, -2.96772)"
+            }
+          ]
+        },
+        {
+          "file": "motion-04.png",
+          "progress": 0.26666666666666666,
+          "transforms": [
+            {
+              "npcId": "D",
+              "currentTime": 85.33333333333333,
+              "transform": "matrix(1.01106, 0, 0, 1.01106, 0, -3.10519)"
+            }
+          ]
+        },
+        {
+          "file": "motion-05.png",
+          "progress": 0.3333333333333333,
+          "transforms": [
+            {
+              "npcId": "D",
+              "currentTime": 106.66666666666666,
+              "transform": "matrix(1.00945, 0, 0, 1.00945, 0, -2.65145)"
+            }
+          ]
+        },
+        {
+          "file": "motion-06.png",
+          "progress": 0.4,
+          "transforms": [
+            {
+              "npcId": "D",
+              "currentTime": 128,
+              "transform": "matrix(1.00792, 0, 0, 1.00792, 0, -2.22376)"
+            }
+          ]
+        },
+        {
+          "file": "motion-07.png",
+          "progress": 0.4666666666666667,
+          "transforms": [
+            {
+              "npcId": "D",
+              "currentTime": 149.33333333333334,
+              "transform": "matrix(1.0065, 0, 0, 1.0065, 0, -1.8235)"
+            }
+          ]
+        },
+        {
+          "file": "motion-08.png",
+          "progress": 0.5333333333333333,
+          "transforms": [
+            {
+              "npcId": "D",
+              "currentTime": 170.66666666666666,
+              "transform": "matrix(1.00517, 0, 0, 1.00517, 0, -1.45257)"
+            }
+          ]
+        },
+        {
+          "file": "motion-09.png",
+          "progress": 0.6,
+          "transforms": [
+            {
+              "npcId": "D",
+              "currentTime": 192,
+              "transform": "matrix(1.00397, 0, 0, 1.00397, 0, -1.11344)"
+            }
+          ]
+        },
+        {
+          "file": "motion-10.png",
+          "progress": 0.6666666666666666,
+          "transforms": [
+            {
+              "npcId": "D",
+              "currentTime": 213.33333333333331,
+              "transform": "matrix(1.00288, 0, 0, 1.00288, 0, -0.809265)"
+            }
+          ]
+        },
+        {
+          "file": "motion-11.png",
+          "progress": 0.7333333333333333,
+          "transforms": [
+            {
+              "npcId": "D",
+              "currentTime": 234.66666666666666,
+              "transform": "matrix(1.00194, 0, 0, 1.00194, 0, -0.544014)"
+            }
+          ]
+        },
+        {
+          "file": "motion-12.png",
+          "progress": 0.8,
+          "transforms": [
+            {
+              "npcId": "D",
+              "currentTime": 256,
+              "transform": "matrix(1.00115, 0, 0, 1.00115, 0, -0.322755)"
+            }
+          ]
+        },
+        {
+          "file": "motion-13.png",
+          "progress": 0.8666666666666667,
+          "transforms": [
+            {
+              "npcId": "D",
+              "currentTime": 277.33333333333337,
+              "transform": "matrix(1.00054, 0, 0, 1.00054, 0, -0.152039)"
+            }
+          ]
+        },
+        {
+          "file": "motion-14.png",
+          "progress": 0.9333333333333333,
+          "transforms": [
+            {
+              "npcId": "D",
+              "currentTime": 298.6666666666667,
+              "transform": "matrix(1.00014, 0, 0, 1.00014, 0, -0.0405249)"
+            }
+          ]
+        },
+        {
+          "file": "motion-15.png",
+          "progress": 1,
+          "transforms": [
+            {
+              "npcId": "D",
+              "currentTime": 320,
+              "transform": "none"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "surprise",
+      "label": "惊讶",
+      "directory": "C:\\Users\\xpeng\\AppData\\Local\\Temp\\gal-motion-XwnRGE\\surprise",
+      "actions": [
+        {
+          "npcId": "D",
+          "durationMs": 360,
+          "keyframes": [
+            {
+              "offset": null,
+              "easing": "linear",
+              "composite": "auto",
+              "transform": "none",
+              "computedOffset": 0
+            },
+            {
+              "offset": 0.35,
+              "easing": "linear",
+              "composite": "auto",
+              "transform": "translate(0px, -3.8496px) scale(0.992) rotate(-0.45deg)",
+              "computedOffset": 0.35
+            },
+            {
+              "offset": null,
+              "easing": "linear",
+              "composite": "auto",
+              "transform": "none",
+              "computedOffset": 1
+            }
+          ]
+        }
+      ],
+      "frames": [
+        {
+          "file": "motion-00.png",
+          "progress": 0,
+          "transforms": [
+            {
+              "npcId": "D",
+              "currentTime": 0,
+              "transform": "matrix(1, 0, 0, 1, 0, 0)"
+            }
+          ]
+        },
+        {
+          "file": "motion-01.png",
+          "progress": 0.06666666666666667,
+          "transforms": [
+            {
+              "npcId": "D",
+              "currentTime": 24,
+              "transform": "matrix(0.997512, -0.00243352, 0.00243352, 0.997512, 0, -1.19575)"
+            }
+          ]
+        },
+        {
+          "file": "motion-02.png",
+          "progress": 0.13333333333333333,
+          "transforms": [
+            {
+              "npcId": "D",
+              "currentTime": 48,
+              "transform": "matrix(0.995164, -0.00471394, 0.00471394, 0.995164, 0, -2.32173)"
+            }
+          ]
+        },
+        {
+          "file": "motion-03.png",
+          "progress": 0.2,
+          "transforms": [
+            {
+              "npcId": "D",
+              "currentTime": 72,
+              "transform": "matrix(0.992928, -0.00687089, 0.00687089, 0.992928, 0, -3.39167)"
+            }
+          ]
+        },
+        {
+          "file": "motion-04.png",
+          "progress": 0.26666666666666666,
+          "transforms": [
+            {
+              "npcId": "D",
+              "currentTime": 96,
+              "transform": "matrix(0.992599, -0.00718681, 0.00718681, 0.992599, 0, -3.54879)"
+            }
+          ]
+        },
+        {
+          "file": "motion-05.png",
+          "progress": 0.3333333333333333,
+          "transforms": [
+            {
+              "npcId": "D",
+              "currentTime": 120,
+              "transform": "matrix(0.993684, -0.00614333, 0.00614333, 0.993684, 0, -3.03023)"
+            }
+          ]
+        },
+        {
+          "file": "motion-06.png",
+          "progress": 0.4,
+          "transforms": [
+            {
+              "npcId": "D",
+              "currentTime": 144,
+              "transform": "matrix(0.994705, -0.00515767, 0.00515767, 0.994705, 0, -2.54145)"
+            }
+          ]
+        },
+        {
+          "file": "motion-07.png",
+          "progress": 0.4666666666666667,
+          "transforms": [
+            {
+              "npcId": "D",
+              "currentTime": 168,
+              "transform": "matrix(0.99566, -0.00423337, 0.00423337, 0.99566, 0, -2.084)"
+            }
+          ]
+        },
+        {
+          "file": "motion-08.png",
+          "progress": 0.5333333333333333,
+          "transforms": [
+            {
+              "npcId": "D",
+              "currentTime": 192,
+              "transform": "matrix(0.996544, -0.00337521, 0.00337521, 0.996544, 0, -1.66008)"
+            }
+          ]
+        },
+        {
+          "file": "motion-09.png",
+          "progress": 0.6,
+          "transforms": [
+            {
+              "npcId": "D",
+              "currentTime": 216,
+              "transform": "matrix(0.997352, -0.00258931, 0.00258931, 0.997352, 0, -1.27251)"
+            }
+          ]
+        },
+        {
+          "file": "motion-10.png",
+          "progress": 0.6666666666666666,
+          "transforms": [
+            {
+              "npcId": "D",
+              "currentTime": 240,
+              "transform": "matrix(0.998076, -0.00188331, 0.00188331, 0.998076, 0, -0.924875)"
+            }
+          ]
+        },
+        {
+          "file": "motion-11.png",
+          "progress": 0.7333333333333333,
+          "transforms": [
+            {
+              "npcId": "D",
+              "currentTime": 264,
+              "transform": "matrix(0.998707, -0.00126682, 0.00126682, 0.998707, 0, -0.62173)"
+            }
+          ]
+        },
+        {
+          "file": "motion-12.png",
+          "progress": 0.8,
+          "transforms": [
+            {
+              "npcId": "D",
+              "currentTime": 288,
+              "transform": "matrix(0.999233, -0.00075198, 0.00075198, 0.999233, 0, -0.368863)"
+            }
+          ]
+        },
+        {
+          "file": "motion-13.png",
+          "progress": 0.8666666666666667,
+          "transforms": [
+            {
+              "npcId": "D",
+              "currentTime": 312,
+              "transform": "matrix(0.999639, -0.000354377, 0.000354377, 0.999639, 0, -0.173759)"
+            }
+          ]
+        },
+        {
+          "file": "motion-14.png",
+          "progress": 0.9333333333333333,
+          "transforms": [
+            {
+              "npcId": "D",
+              "currentTime": 336,
+              "transform": "matrix(0.999904, -9.44813e-05, 9.44813e-05, 0.999904, 0, -0.0463141)"
+            }
+          ]
+        },
+        {
+          "file": "motion-15.png",
+          "progress": 1,
+          "transforms": [
+            {
+              "npcId": "D",
+              "currentTime": 360,
+              "transform": "none"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "transitions": [
+    {
+      "key": "07",
+      "label": "新增角色进场 + 留场角色走位",
+      "frames": [
+        {
+          "file": "07-原始帧\\frame-00.png",
+          "progress": 0,
+          "samples": [
+            {
+              "npcId": "D",
+              "currentTime": 0,
+              "durationMs": 300,
+              "transform": "matrix(1, 0, 0, 1, 415.286, 0)",
+              "opacity": "1",
+              "keyframes": [
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "translate(415.286px, 0px)",
+                  "computedOffset": 0
+                },
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "none",
+                  "computedOffset": 1
+                }
+              ]
+            },
+            {
+              "npcId": "M",
+              "currentTime": 0,
+              "durationMs": 260,
+              "transform": "matrix(1, 0, 0, 1, 14.436, 0)",
+              "opacity": "0",
+              "keyframes": [
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "translate(14.436px, 0px)",
+                  "opacity": "0",
+                  "computedOffset": 0
+                },
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "none",
+                  "opacity": "1",
+                  "computedOffset": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "file": "07-原始帧\\frame-01.png",
+          "progress": 0.07666666666666666,
+          "samples": [
+            {
+              "npcId": "D",
+              "currentTime": 23,
+              "durationMs": 300,
+              "transform": "matrix(1, 0, 0, 1, 363.616, 0)",
+              "opacity": "1",
+              "keyframes": [
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "translate(415.286px, 0px)",
+                  "computedOffset": 0
+                },
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "none",
+                  "computedOffset": 1
+                }
+              ]
+            },
+            {
+              "npcId": "M",
+              "currentTime": 19.93333333333333,
+              "durationMs": 260,
+              "transform": "matrix(1, 0, 0, 1, 12.6399, 0)",
+              "opacity": "0.12442",
+              "keyframes": [
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "translate(14.436px, 0px)",
+                  "opacity": "0",
+                  "computedOffset": 0
+                },
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "none",
+                  "opacity": "1",
+                  "computedOffset": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "file": "07-原始帧\\frame-02.png",
+          "progress": 0.15333333333333332,
+          "samples": [
+            {
+              "npcId": "D",
+              "currentTime": 46,
+              "durationMs": 300,
+              "transform": "matrix(1, 0, 0, 1, 315.29, 0)",
+              "opacity": "1",
+              "keyframes": [
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "translate(415.286px, 0px)",
+                  "computedOffset": 0
+                },
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "none",
+                  "computedOffset": 1
+                }
+              ]
+            },
+            {
+              "npcId": "M",
+              "currentTime": 39.86666666666666,
+              "durationMs": 260,
+              "transform": "matrix(1, 0, 0, 1, 10.96, 0)",
+              "opacity": "0.240788",
+              "keyframes": [
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "translate(14.436px, 0px)",
+                  "opacity": "0",
+                  "computedOffset": 0
+                },
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "none",
+                  "opacity": "1",
+                  "computedOffset": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "file": "07-原始帧\\frame-03.png",
+          "progress": 0.23,
+          "samples": [
+            {
+              "npcId": "D",
+              "currentTime": 69,
+              "durationMs": 300,
+              "transform": "matrix(1, 0, 0, 1, 269.706, 0)",
+              "opacity": "1",
+              "keyframes": [
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "translate(415.286px, 0px)",
+                  "computedOffset": 0
+                },
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "none",
+                  "computedOffset": 1
+                }
+              ]
+            },
+            {
+              "npcId": "M",
+              "currentTime": 59.800000000000004,
+              "durationMs": 260,
+              "transform": "matrix(1, 0, 0, 1, 9.37539, 0)",
+              "opacity": "0.350555",
+              "keyframes": [
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "translate(14.436px, 0px)",
+                  "opacity": "0",
+                  "computedOffset": 0
+                },
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "none",
+                  "opacity": "1",
+                  "computedOffset": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "file": "07-新增角色进场与原角色走位-中间帧.png",
+          "progress": 0.30666666666666664,
+          "samples": [
+            {
+              "npcId": "D",
+              "currentTime": 92,
+              "durationMs": 300,
+              "transform": "matrix(1, 0, 0, 1, 226.78, 0)",
+              "opacity": "1",
+              "keyframes": [
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "translate(415.286px, 0px)",
+                  "computedOffset": 0
+                },
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "none",
+                  "computedOffset": 1
+                }
+              ]
+            },
+            {
+              "npcId": "M",
+              "currentTime": 79.73333333333332,
+              "durationMs": 260,
+              "transform": "matrix(1, 0, 0, 1, 7.88324, 0)",
+              "opacity": "0.453918",
+              "keyframes": [
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "translate(14.436px, 0px)",
+                  "opacity": "0",
+                  "computedOffset": 0
+                },
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "none",
+                  "opacity": "1",
+                  "computedOffset": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "file": "07-原始帧\\frame-05.png",
+          "progress": 0.38333333333333336,
+          "samples": [
+            {
+              "npcId": "D",
+              "currentTime": 115.00000000000001,
+              "durationMs": 300,
+              "transform": "matrix(1, 0, 0, 1, 186.575, 0)",
+              "opacity": "1",
+              "keyframes": [
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "translate(415.286px, 0px)",
+                  "computedOffset": 0
+                },
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "none",
+                  "computedOffset": 1
+                }
+              ]
+            },
+            {
+              "npcId": "M",
+              "currentTime": 99.66666666666667,
+              "durationMs": 260,
+              "transform": "matrix(1, 0, 0, 1, 6.48564, 0)",
+              "opacity": "0.550731",
+              "keyframes": [
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "translate(14.436px, 0px)",
+                  "opacity": "0",
+                  "computedOffset": 0
+                },
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "none",
+                  "opacity": "1",
+                  "computedOffset": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "file": "07-原始帧\\frame-06.png",
+          "progress": 0.46,
+          "samples": [
+            {
+              "npcId": "D",
+              "currentTime": 138,
+              "durationMs": 300,
+              "transform": "matrix(1, 0, 0, 1, 149.236, 0)",
+              "opacity": "1",
+              "keyframes": [
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "translate(415.286px, 0px)",
+                  "computedOffset": 0
+                },
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "none",
+                  "computedOffset": 1
+                }
+              ]
+            },
+            {
+              "npcId": "M",
+              "currentTime": 119.60000000000001,
+              "durationMs": 260,
+              "transform": "matrix(1, 0, 0, 1, 5.18768, 0)",
+              "opacity": "0.640643",
+              "keyframes": [
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "translate(14.436px, 0px)",
+                  "opacity": "0",
+                  "computedOffset": 0
+                },
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "none",
+                  "opacity": "1",
+                  "computedOffset": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "file": "07-原始帧\\frame-07.png",
+          "progress": 0.5366666666666667,
+          "samples": [
+            {
+              "npcId": "D",
+              "currentTime": 161.00000000000003,
+              "durationMs": 300,
+              "transform": "matrix(1, 0, 0, 1, 114.984, 0)",
+              "opacity": "1",
+              "keyframes": [
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "translate(415.286px, 0px)",
+                  "computedOffset": 0
+                },
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "none",
+                  "computedOffset": 1
+                }
+              ]
+            },
+            {
+              "npcId": "M",
+              "currentTime": 139.53333333333336,
+              "durationMs": 260,
+              "transform": "matrix(1, 0, 0, 1, 3.99703, 0)",
+              "opacity": "0.72312",
+              "keyframes": [
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "translate(14.436px, 0px)",
+                  "opacity": "0",
+                  "computedOffset": 0
+                },
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "none",
+                  "opacity": "1",
+                  "computedOffset": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "file": "07-原始帧\\frame-08.png",
+          "progress": 0.6133333333333333,
+          "samples": [
+            {
+              "npcId": "D",
+              "currentTime": 184,
+              "durationMs": 300,
+              "transform": "matrix(1, 0, 0, 1, 84.1204, 0)",
+              "opacity": "1",
+              "keyframes": [
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "translate(415.286px, 0px)",
+                  "computedOffset": 0
+                },
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "none",
+                  "computedOffset": 1
+                }
+              ]
+            },
+            {
+              "npcId": "M",
+              "currentTime": 159.46666666666664,
+              "durationMs": 260,
+              "transform": "matrix(1, 0, 0, 1, 2.92416, 0)",
+              "opacity": "0.79744",
+              "keyframes": [
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "translate(14.436px, 0px)",
+                  "opacity": "0",
+                  "computedOffset": 0
+                },
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "none",
+                  "opacity": "1",
+                  "computedOffset": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "file": "07-原始帧\\frame-09.png",
+          "progress": 0.6900000000000001,
+          "samples": [
+            {
+              "npcId": "D",
+              "currentTime": 207.00000000000003,
+              "durationMs": 300,
+              "transform": "matrix(1, 0, 0, 1, 57.0394, 0)",
+              "opacity": "1",
+              "keyframes": [
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "translate(415.286px, 0px)",
+                  "computedOffset": 0
+                },
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "none",
+                  "computedOffset": 1
+                }
+              ]
+            },
+            {
+              "npcId": "M",
+              "currentTime": 179.4,
+              "durationMs": 260,
+              "transform": "matrix(1, 0, 0, 1, 1.98278, 0)",
+              "opacity": "0.86265",
+              "keyframes": [
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "translate(14.436px, 0px)",
+                  "opacity": "0",
+                  "computedOffset": 0
+                },
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "none",
+                  "opacity": "1",
+                  "computedOffset": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "file": "07-原始帧\\frame-10.png",
+          "progress": 0.7666666666666667,
+          "samples": [
+            {
+              "npcId": "D",
+              "currentTime": 230.00000000000003,
+              "durationMs": 300,
+              "transform": "matrix(1, 0, 0, 1, 34.2602, 0)",
+              "opacity": "1",
+              "keyframes": [
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "translate(415.286px, 0px)",
+                  "computedOffset": 0
+                },
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "none",
+                  "computedOffset": 1
+                }
+              ]
+            },
+            {
+              "npcId": "M",
+              "currentTime": 199.33333333333334,
+              "durationMs": 260,
+              "transform": "matrix(1, 0, 0, 1, 1.19094, 0)",
+              "opacity": "0.917502",
+              "keyframes": [
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "translate(14.436px, 0px)",
+                  "opacity": "0",
+                  "computedOffset": 0
+                },
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "none",
+                  "opacity": "1",
+                  "computedOffset": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "file": "07-原始帧\\frame-11.png",
+          "progress": 0.8433333333333334,
+          "samples": [
+            {
+              "npcId": "D",
+              "currentTime": 253,
+              "durationMs": 300,
+              "transform": "matrix(1, 0, 0, 1, 16.4725, 0)",
+              "opacity": "1",
+              "keyframes": [
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "translate(415.286px, 0px)",
+                  "computedOffset": 0
+                },
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "none",
+                  "computedOffset": 1
+                }
+              ]
+            },
+            {
+              "npcId": "M",
+              "currentTime": 219.26666666666668,
+              "durationMs": 260,
+              "transform": "matrix(1, 0, 0, 1, 0.57261, 0)",
+              "opacity": "0.960335",
+              "keyframes": [
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "translate(14.436px, 0px)",
+                  "opacity": "0",
+                  "computedOffset": 0
+                },
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "none",
+                  "opacity": "1",
+                  "computedOffset": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "file": "07-原始帧\\frame-12.png",
+          "progress": 0.92,
+          "samples": [
+            {
+              "npcId": "D",
+              "currentTime": 276,
+              "durationMs": 300,
+              "transform": "matrix(1, 0, 0, 1, 4.61451, 0)",
+              "opacity": "1",
+              "keyframes": [
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "translate(415.286px, 0px)",
+                  "computedOffset": 0
+                },
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "none",
+                  "computedOffset": 1
+                }
+              ]
+            },
+            {
+              "npcId": "M",
+              "currentTime": 239.20000000000002,
+              "durationMs": 260,
+              "transform": "matrix(1, 0, 0, 1, 0.160408, 0)",
+              "opacity": "0.988888",
+              "keyframes": [
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "translate(14.436px, 0px)",
+                  "opacity": "0",
+                  "computedOffset": 0
+                },
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "none",
+                  "opacity": "1",
+                  "computedOffset": 1
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "08",
+      "label": "退场 + 留场角色回到单人站位",
+      "frames": [
+        {
+          "file": "08-原始帧\\frame-00.png",
+          "progress": 0,
+          "samples": [
+            {
+              "npcId": "D",
+              "currentTime": 0,
+              "durationMs": 300,
+              "transform": "matrix(1, 0, 0, 1, -415.286, 0)",
+              "opacity": "1",
+              "keyframes": [
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "translate(-415.286px, 0px)",
+                  "computedOffset": 0
+                },
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "none",
+                  "computedOffset": 1
+                }
+              ]
+            },
+            {
+              "npcId": "M",
+              "currentTime": 0,
+              "durationMs": 190,
+              "transform": "matrix(1, 0, 0, 1, 0, 0)",
+              "opacity": "1",
+              "keyframes": [
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "translate(0px, 0px)",
+                  "opacity": "1",
+                  "computedOffset": 0
+                },
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "translate(9.624px, 0px)",
+                  "opacity": "0",
+                  "computedOffset": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "file": "08-原始帧\\frame-01.png",
+          "progress": 0.07666666666666666,
+          "samples": [
+            {
+              "npcId": "D",
+              "currentTime": 23,
+              "durationMs": 300,
+              "transform": "matrix(1, 0, 0, 1, -363.616, 0)",
+              "opacity": "1",
+              "keyframes": [
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "translate(-415.286px, 0px)",
+                  "computedOffset": 0
+                },
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "none",
+                  "computedOffset": 1
+                }
+              ]
+            },
+            {
+              "npcId": "M",
+              "currentTime": 14.566666666666666,
+              "durationMs": 190,
+              "transform": "matrix(1, 0, 0, 1, 1.19742, 0)",
+              "opacity": "0.87558",
+              "keyframes": [
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "translate(0px, 0px)",
+                  "opacity": "1",
+                  "computedOffset": 0
+                },
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "translate(9.624px, 0px)",
+                  "opacity": "0",
+                  "computedOffset": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "file": "08-原始帧\\frame-02.png",
+          "progress": 0.15333333333333332,
+          "samples": [
+            {
+              "npcId": "D",
+              "currentTime": 46,
+              "durationMs": 300,
+              "transform": "matrix(1, 0, 0, 1, -315.29, 0)",
+              "opacity": "1",
+              "keyframes": [
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "translate(-415.286px, 0px)",
+                  "computedOffset": 0
+                },
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "none",
+                  "computedOffset": 1
+                }
+              ]
+            },
+            {
+              "npcId": "M",
+              "currentTime": 29.133333333333333,
+              "durationMs": 190,
+              "transform": "matrix(1, 0, 0, 1, 2.31735, 0)",
+              "opacity": "0.759212",
+              "keyframes": [
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "translate(0px, 0px)",
+                  "opacity": "1",
+                  "computedOffset": 0
+                },
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "translate(9.624px, 0px)",
+                  "opacity": "0",
+                  "computedOffset": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "file": "08-原始帧\\frame-03.png",
+          "progress": 0.23,
+          "samples": [
+            {
+              "npcId": "D",
+              "currentTime": 69,
+              "durationMs": 300,
+              "transform": "matrix(1, 0, 0, 1, -269.706, 0)",
+              "opacity": "1",
+              "keyframes": [
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "translate(-415.286px, 0px)",
+                  "computedOffset": 0
+                },
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "none",
+                  "computedOffset": 1
+                }
+              ]
+            },
+            {
+              "npcId": "M",
+              "currentTime": 43.7,
+              "durationMs": 190,
+              "transform": "matrix(1, 0, 0, 1, 3.37374, 0)",
+              "opacity": "0.649445",
+              "keyframes": [
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "translate(0px, 0px)",
+                  "opacity": "1",
+                  "computedOffset": 0
+                },
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "translate(9.624px, 0px)",
+                  "opacity": "0",
+                  "computedOffset": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "file": "08-角色退场与回位走位-中间帧.png",
+          "progress": 0.30666666666666664,
+          "samples": [
+            {
+              "npcId": "D",
+              "currentTime": 92,
+              "durationMs": 300,
+              "transform": "matrix(1, 0, 0, 1, -226.78, 0)",
+              "opacity": "1",
+              "keyframes": [
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "translate(-415.286px, 0px)",
+                  "computedOffset": 0
+                },
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "none",
+                  "computedOffset": 1
+                }
+              ]
+            },
+            {
+              "npcId": "M",
+              "currentTime": 58.266666666666666,
+              "durationMs": 190,
+              "transform": "matrix(1, 0, 0, 1, 4.3685, 0)",
+              "opacity": "0.546082",
+              "keyframes": [
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "translate(0px, 0px)",
+                  "opacity": "1",
+                  "computedOffset": 0
+                },
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "translate(9.624px, 0px)",
+                  "opacity": "0",
+                  "computedOffset": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "file": "08-原始帧\\frame-05.png",
+          "progress": 0.38333333333333336,
+          "samples": [
+            {
+              "npcId": "D",
+              "currentTime": 115.00000000000001,
+              "durationMs": 300,
+              "transform": "matrix(1, 0, 0, 1, -186.575, 0)",
+              "opacity": "1",
+              "keyframes": [
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "translate(-415.286px, 0px)",
+                  "computedOffset": 0
+                },
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "none",
+                  "computedOffset": 1
+                }
+              ]
+            },
+            {
+              "npcId": "M",
+              "currentTime": 72.83333333333334,
+              "durationMs": 190,
+              "transform": "matrix(1, 0, 0, 1, 5.30024, 0)",
+              "opacity": "0.449269",
+              "keyframes": [
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "translate(0px, 0px)",
+                  "opacity": "1",
+                  "computedOffset": 0
+                },
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "translate(9.624px, 0px)",
+                  "opacity": "0",
+                  "computedOffset": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "file": "08-原始帧\\frame-06.png",
+          "progress": 0.46,
+          "samples": [
+            {
+              "npcId": "D",
+              "currentTime": 138,
+              "durationMs": 300,
+              "transform": "matrix(1, 0, 0, 1, -149.236, 0)",
+              "opacity": "1",
+              "keyframes": [
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "translate(-415.286px, 0px)",
+                  "computedOffset": 0
+                },
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "none",
+                  "computedOffset": 1
+                }
+              ]
+            },
+            {
+              "npcId": "M",
+              "currentTime": 87.4,
+              "durationMs": 190,
+              "transform": "matrix(1, 0, 0, 1, 6.16555, 0)",
+              "opacity": "0.359357",
+              "keyframes": [
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "translate(0px, 0px)",
+                  "opacity": "1",
+                  "computedOffset": 0
+                },
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "translate(9.624px, 0px)",
+                  "opacity": "0",
+                  "computedOffset": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "file": "08-原始帧\\frame-07.png",
+          "progress": 0.5366666666666667,
+          "samples": [
+            {
+              "npcId": "D",
+              "currentTime": 161.00000000000003,
+              "durationMs": 300,
+              "transform": "matrix(1, 0, 0, 1, -114.984, 0)",
+              "opacity": "1",
+              "keyframes": [
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "translate(-415.286px, 0px)",
+                  "computedOffset": 0
+                },
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "none",
+                  "computedOffset": 1
+                }
+              ]
+            },
+            {
+              "npcId": "M",
+              "currentTime": 101.96666666666668,
+              "durationMs": 190,
+              "transform": "matrix(1, 0, 0, 1, 6.95931, 0)",
+              "opacity": "0.27688",
+              "keyframes": [
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "translate(0px, 0px)",
+                  "opacity": "1",
+                  "computedOffset": 0
+                },
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "translate(9.624px, 0px)",
+                  "opacity": "0",
+                  "computedOffset": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "file": "08-原始帧\\frame-08.png",
+          "progress": 0.6133333333333333,
+          "samples": [
+            {
+              "npcId": "D",
+              "currentTime": 184,
+              "durationMs": 300,
+              "transform": "matrix(1, 0, 0, 1, -84.1204, 0)",
+              "opacity": "1",
+              "keyframes": [
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "translate(-415.286px, 0px)",
+                  "computedOffset": 0
+                },
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "none",
+                  "computedOffset": 1
+                }
+              ]
+            },
+            {
+              "npcId": "M",
+              "currentTime": 116.53333333333333,
+              "durationMs": 190,
+              "transform": "matrix(1, 0, 0, 1, 7.67456, 0)",
+              "opacity": "0.20256",
+              "keyframes": [
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "translate(0px, 0px)",
+                  "opacity": "1",
+                  "computedOffset": 0
+                },
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "translate(9.624px, 0px)",
+                  "opacity": "0",
+                  "computedOffset": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "file": "08-原始帧\\frame-09.png",
+          "progress": 0.6900000000000001,
+          "samples": [
+            {
+              "npcId": "D",
+              "currentTime": 207.00000000000003,
+              "durationMs": 300,
+              "transform": "matrix(1, 0, 0, 1, -57.0394, 0)",
+              "opacity": "1",
+              "keyframes": [
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "translate(-415.286px, 0px)",
+                  "computedOffset": 0
+                },
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "none",
+                  "computedOffset": 1
+                }
+              ]
+            },
+            {
+              "npcId": "M",
+              "currentTime": 131.10000000000002,
+              "durationMs": 190,
+              "transform": "matrix(1, 0, 0, 1, 8.30215, 0)",
+              "opacity": "0.13735",
+              "keyframes": [
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "translate(0px, 0px)",
+                  "opacity": "1",
+                  "computedOffset": 0
+                },
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "translate(9.624px, 0px)",
+                  "opacity": "0",
+                  "computedOffset": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "file": "08-原始帧\\frame-10.png",
+          "progress": 0.7666666666666667,
+          "samples": [
+            {
+              "npcId": "D",
+              "currentTime": 230.00000000000003,
+              "durationMs": 300,
+              "transform": "matrix(1, 0, 0, 1, -34.2602, 0)",
+              "opacity": "1",
+              "keyframes": [
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "translate(-415.286px, 0px)",
+                  "computedOffset": 0
+                },
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "none",
+                  "computedOffset": 1
+                }
+              ]
+            },
+            {
+              "npcId": "M",
+              "currentTime": 145.66666666666669,
+              "durationMs": 190,
+              "transform": "matrix(1, 0, 0, 1, 8.83004, 0)",
+              "opacity": "0.0824979",
+              "keyframes": [
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "translate(0px, 0px)",
+                  "opacity": "1",
+                  "computedOffset": 0
+                },
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "translate(9.624px, 0px)",
+                  "opacity": "0",
+                  "computedOffset": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "file": "08-原始帧\\frame-11.png",
+          "progress": 0.8433333333333334,
+          "samples": [
+            {
+              "npcId": "D",
+              "currentTime": 253,
+              "durationMs": 300,
+              "transform": "matrix(1, 0, 0, 1, -16.4725, 0)",
+              "opacity": "1",
+              "keyframes": [
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "translate(-415.286px, 0px)",
+                  "computedOffset": 0
+                },
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "none",
+                  "computedOffset": 1
+                }
+              ]
+            },
+            {
+              "npcId": "M",
+              "currentTime": 160.23333333333335,
+              "durationMs": 190,
+              "transform": "matrix(1, 0, 0, 1, 9.24226, 0)",
+              "opacity": "0.0396654",
+              "keyframes": [
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "translate(0px, 0px)",
+                  "opacity": "1",
+                  "computedOffset": 0
+                },
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "translate(9.624px, 0px)",
+                  "opacity": "0",
+                  "computedOffset": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "file": "08-原始帧\\frame-12.png",
+          "progress": 0.92,
+          "samples": [
+            {
+              "npcId": "D",
+              "currentTime": 276,
+              "durationMs": 300,
+              "transform": "matrix(1, 0, 0, 1, -4.61451, 0)",
+              "opacity": "1",
+              "keyframes": [
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "translate(-415.286px, 0px)",
+                  "computedOffset": 0
+                },
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "none",
+                  "computedOffset": 1
+                }
+              ]
+            },
+            {
+              "npcId": "M",
+              "currentTime": 174.8,
+              "durationMs": 190,
+              "transform": "matrix(1, 0, 0, 1, 9.51706, 0)",
+              "opacity": "0.0111116",
+              "keyframes": [
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "translate(0px, 0px)",
+                  "opacity": "1",
+                  "computedOffset": 0
+                },
+                {
+                  "offset": null,
+                  "easing": "linear",
+                  "composite": "auto",
+                  "transform": "translate(9.624px, 0px)",
+                  "opacity": "0",
+                  "computedOffset": 1
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "startedAt": "2026-12-11T04:58:23.953Z",
+  "motionFrames": "C:\\Users\\xpeng\\AppData\\Local\\Temp\\gal-motion-XwnRGE",
+  "status": "PASS",
+  "completedAt": "2026-12-11T04:59:02.211Z",
+  "browser": "Chrome/158.0.8127.108",
+  "node": "v24.21.0",
+  "localApiRequests": 0,
+  "unmatchedApiRequests": 0,
+  "logs": [],
+  "networkViolations": []
+}

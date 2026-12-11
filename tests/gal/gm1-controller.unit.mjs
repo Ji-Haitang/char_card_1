@@ -3,10 +3,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadPresentation, read } from './_sandbox.mjs';
 
-const TWO = '甲。|沙漠|09:00|雨烛:微笑|none\n乙。|沙漠|09:30|安慕:平静|none';
+const TWO = '甲。|沙漠|09:00|雨烛:微笑|none\n乙。|客栈|09:30|安慕:平静|none';
 const OPTS = { mask: true, allowEnamor: true, recordLastValid: true, mode: 1 };
 const uiSource = await read('module/game-ui.js');
-const imgOf = layer => layer.children[0];
+const imgOf = layer => layer.querySelector('img');
 const gm1 = (globals = {}) => loadPresentation({
   GameMode: 1, companionNPC: ['雨烛', '安慕'], mapLocation: '龟兹', randIdx: 1, ...globals,
 });
@@ -16,8 +16,8 @@ function holdCover(box) {
   let release;
   const original = box.sandbox.GameSceneBridge.playCurtain;
   box.sandbox.GameSceneBridge.playCurtain = (...args) => {
-    original(...args);
-    return args[0] ? new Promise(resolve => { release = resolve; }) : Promise.resolve();
+    const played = original(...args);
+    return args[0] ? new Promise(resolve => { release = () => resolve(played); }) : played;
   };
   return () => { assert.equal(typeof release, 'function', 'cover has started'); release(); };
 }
@@ -53,7 +53,7 @@ test('GM1 first frame renders synchronously with existing side effects and no GM
   assert.deepEqual(box.bridgeCalls, { busy: [], curtain: [] });
 });
 
-test('GM1 and GM0 use the same G19 matrix and curtain copy for CG/cast changes', async () => {
+test('GM1 and GM0 keep curtains for CG identity changes while same-background cast changes update locally', async () => {
   const text = [
     '甲。|沙漠|09:00|雨烛:微笑|none',
     '乙。|沙漠|09:10|雨烛:微笑|露胸',
@@ -70,7 +70,7 @@ test('GM1 and GM0 use the same G19 matrix and curtain copy for CG/cast changes',
   downhill.setFrames(text); sect.setFrames(text);
   go(downhill, 0);
   await sect.pres().enter({ pageIndex: 0, curtain: false });
-  const expected = [2, 2, 4, 6, 8, 10, 12, 12, 12];
+  const expected = [2, 2, 4, 6, 8, 8, 8, 8, 8];
   for (let i = 1; i < 10; i++) {
     await go(downhill, i); await sect.pres().goto(i);
     assert.equal(downhill.bridgeCalls.curtain.length, expected[i - 1], `frame ${i}`);
@@ -101,7 +101,7 @@ test('GM1 keeps the old layers and last-valid index until the sheet covers the v
   assert.equal(imgOf(box.emotionLayers()[0]).alt, '雨烛-微笑');
   release();
   assert.equal(await task, true);
-  assert.notEqual(box.layers()[0], layer);
+  assert.equal(box.layers()[0], layer, '盖纸后在同一根上更新目标');
   assert.equal(box.get('window.__lastValidSlgIndex'), 1);
   assert.equal(imgOf(box.emotionLayers()[0]).alt, '安慕-平静');
   assert.deepEqual(box.bridgeCalls.curtain.map(call => call.cover), [true, false]);
@@ -137,10 +137,10 @@ test('real GM1 same-page refresh during reveal applies the CG switch without ano
   const revealing = new Promise(resolve => { revealStarted = resolve; });
   const original = box.sandbox.GameSceneBridge.playCurtain;
   box.sandbox.GameSceneBridge.playCurtain = (...args) => {
-    original(...args);
-    if (args[0]) return Promise.resolve();
+    const played = original(...args);
+    if (args[0]) return played;
     revealStarted();
-    return new Promise(resolve => { releaseReveal = resolve; });
+    return new Promise(resolve => { releaseReveal = () => resolve(played); });
   };
   box.run('doNextPage()');
   await revealing;

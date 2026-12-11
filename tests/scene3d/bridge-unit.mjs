@@ -425,7 +425,7 @@ test('special-page activation retires shared location menu even when game locati
 function curtainHost(stored) {
   const marker = '    window.GameSceneBridge =';
   assert.ok(source.includes(marker));
-  const game = host({ stored, patch: src => src.replace(marker, '    window.__turnTest = { set(v) { turn = v; }, get() { return turn; } };\n' + marker) });
+  const game = host({ stored, patch: src => src.replace(marker, '    window.__turnTest = { set(v) { turn = v; }, get() { return turn; }, begin: beginTurn, cancel: cancelPageAnimation };\n' + marker) });
   game.pageTurn = () => game.elements.get('main-viewport').children.find(node => node.dataset.scene3dOwned === 'page') || null;
   return game;
 }
@@ -455,6 +455,37 @@ test('playCurtain builds the sheet with GAL seal even when 3D preference is disa
   await game.bridge.playCurtain(false);
   assert.equal(game.elements.get('main-viewport').children.filter(node => node.dataset.scene3dOwned === 'page').length, 1);
 });
+test('GAL cover credentials require a committed sheet and expire on reveal or 3D takeover', async () => {
+  const game = curtainHost('{"enabled":false}');
+  game.bridge.start(); await drain();
+  const cover = await game.bridge.playCurtain(true, '第一回', '', '话本');
+  assert.equal(cover.covered, true, 'reduced-motion cover commits immediately');
+  assert.equal(game.bridge.isCurtainCovered(cover.ownerToken), true);
+  const reveal = game.bridge.playCurtain(false);
+  assert.equal(game.bridge.isCurtainCovered(cover.ownerToken), false, 'reveal revokes coverage before its promise settles');
+  await reveal;
+  const owned = await game.bridge.playCurtain(true, '第二回');
+  game.run('window.__turnTest.begin({gameLocationId:"cangjingge",sceneId:"library"})');
+  assert.equal(game.bridge.isCurtainCovered(owned.ownerToken), false, 'actual 3D takeover invalidates the GAL owner');
+  await game.bridge.playCurtain(false);
+  assert.equal(game.pageTurn().hidden, false, 'stale GAL reveal leaves the 3D-owned sheet in place');
+  game.run('window.__turnTest.set(null)');
+  game.context.matchMedia = () => ({ matches: false });
+  const sheet = game.pageTurn().children[0];
+  sheet.style.transform = 'pending-cover';
+  sheet.animate = () => {
+    let reject;
+    const finished = new Promise((_, fail) => { reject = fail; });
+    return { finished, cancel() { reject(new Error('cancelled')); } };
+  };
+  const cancelled = game.bridge.playCurtain(true, '第三回');
+  game.run('window.__turnTest.cancel()');
+  assert.equal((await cancelled).covered, false, 'cancellation resolves without committing coverage');
+  assert.equal(sheet.style.transform, 'pending-cover', 'cancelled animation does not apply the covering end pose');
+  game.context.matchMedia = () => ({ matches: true });
+  await game.bridge.playCurtain(false);
+});
+
 test('playCurtain yields to an in-flight 3D room turn: no DOM, immediate resolve; hasPendingApply reflects it', async () => {
   const game = curtainHost('{"enabled":false}');
   game.bridge.start(); await drain();

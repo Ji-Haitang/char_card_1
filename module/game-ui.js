@@ -309,13 +309,26 @@ const galPresentation = (() => {
     let pendingGoto = 0;
     let chain = Promise.resolve();
     let slgSession = null; // GM1 当前已显示帧与排队换帧的所有权；新文本/清层/reset 后旧任务失效
+    const layerStates = new WeakMap();
+    let gm0Visual = null;
+
+    function settleLayers(layer) { if (layer) galPortraitEffects.settle(layer); }
+    function pauseLayers(layer, paused) { if (layer) galPortraitEffects.pause(layer, paused); }
+    function disposeLayers(layer) {
+        if (!layer) return;
+        galPortraitEffects.dispose(layer);
+        const owned = layerStates.get(layer);
+        if (owned?.mask) owned.mask.remove();
+        layerStates.delete(layer);
+    }
 
     // 只清直系子层：横屏阅卷把同一套图层挂在 #main-viewport 内更深一层的自有舞台上，
     // 原演出清层不得穿透进去（反之阅卷清自己的舞台也不碰视窗直系层）。
     function removeLayers(viewport) {
         if (!viewport) return;
         Array.from(viewport.children || []).forEach(el => {
-            if (el.classList && (el.classList.contains('slg-layer-container') || el.classList.contains('slg-interaction-mask'))) el.remove();
+            if (el.classList?.contains('slg-layer-container')) { disposeLayers(el); el.remove(); }
+            else if (el.classList?.contains('slg-interaction-mask')) el.remove();
         });
     }
     function clearLayers(viewport) {
@@ -389,42 +402,60 @@ const galPresentation = (() => {
         return img;
     }
 
-    /**
-     * 渲染一帧图层到 viewport（不清旧层，调用方决定何时 clearLayers）。
-     * opts = { mask, allowEnamor, recordLastValid, mode, portraitFallback, onMaskClick,
-     *          context（冻结世界快照；缺省取实时全局）, missing（Set，缺图记忆）, sceneTag（false 不画地点匾） }
-     */
+    /** Create one display root; later pages update its plates and keyed actors in place. */
     function renderLayers(viewport, frame, opts) {
         const d = doc();
         if (!viewport || !frame || !d) return null;
+        opts = opts || {};
+        const container = d.createElement('div');
+        container.className = 'slg-layer-container';
+        if (opts.layerClass) container.classList.add(opts.layerClass);
+        layerStates.set(container, { viewport, mask: null, onMaskClick: null, plates: new Map() });
+        viewport.appendChild(container);
+        return updateLayers(container, frame, opts);
+    }
+    function updateLayers(container, frame, opts) {
+        const owned = layerStates.get(container), d = doc();
+        if (!owned || !frame || !d) return null;
         opts = opts || {};
         const mode = has(opts.mode) ? opts.mode : ((typeof GameMode !== 'undefined') ? GameMode : 1);
         const ctx = contextFor(mode, frame, opts.context);
         const ver3d = ctx.skin === 'pixel';
         const missing = opts.missing || null;
-
-        if (opts.mask) {
-            const mask = d.createElement('div');
-            mask.className = 'slg-interaction-mask';
-            if (typeof opts.onMaskClick === 'function') mask.addEventListener('click', opts.onMaskClick);
-            viewport.appendChild(mask);
-        }
-        const container = d.createElement('div');
-        container.className = 'slg-layer-container';
         container.dataset.galMode = String(mode);
-        if (ver3d) container.classList.add('gal-3dver'); // 毛玻璃场景 + 左侧立绘镜像的作用域类
-
-        // 1) 场景图层（像素皮肤缺图回退常规场景图；素材齐全时候选链只有一项）
+        container.classList.toggle('gal-3dver', ver3d);
+        if (opts.layerClass) container.classList.add(opts.layerClass);
+        // Mask ownership stays with this display root, outside the actor diff.
+        if (opts.mask && !owned.mask) {
+            owned.mask = d.createElement('div');
+            owned.mask.className = 'slg-interaction-mask';
+            owned.viewport.appendChild(owned.mask);
+        } else if (!opts.mask && owned.mask) {
+            owned.mask.remove(); owned.mask = null; owned.onMaskClick = null;
+        }
+        if (owned.mask && owned.onMaskClick !== opts.onMaskClick) {
+            if (owned.onMaskClick) owned.mask.removeEventListener('click', owned.onMaskClick);
+            owned.onMaskClick = opts.onMaskClick || null;
+            if (owned.onMaskClick) owned.mask.addEventListener('click', owned.onMaskClick);
+        }
+        function plate(key, className, urls, alt, removeOnFail) {
+            const before = owned.plates.get(key);
+            const signature = JSON.stringify([urls, alt, removeOnFail]);
+            if (before?.signature === signature && before.layer.parentNode === container) return before.layer;
+            if (before) before.layer.remove();
+            owned.plates.delete(key);
+            if (!urls.length) return null;
+            const layer = d.createElement('div'); layer.className = className;
+            mountImage(layer, urls, alt, missing, removeOnFail);
+            owned.plates.set(key, { signature, layer });
+            container.appendChild(layer);
+            return layer;
+        }
         const scene = galSceneResources.sceneFor(frame, ctx);
         const sceneUrl = scene.background || null;
         const sceneUrls = candidatesOf([sceneUrl, ver3d ? galSceneResources.sceneFor(frame, Object.assign({}, ctx, { skin: 'normal' })).background : null], missing);
-        if (sceneUrls.length) {
-            const sceneLayer = d.createElement('div');
-            sceneLayer.className = 'slg-layer slg-scene-layer';
-            if (opts.recordLastValid) { try { window.__lastValidSceneUrl = sceneUrl; } catch (e) {} }
-            mountImage(sceneLayer, sceneUrls, `${frame.scene || 'none'}`, missing, !!missing);
-            container.appendChild(sceneLayer);
-        }
+        if (opts.recordLastValid && sceneUrl) { try { window.__lastValidSceneUrl = sceneUrl; } catch (e) {} }
+        plate('scene', 'slg-layer slg-scene-layer', sceneUrls, `${frame.scene || 'none'}`, !!missing);
 
         // 2) NPC 表情图层：1 人居中；2 人 .slg-cast-left / .slg-cast-right。
         //    竖屏合页使用按页重算的左右序；冻结帧使用 anchor；其他原帧沿用站位记忆。
@@ -444,55 +475,48 @@ const galPresentation = (() => {
             if (samePair) displayMembers = lastPairOrder.map(name => members.find(m => m.npc === name));
             lastPairOrder = displayMembers.map(m => m.npc);
         }
-        displayMembers.forEach((m, i) => {
-            const emotionLayer = d.createElement('div');
-            emotionLayer.className = 'slg-layer slg-emotion-layer';
-            if (members.length === 2) emotionLayer.classList.add(i === 0 ? 'slg-cast-left' : 'slg-cast-right');
-            if (/^特殊CG\d+$/.test(m.emotion)) emotionLayer.classList.add('slg-emotion-special-cg');
-            if (anchored && !hasPortraitOrder) emotionLayer.style.left = m.anchor + '%';
+        const specs = displayMembers.map((m, i) => {
+            const special = /^特殊CG\d+$/.test(m.emotion);
+            const className = ['slg-layer', 'slg-emotion-layer', members.length === 2 ? (i === 0 ? 'slg-cast-left' : 'slg-cast-right') : '', special ? 'slg-emotion-special-cg' : ''].filter(Boolean).join(' ');
             if (opts.allowEnamor && m.emotion === '发情' && typeof enamor !== 'undefined' && enamor === 0) enamor = 1;
-            // 像素皮肤走像素目录；「特殊CGn」在像素目录不存在，照走 portraitFallback 回退常规立绘，与现状一致。
             const base = (opts.portraitFallback && typeof npcPortraits !== 'undefined' && npcPortraits && npcPortraits[m.id]) ? npcPortraits[m.id] : null;
             const urls = galSceneResources.portraitCandidates(m, { skin: ctx.skin, assetUrl, basePortrait: base });
-            const emoUrl = urls[0];
-            // __lastValidNpcEmotionUrl 始终记焦点（cast[0]）而非视觉左侧——站位记忆可能调换显示顺序
-            if (m === members[0] && opts.recordLastValid) { try { window.__lastValidNpcEmotionUrl = emoUrl; } catch (e) {} }
-            const shown = candidatesOf(urls, missing);
-            if (!shown.length) return;
-            mountImage(emotionLayer, shown, `${m.npc}-${m.emotion}`, missing, !!missing);
-            container.appendChild(emotionLayer);
+            if (m === members[0] && opts.recordLastValid) { try { window.__lastValidNpcEmotionUrl = urls[0]; } catch (e) {} }
+            return { id: m.id, npc: m.npc, emotion: m.emotion, special, className,
+                left: anchored && !hasPortraitOrder ? m.anchor + '%' : '',
+                urls: candidatesOf(urls, missing), alt: `${m.npc}-${m.emotion}`, removeOnFail: !!missing };
+        });
+        const cg = galSceneResources.cgFor(frame, members, ctx);
+        const cgShown = !!(cg && !(missing && missing.has(cg.url)));
+        galPortraitEffects.update(container, specs, { missing, pixel: ver3d,
+            hidden: cgShown || specs.some(a => a.special),
+            sceneKey: JSON.stringify([sceneUrl, cgShown ? cg.key : null, specs.filter(a => a.special).map(a => [a.id, a.emotion])]),
+            presentation: opts.presentation || { sourceKey: ctx.frames, frameKey: ctx.frameIndex, positionKey: ctx.frameIndex, reason: 'refresh' }
         });
 
         // 2.5) 场景标签：右上角地点名匾额（复用 .scene-title 类，古风/扁平主题样式自动生效）+ 其下小字时间（该帧无时间则不渲染）。
         //      与立绘同 z:2、DOM 在其后（压立绘）；CG 层 z:3 在其上——有 CG 的帧标签被盖住。阅卷自带章头，传 sceneTag:false。
         const labelText = opts.sceneTag === false ? '' : scene.sceneLabel;
-        if (labelText) {
-            const tag = d.createElement('div');
-            tag.className = 'slg-scene-tag';
-            const nameEl = d.createElement('div');
-            nameEl.className = 'scene-title';
-            nameEl.textContent = labelText;
-            tag.appendChild(nameEl);
-            if (frame.time) {
-                const timeEl = d.createElement('div');
-                timeEl.className = 'slg-scene-time';
-                timeEl.textContent = frame.time;
-                tag.appendChild(timeEl);
+        const labelKey = JSON.stringify([labelText, frame.time]);
+        if (owned.labelKey !== labelKey) {
+            owned.tag?.remove(); owned.tag = null; owned.labelKey = labelKey;
+            if (labelText) {
+                const tag = d.createElement('div'); tag.className = 'slg-scene-tag';
+                const nameEl = d.createElement('div'); nameEl.className = 'scene-title'; nameEl.textContent = labelText;
+                tag.appendChild(nameEl);
+                if (frame.time) {
+                    const timeEl = d.createElement('div'); timeEl.className = 'slg-scene-time'; timeEl.textContent = frame.time;
+                    tag.appendChild(timeEl);
+                }
+                owned.tag = tag;
             }
-            container.appendChild(tag);
         }
-
-        // 3) 特殊CG图层（按焦点 NPC）；素材缺口兜底：色图 404 时移除整个 CG 层，不留裂图
-        const cg = galSceneResources.cgFor(frame, members, ctx);
-        if (cg && !(missing && missing.has(cg.url))) {
-            const cgLayer = d.createElement('div');
-            cgLayer.className = 'slg-layer slg-cg-layer';
-            if (opts.recordLastValid) { try { window.__lastValidCgUrl = cg.url; } catch (e) {} }
-            mountImage(cgLayer, [cg.url], `${cg.npc}-${frame.cg}${cg.variant}`, missing, true);
+        if (owned.tag) container.appendChild(owned.tag);
+        const cgLayer = plate('cg', 'slg-layer slg-cg-layer', cgShown ? [cg.url] : [], cg ? `${cg.npc}-${frame.cg}${cg.variant}` : '', true);
+        if (cgLayer) {
             container.appendChild(cgLayer);
+            if (opts.recordLastValid) { try { window.__lastValidCgUrl = cg.url; } catch (e) {} }
         }
-
-        viewport.appendChild(container);
         return container;
     }
 
@@ -504,8 +528,12 @@ const galPresentation = (() => {
     }
     function playCurtain(cover, label, detail) {
         const b = bridge();
-        if (!b || typeof b.playCurtain !== 'function') { galLog('curtain skipped: no bridge', { cover }); return Promise.resolve(); }
-        try { return Promise.resolve(b.playCurtain(cover, label, detail, '话本')); } catch (e) { galLog('curtain threw', e); return Promise.resolve(); }
+        if (!b || typeof b.playCurtain !== 'function') { galLog('curtain skipped: no bridge', { cover }); return Promise.resolve({ covered: false }); }
+        try { return Promise.resolve(b.playCurtain(cover, label, detail, '话本')); } catch (e) { galLog('curtain threw', e); return Promise.resolve({ covered: false }); }
+    }
+    function curtainCovered(result) {
+        const b = bridge();
+        return !!(result?.covered && b?.isCurtainCovered?.(result.ownerToken));
     }
     // 演出诊断日志（统一前缀，便于在控制台按 [GAL] 过滤）
     function galLog(msg, extra) {
@@ -528,18 +556,26 @@ const galPresentation = (() => {
         try { d.body.classList[over ? 'add' : 'remove']('gal-over-3d-turn'); } catch (e) {}
     }
     // 把第 i 帧画到 viewport（恒带 mask，mask 点击 = 退出）
-    function paint(i) {
-        const list = frames();
-        const vp = viewportEl();
+    const onGm0MaskClick = () => { exit({ reason: 'stage-click', curtain: true }); };
+    function paint(i, presentation) {
+        const list = frames(), vp = viewportEl();
         if (!vp || !list.length) return false;
+        if (!gm0Visual || gm0Visual.list !== list) {
+            clearLayers(vp);
+            gm0Visual = { list, visited: new Set() };
+        }
         index = clamp(i);
-        clearLayers(vp);
         displayedFrame = frameForDisplay(index);
-        renderLayers(vp, displayedFrame, {
+        const options = {
             mask: true, allowEnamor: false, recordLastValid: false, mode: 0, portraitFallback: true,
-            onMaskClick: () => { exit({ reason: 'stage-click', curtain: true }); },
-        });
-        syncOver3dTurn(); // 兜底：enter 时刻 3D turn 可能尚未创建（observer/微任务竞态），paint 后按实况再同步一次
+            onMaskClick: onGm0MaskClick,
+            presentation: Object.assign({ sourceKey: list, frameKey: displayedFrame.portraitFrameIndex ?? index,
+                positionKey: index, reason: 'refresh', visited: gm0Visual.visited }, presentation)
+        };
+        const layer = vp.querySelector('.slg-layer-container');
+        if (layer && layerStates.has(layer)) updateLayers(layer, displayedFrame, options);
+        else renderLayers(vp, displayedFrame, options);
+        syncOver3dTurn();
         return true;
     }
 
@@ -562,14 +598,14 @@ const galPresentation = (() => {
         const b = bridge();
         galLog('enter', { source: opts.source, target, frames: list.length, curtain, bridgeTurn: !!(b && typeof b.hasPendingApply === 'function' && b.hasPendingApply()) });
         const run = async () => {
-            if (curtain) await playCurtain(true, `第${cnNumber(target + 1)}回`, curtainDetail(frame));
+            const coverResult = curtain ? await playCurtain(true, `第${cnNumber(target + 1)}回`, curtainDetail(frame)) : null;
             if (gen !== myGen) {
                 // 封面期间被 exit/reset 抢先：纸已盖上就必须揭开，否则纸页会永久盖在视窗上
                 if (curtain) await playCurtain(false);
                 galLog('enter aborted by newer op', { target });
                 return false;
             }
-            paint(index);
+            paint(index, { reason: 'enter', covered: curtainCovered(coverResult) });
             if (curtain) await playCurtain(false);
             return gen === myGen;
         };
@@ -582,13 +618,9 @@ const galPresentation = (() => {
     function cgKeyOf(frame) {
         const enabled = (typeof cgContentEnabled !== 'undefined') && cgContentEnabled;
         if (!enabled || !frame || !frame.cg || frame.cg === 'none') return null;
-        const focus = castOf(frame)[0];
+        const members = castOf(frame);
+        const focus = members.find(m => m.id === frame.cgOwnerId) || members[0];
         return focus ? focus.npc + ':' + frame.cg : null;
-    }
-    // NPC 阵容键：出场成员名字集合（排序去序）——主次互换、表情变化都不算阵容变化
-    function castKeyOf(frame) {
-        if (!frame) return '';
-        return castOf(frame).map(m => m.npc).sort().join('|');
     }
     // 场景图键：按实际显示的场景图 URL 比较（与 renderLayers 同源）——GM0 非门派场景统一回退天山派图，
     // 场景名不同但图相同不算变化；GM1 scene=none 无场景图记为 null。
@@ -596,13 +628,12 @@ const galPresentation = (() => {
         if (!frame) return null;
         try { return sceneUrlFor(frame, mode) || null; } catch (e) { return null; }
     }
-    // G19：场景图变化播纸；CG 身份变化（无↔有 / 前后都有但不一致）播纸；前后都无 CG 时 NPC 阵容集合变化播纸
+    // 场景/CG 改变仍播纸；同场景换人交给角色进退场，特殊整幅图也作为画面边界。
     function needsGotoCurtain(fromFrame, toFrame, mode) {
         if (sceneKeyOf(fromFrame, mode) !== sceneKeyOf(toFrame, mode)) return true;
-        const a = cgKeyOf(fromFrame), b = cgKeyOf(toFrame);
-        if (a !== b) return true;
-        if (!a && !b) return castKeyOf(fromFrame) !== castKeyOf(toFrame);
-        return false;
+        if (cgKeyOf(fromFrame) !== cgKeyOf(toFrame)) return true;
+        const specialKey = frame => castOf(frame || {}).filter(m => /^特殊CG\d+$/.test(m.emotion)).map(m => m.id + ':' + m.emotion).join('|');
+        return specialKey(fromFrame) !== specialKey(toFrame);
     }
     /**
      * GM1 段落切换：首帧同步显示；后续复用 GM0 的 G19 判定、话本封面与同一条翻页队列。
@@ -616,18 +647,21 @@ const galPresentation = (() => {
         opts = opts || {};
         const target = clamp(i);
         const targetFrame = frameForDisplay(target);
-        function paintSlg(session) {
-            removeLayers(vp);
+        function paintSlg(session, reason = 'refresh', covered = false) {
             session.index = target;
             session.frame = targetFrame;
-            session.layer = renderLayers(vp, session.frame, opts);
+            const options = Object.assign({}, opts, { presentation: { sourceKey: list,
+                positionKey: target, frameKey: targetFrame.portraitFrameIndex ?? target,
+                reason, covered, visited: session.visited } });
+            if (session.layer && layerStates.has(session.layer)) updateLayers(session.layer, session.frame, options);
+            else session.layer = renderLayers(vp, session.frame, options);
             try { window.__lastValidSlgIndex = target; } catch (e) {}
         }
         if (!slgSession || slgSession.viewport !== vp || slgSession.list !== list ||
             vp.querySelector('.slg-layer-container') !== slgSession.layer) {
             clearLayers(vp);
-            slgSession = { viewport: vp, list, index: target, layer: null, pending: 0 };
-            paintSlg(slgSession);
+            slgSession = { viewport: vp, list, index: target, layer: null, pending: 0, visited: new Set() };
+            paintSlg(slgSession, 'restore');
             return true;
         }
         const session = slgSession;
@@ -644,12 +678,13 @@ const galPresentation = (() => {
                 if (target === session.index) { paintSlg(session); return true; }
                 const frame = frameForDisplay(target);
                 const curtain = needsGotoCurtain(session.frame, frame, has(opts.mode) ? opts.mode : 1);
-                if (curtain) await playCurtain(true, `第${cnNumber(target + 1)}回`, curtainDetail(frame));
+                const reason = target === session.index + 1 ? 'advance' : 'seek';
+                const coverResult = curtain ? await playCurtain(true, `第${cnNumber(target + 1)}回`, curtainDetail(frame)) : null;
                 if (!valid()) {
                     if (curtain) await playCurtain(false);
                     return false;
                 }
-                paintSlg(session);
+                paintSlg(session, reason, curtainCovered(coverResult));
                 if (curtain) await playCurtain(false);
                 return valid();
             } finally {
@@ -672,7 +707,7 @@ const galPresentation = (() => {
         const list = frames();
         const target = clamp(i);
         const vp = viewportEl();
-        if (!pendingGoto && target === index && displayedFrame === frameForDisplay(target) && vp && vp.querySelector('.slg-layer-container')) return true;
+        if (!pendingGoto && target === index && displayedFrame === frameForDisplay(target) && vp && vp.querySelector('.slg-layer-container')) return paint(target, { reason: 'refresh' });
         const myGen = gen; // 不递增：不抢占进行中的 enter；exit/reset/新 enter 会 ++gen 使本次翻页让位
         galLog('goto', { from: index, target });
         const run = async () => {
@@ -681,18 +716,19 @@ const galPresentation = (() => {
             const frame = frameForDisplay(target);
             if (target === index && displayedFrame === frame && viewportEl()?.querySelector('.slg-layer-container')) {
                 galLog('goto merged: already on target', { target });
-                return true;
+                return paint(target, { reason: 'refresh' });
             }
             // 比较实际已显示的合页快照；同原游标重排只重绘，不重复播放入场。
+            const reason = target === index + 1 ? 'advance' : (target === index ? 'refresh' : 'seek');
             const curtain = target !== index && needsGotoCurtain(displayedFrame || frameForDisplay(index), frame, 0);
-            if (curtain) await playCurtain(true, `第${cnNumber(target + 1)}回`, curtainDetail(frame));
+            const coverResult = curtain ? await playCurtain(true, `第${cnNumber(target + 1)}回`, curtainDetail(frame)) : null;
             if (gen !== myGen || state !== 'playing') {
                 // 封面期间被 exit/reset 抢先：补揭开，避免纸张永久遮蔽视窗（与 enter 同一兜底）
                 if (curtain) await playCurtain(false);
                 galLog('goto aborted by newer op', { target });
                 return false;
             }
-            paint(target);
+            paint(target, { reason, covered: curtainCovered(coverResult) });
             if (curtain) await playCurtain(false);
             return gen === myGen && state === 'playing';
         };
@@ -747,6 +783,7 @@ const galPresentation = (() => {
         slgSession = null;
         exit({ reason: 'reset', curtain: false });
         clearLayers(viewportEl());
+        gm0Visual = null;
         enteredCommitId = null;
     }
 
@@ -754,7 +791,7 @@ const galPresentation = (() => {
         get state() { return state; },
         get index() { return index; },
         enter, goto, gotoSlg, exit, onCommit, reset, isPlaying,
-        renderLayers, clearLayers, sceneUrlFor, cgKeyOf, castOf, cnNumber,
+        renderLayers, updateLayers, settleLayers, pauseLayers, disposeLayers, clearLayers, sceneUrlFor, cgKeyOf, castOf, cnNumber,
         whenSettled: () => chain, // Drain the existing queue before a reading host acquires the shared curtain.
     });
 })();
@@ -1646,6 +1683,7 @@ function updateStoryDisplay() {
         source:currentStoryText, pages:storySpeechPages, pageIndex:currentPage, spread, expanded:isStoryExpanded, historyOffset:storyHistoryOffset
     });
     if (typeof stageStory !== 'undefined') stageStory.sync();
+    if (!readingLease) galPresentation.pauseLayers(viewport?.querySelector('.slg-layer-container'), isStoryExpanded || (typeof inputEnable !== 'undefined' && inputEnable === 0));
     storyElement.style.opacity = '0';
     setTimeout(() => {
         storyElement.style.transition = 'opacity 0.5s ease';

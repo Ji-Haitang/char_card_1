@@ -87,8 +87,8 @@ test('restoring GM1 re-presents an awaiting choice through its original UI hook 
 
 test('native GAL curtain releases the sheet after reveal and retains its seal',async()=>{
     const bridge=await read('module/scene3d-bridge.js'),start=bridge.indexOf('    function playCurtain('),end=bridge.indexOf('    function runPageTurn(',start);
-    const calls=[],box=vm.createContext({Promise,calls});vm.runInContext(`let viewport={},turn=null,curtainHeld=false;function runPageTurn(...args){calls.push(args);return Promise.resolve();}${bridge.slice(start,end)};globalThis.api={playCurtain,held:()=>curtainHeld};`,box);
-    const {api}=box;await api.playCurtain(true,'第一回','','话本');await api.playCurtain(false);assert.equal(calls[0][3],'话本');assert.equal(api.held(),false);
+    const calls=[],box=vm.createContext({Promise,calls});vm.runInContext(`let viewport={},turn=null,curtainHeld=false,curtainOwner=null,page={hidden:false};function runPageTurn(...args){calls.push(args);page.hidden=!args[0];return Promise.resolve({committed:true});}${bridge.slice(start,end)};globalThis.api={playCurtain,isCurtainCovered,held:()=>curtainHeld};`,box);
+    const {api}=box,covered=await api.playCurtain(true,'第一回','','话本');assert.equal(api.isCurtainCovered(covered.ownerToken),true);await api.playCurtain(false);assert.equal(calls[0][3],'话本');assert.equal(api.held(),false);assert.equal(api.isCurtainCovered(covered.ownerToken),false);
 });
 
 test('shared renderer paints a frozen reading frame: snapshot world, anchor seats, no scene tag, missing-asset memory',()=>{
@@ -112,5 +112,5 @@ test('shared renderer paints a frozen reading frame: snapshot world, anchor seat
     pres.clearLayers(stage);assert.equal(stage.children.length,0);
     // Live path is unchanged: no inline seats, scene tag present, live season/clock used.
     const live=pres.renderLayers(b.dom.viewport,{scene:'none',time:null,cast:[{npc:b.names.A.name,emotion:'平静'},{npc:b.names.B.name,emotion:'平静'}]},{mode:0});
-    assert.equal(live.querySelector('.slg-scene-layer img').src,'img/location/天山派_夏_昼.webp');assert.ok(live.querySelector('.slg-scene-tag'));assert.deepEqual(live.querySelectorAll('.slg-emotion-layer').map(l=>l.style.left),[undefined,undefined]);
+    assert.equal(live.querySelector('.slg-scene-layer img').src,'img/location/天山派_夏_昼.webp');assert.ok(live.querySelector('.slg-scene-tag'));assert.deepEqual(live.querySelectorAll('.slg-emotion-layer').map(l=>l.style.left),['',''],'居中演员不写百分比锚点');
 });

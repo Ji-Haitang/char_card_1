@@ -38,20 +38,59 @@ const stageStory = (() => {
     const choice = () => liveEvent() || inputEnable === 0;
     const specialScene = () => document.querySelector('#player-stats-scene.active,#relationships-scene.active');
     const inputBlocked = () => choice() && !(id('free-action-send-btn').disabled && !id('regenerate-btn').disabled);
-    let book = null, display = null, waiting = null;
+    let book = null, display = null, waiting = null, bookSequence = 0;
 
     const canReturn = () => GameMode===0 && !choice() && !mediaContext.isBusy();
-    function draw() {
+    function releaseLayer(layer) {
+        if (!layer) return;
+        galPresentation.settleLayers(layer);
+        galPresentation.disposeLayers(layer);
+    }
+    function pauseArt() {
+        if (!display?.layer) return;
+        const sight = body().classList.contains('stage-sight');
+        galPresentation.pauseLayers(display.layer, document.hidden || mediaContext.isBusy() || ((display.editing || isStoryExpanded) && !sight));
+    }
+    const recordKey = record => JSON.stringify([record?.id, record?.createdAt, record?.content, record?.roundSpeech?.version, record?.roundSpeech?.rawSource, record?.roundSpeech?.sourceHash]);
+    const currentRecord = () => _getAssistantTurns().at(-1);
+    function speakerFor(frame, page) {
+        const record = currentRecord();
+        if (record?.content !== book.source || !record.roundSpeech?.rawSource) return null;
+        const identity = recordKey(record);
+        if (book.speakers?.identity !== identity) {
+            const targetBook = book, projection = {identity, ranges:null};
+            book.speakers = projection;
+            const roster = Object.entries(npcs).filter(([id]) => id !== 'USER').map(([id, npc]) => ({id, name:npc.name}));
+            presentationSpeakers.project(record, book.plan, roster).then(ranges => {
+                if (book !== targetBook || book.speakers !== projection || !mediaContext.isCurrent(book.context) || recordKey(currentRecord()) !== identity) return;
+                projection.ranges = ranges;
+                // Resolve the visible page now; the projection itself never retains a sentence or root.
+                if (display && book.pages[book.index]) draw('refresh');
+            }, error => {
+                projection.ranges = [];
+                console.error('[Presentation] 说话人投影失败', error);
+            });
+        }
+        const projection = book.speakers;
+        if (!projection.ranges || isStoryExpanded || display.editing || storyHistoryOffset) return null;
+        const speakerId = presentationSpeakers.speakerFor(projection.ranges, frame, page);
+        return frame.cast?.some(actor => actor.id === speakerId) ? speakerId : null;
+    }
+    function draw(reason = 'refresh') {
         const {plan,pages,index} = book, page = pages[index];
         if (!page) return;
         const frame = plan.frames[page.frameIndex];
         if (frame.scene === 'none' && !frame.cast?.length && frame.cg === 'none') {
-            display.layer?.remove(); display.layer = null; display.frame = frame;
-        } else if (display.frame !== frame || display.cg !== cgContentEnabled || !display.layer?.isConnected) {
-            display.layer?.remove();
-            display.layer = galPresentation.renderLayers(id('main-viewport'), frame, {mode:GameMode, missing:display.missing, portraitFallback:true,
-                context:{...plan.world, frames:plan.frames, frameIndex:page.frameIndex, skin:display.skin, cgEnabled:cgContentEnabled}});
-            display.layer.classList.add('stage-story-layers'); display.frame = frame; display.cg = cgContentEnabled;
+            releaseLayer(display.layer); display.layer?.remove(); display.layer = null;
+        } else {
+            const opts = {mode:GameMode, missing:display.missing, portraitFallback:true, layerClass:'stage-story-layers',
+                context:{...plan.world, frames:plan.frames, frameIndex:page.frameIndex, skin:display.skin, cgEnabled:cgContentEnabled},
+                presentation:{sourceKey:book.sourceKey, positionKey:`${page.frameIndex}:${page.start}:${page.end}`, frameKey:String(page.frameIndex),
+                    reason, covered:false, speakerId:speakerFor(frame, page), visited:book.visited}};
+            if (display.layer && !display.layer.isConnected) {releaseLayer(display.layer); display.layer = null;}
+            display.layer = display.layer ? galPresentation.updateLayers(display.layer, frame, opts)
+                : galPresentation.renderLayers(id('main-viewport'), frame, opts);
+            pauseArt();
         }
         const line = area().querySelector('.stage-line');
         line.querySelector('p').textContent = frame.text.slice(page.start,page.end).replace(/<br\s*\/?\s*>/gi,'\n').trim();
@@ -60,7 +99,7 @@ const stageStory = (() => {
         next.dataset.forward ??= next.getAttribute('aria-label');
         next.setAttribute('aria-label',next.title=last && canReturn() ? id('stage-operation').title : next.dataset.forward);
     }
-    function sync() {
+    function sync(reason = 'refresh') {
         if (!display) {if (book && liveEvent() && !mediaContext.isBusy()) open();return;}
         const pending = !!liveEvent(), locked = !!choice();
         if (locked) {if (inputBlocked()) display.editing=false;body().classList.remove('stage-sight');display.fitInput();}
@@ -78,7 +117,9 @@ const stageStory = (() => {
         a.querySelector('.stage-count').textContent = display.editing ? '' : isStoryExpanded ? id('story-history-page-input').value : `${book.index+1} / ${book.pages.length}`;
         if (display.history !== storyHistoryOffset) { wrapper().scrollTop = 0; display.history = storyHistoryOffset; }
         wrapper().onclick = null; // full text scrolls/selects; only its original arrows navigate history
-        draw();
+        const updateReason = display.reason || reason;
+        display.reason = null;
+        draw(updateReason);
         display.media?.sync();
     }
     function relocate(node,parent) {
@@ -89,6 +130,7 @@ const stageStory = (() => {
         if (!display) return;
         const d = display; display = null;
         for (const node of [...id('stage-event-tail').children]) {node.classList.remove('show');id('main-viewport').appendChild(node);}
+        releaseLayer(d.layer);
         toggleViewportDock(false); d.events.abort(); d.layer?.remove(); d.homeTask(); d.homeDock(); d.homeArea();
         for (const node of d.underlay) node.inert = false;
         area().classList.remove('stage-bubble','stage-full','stage-editing');
@@ -102,7 +144,10 @@ const stageStory = (() => {
         const view=document.createElement('div');view.className='stage-wait-view';
         const page=book?.pages[book.index];
         if (display?.layer) {
-            const art=display.layer.cloneNode(true);art.setAttribute('aria-hidden','true');view.append(art);
+            galPresentation.settleLayers(display.layer);
+            const art=display.layer.cloneNode(true);
+            art.setAttribute('aria-hidden','true'); art.setAttribute('data-presentation-static','true');
+            view.append(art);
         }
         const text=document.createElement('div');text.className='stage-wait-prose';
         const full=display ? isStoryExpanded : book?.full;
@@ -159,6 +204,7 @@ const stageStory = (() => {
     function open() {
         if (display || !landscape() || specialScene() || waiting || mediaContext.isBusy()) return false;
         try {
+            let reason = 'restore';
             if (!book) {
                 let saved=null, plan = null, pages = [], index = 0;
                 if (currentStoryText) {
@@ -175,18 +221,25 @@ const stageStory = (() => {
                             && offset < page.end);
                     }
                 }
-                book = {saved, context:mediaContext.capture(), source:currentStoryText, mode:GameMode, plan, pages, index, full:!pages.length || !hasFrames(), history:0, scroll:0};
+                const cursor = typeof gameData === 'undefined' ? null : gameData.presentationCursor;
+                const restored = saved?.status === 'ready' && cursor?.messageId === saved.messageId &&
+                    cursor.sourceHash === plan.sourceHash && cursor.planHash === plan.planHash;
+                reason = restored || index > 0 ? 'restore' : 'enter';
+                const record = currentRecord();
+                const sourceKey = JSON.stringify(['stage', ++bookSequence, mediaContext.workspaceId(), saved?.messageId || (record?.content === currentStoryText ? record.id : null), plan?.sourceHash, plan?.planHash]);
+                book = {saved, context:mediaContext.capture(), source:currentStoryText, mode:GameMode, plan, pages, index, sourceKey, visited:new Set(), full:!pages.length || !hasFrames(), history:0, scroll:0};
             }
             const a = area(), stage = id('main-viewport');
             const skin = presentationAdapter.pixelMode(GameMode) ? 'pixel' : 'normal';
             const lease = presentationAdapter.claim();
-            display = {lease,skin,missing:new Set(), editing:false, events:new AbortController(), homeArea:relocate(a,stage),homeDock:relocate(id('viewport-dock-layer'),id('stage-menu-slot')),homeTask:relocate(id('viewport-task-btn'),id('stage-task-slot'))};
+            display = {lease,skin,reason,missing:new Set(), editing:false, events:new AbortController(), homeArea:relocate(a,stage),homeDock:relocate(id('viewport-dock-layer'),id('stage-menu-slot')),homeTask:relocate(id('viewport-task-btn'),id('stage-task-slot'))};
             // Scene controls must not receive Tab/Enter behind the bubble; leave dialogs and the original dock live.
             display.underlay = [...stage.querySelectorAll(':scope > .scene:not([inert]), :scope > #sect-3d-root:not([inert])')];
             for (const node of display.underlay) node.inert = true;
             const signal = display.events.signal;
             const tail=id('stage-event-tail');
             tail.addEventListener('click',e=>{if (tail.inert || !e.target.closest('.show') || mediaContext.isBusy()) {e.preventDefault();e.stopImmediatePropagation();}}, {signal,capture:true});
+            document.addEventListener('visibilitychange', pauseArt, {signal});
             document.addEventListener('click',e=>{if (e.target.closest('#viewport-dock-layer, #viewport-task-btn, [role=dialog], .modal')) display.media?.stop();},{signal,capture:true});
             body().classList.add('stage-reading'); body().classList.remove('stage-operation'); a.classList.add('stage-bubble');
             const line = a.querySelector('.stage-line');
@@ -227,10 +280,10 @@ const stageStory = (() => {
         if (!display || display.editing || isStoryExpanded || mediaContext.isBusy()) return;
         const target = book.index + delta;
         if (!book.pages[target]) {if (delta===1 && target===book.pages.length) operation();return;}
-        go(target);
+        go(target, delta === 1 ? 'advance' : 'seek');
         area().querySelector('.stage-line p').scrollTop=0;
     }
-    function go(index) {
+    function go(index, reason = 'seek') {
         const page = book.pages[index];
         book.index = index;
         currentPage = page.frameIndex;
@@ -248,7 +301,7 @@ const stageStory = (() => {
                 frameOffset: page.start
             });
         }
-        sync();
+        sync(reason);
     }
     function toggleFull() {
         if (!display || !book.pages.length || mediaContext.isBusy()) return;
@@ -287,10 +340,10 @@ const stageStory = (() => {
     }
     function sightsee() {
         if (!display || choice() || mediaContext.isBusy()) return;
-        display.media.stop();toggleViewportDock(false);body().classList.add('stage-sight');id('stage-backdrop').focus({preventScroll:true});
+        display.media.stop();toggleViewportDock(false);body().classList.add('stage-sight');pauseArt();id('stage-backdrop').focus({preventScroll:true});
     }
     function background() {
-        if (body().classList.contains('stage-sight')) {body().classList.remove('stage-sight');id('stage-view').focus({preventScroll:true});}
+        if (body().classList.contains('stage-sight')) {body().classList.remove('stage-sight');pauseArt();id('stage-view').focus({preventScroll:true});}
         else if (GameMode===0 && !isStoryExpanded && !display?.editing) operation();
     }
     function operation() {

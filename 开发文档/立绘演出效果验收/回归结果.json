@@ -1,0 +1,389 @@
+{
+  "unit": {
+    "status": "PASS",
+    "tests": 132,
+    "passed": 132,
+    "failed": 0,
+    "skipped": 0,
+    "command": "node --test --test-concurrency=1 \"tests/gal/*.unit.mjs\" tests/presentation-adapter.unit.mjs tests/portrait-cast.unit.mjs tests/portrait-cast-controller.unit.mjs tests/gal-portrait-effects.unit.mjs tests/presentation-speakers.unit.mjs tests/scene3d/bridge-unit.mjs",
+    "evidence": "本轮Node TAP输出：1..132 / pass 132 / fail 0；退出码0"
+  },
+  "stageStory": {
+    "command": "node tests/stage-story.browser.mjs .scene3d-work/portrait-motion-stage-20261210-1745",
+    "status": "PASS",
+    "viewports": [
+      {
+        "width": 1280,
+        "height": 720,
+        "stage": {
+          "x": 0,
+          "y": 0,
+          "width": 1280,
+          "height": 720,
+          "top": 0,
+          "right": 1280,
+          "bottom": 720,
+          "left": 0
+        },
+        "cg": {
+          "width": 1248,
+          "height": 832,
+          "fit": "contain",
+          "backdrop": "blur(10px)"
+        },
+        "errors": []
+      },
+      {
+        "width": 844,
+        "height": 390,
+        "stage": {
+          "x": 75.328125,
+          "y": 0,
+          "width": 693.328125,
+          "height": 390,
+          "top": 0,
+          "right": 768.65625,
+          "bottom": 390,
+          "left": 75.328125
+        },
+        "cg": {
+          "width": 1248,
+          "height": 832,
+          "fit": "contain",
+          "backdrop": "blur(10px)"
+        },
+        "errors": []
+      },
+      {
+        "width": 1024,
+        "height": 768,
+        "stage": {
+          "x": 0,
+          "y": 96,
+          "width": 1024,
+          "height": 576,
+          "top": 96,
+          "right": 1024,
+          "bottom": 672,
+          "left": 0
+        },
+        "cg": {
+          "width": 1248,
+          "height": 832,
+          "fit": "contain",
+          "backdrop": "blur(10px)"
+        },
+        "errors": []
+      }
+    ]
+  },
+  "portraitCast": {
+    "command": "node tests/portrait-cast.browser.mjs E:\\JJBurst\\git\\.scene3d-work\\portrait-motion-cast-20261210-1745",
+    "status": "PASS",
+    "results": [
+      {
+        "label": "gm0-union-emotion-time-navigation",
+        "status": "PASS"
+      },
+      {
+        "label": "gm0-terminal-order-and-deterministic-pair-anchors",
+        "status": "PASS"
+      },
+      {
+        "label": "gm0-height-regroup-refreshes-same-index",
+        "status": "PASS",
+        "detail": {
+          "before": {
+            "first": 0,
+            "last": 14
+          },
+          "after": {
+            "first": 0,
+            "last": 5
+          }
+        }
+      },
+      {
+        "label": "gm0-viewport-reflow-is-automatic",
+        "status": "PASS",
+        "detail": {
+          "before": {
+            "first": 0,
+            "last": 14
+          },
+          "after": {
+            "first": 0,
+            "last": 5
+          },
+          "explicitDisplayUpdate": false
+        }
+      },
+      {
+        "label": "gm0-font-reflow-is-automatic",
+        "status": "PASS",
+        "detail": {
+          "before": {
+            "first": 0,
+            "last": 14
+          },
+          "after": {
+            "first": 0,
+            "last": 2
+          },
+          "fontSize": "30px",
+          "explicitDisplayUpdate": false
+        }
+      },
+      {
+        "label": "gm0-viewport-cache-read-before-observer-still-refreshes-dom",
+        "status": "PASS",
+        "detail": {
+          "before": {
+            "first": 0,
+            "last": 14
+          },
+          "preloaded": {
+            "first": 0,
+            "last": 5
+          },
+          "heldCallbacks": 0,
+          "explicitDisplayUpdate": false
+        }
+      },
+      {
+        "label": "gm0-inline-font-cache-read-before-observer-still-refreshes-dom",
+        "status": "PASS",
+        "detail": {
+          "before": {
+            "first": 0,
+            "last": 14
+          },
+          "preloaded": {
+            "first": 0,
+            "last": 2
+          },
+          "explicitDisplayUpdate": false
+        }
+      },
+      {
+        "label": "gm0-font-loadingdone-invalidates-cache-and-reflows-real-glyphs",
+        "status": "PASS",
+        "detail": {
+          "before": {
+            "first": 0,
+            "last": 11
+          },
+          "after": {
+            "first": 0,
+            "last": 5
+          },
+          "fontMetrics": {
+            "before": {
+              "width": 162,
+              "family": "PortraitCastFontEpoch, sans-serif",
+              "size": "18px"
+            },
+            "after": {
+              "width": 291.515625,
+              "family": "PortraitCastFontEpoch, sans-serif",
+              "size": "18px"
+            }
+          },
+          "cacheRebuilt": true,
+          "explicitDisplayUpdate": false
+        }
+      },
+      {
+        "label": "gm0-height-breaks-preserve-the-same-pair",
+        "status": "PASS"
+      },
+      {
+        "label": "gm0-legacy-tail-resolves-preceding-time",
+        "status": "PASS"
+      },
+      {
+        "label": "gm0-castless-tail-cannot-resurrect-cg",
+        "status": "PASS"
+      },
+      {
+        "label": "gm0-effective-cg-switch-rebuilds-boundaries",
+        "status": "PASS"
+      },
+      {
+        "label": "gm0-return-to-displayed-page-during-cover-is-not-dropped",
+        "status": "PASS",
+        "detail": {
+          "requestedTargetDuringCover": 1,
+          "displayedDuringCover": [
+            "雨烛-微笑"
+          ],
+          "coverOpacity": 0,
+          "finalPage": 0
+        }
+      },
+      {
+        "label": "gm0-expand-collapse-and-orientation-preserve-raw-anchor",
+        "status": "PASS"
+      },
+      {
+        "label": "gm1-union-emotion-time-navigation",
+        "status": "PASS"
+      },
+      {
+        "label": "gm1-terminal-order-and-deterministic-pair-anchors",
+        "status": "PASS"
+      },
+      {
+        "label": "gm1-height-regroup-refreshes-same-index",
+        "status": "PASS",
+        "detail": {
+          "before": {
+            "first": 0,
+            "last": 14
+          },
+          "after": {
+            "first": 0,
+            "last": 5
+          }
+        }
+      },
+      {
+        "label": "gm1-viewport-reflow-is-automatic",
+        "status": "PASS",
+        "detail": {
+          "before": {
+            "first": 0,
+            "last": 14
+          },
+          "after": {
+            "first": 0,
+            "last": 5
+          },
+          "explicitDisplayUpdate": false
+        }
+      },
+      {
+        "label": "gm1-font-reflow-is-automatic",
+        "status": "PASS",
+        "detail": {
+          "before": {
+            "first": 0,
+            "last": 14
+          },
+          "after": {
+            "first": 0,
+            "last": 2
+          },
+          "fontSize": "30px",
+          "explicitDisplayUpdate": false
+        }
+      },
+      {
+        "label": "gm1-viewport-cache-read-before-observer-still-refreshes-dom",
+        "status": "PASS",
+        "detail": {
+          "before": {
+            "first": 0,
+            "last": 14
+          },
+          "preloaded": {
+            "first": 0,
+            "last": 5
+          },
+          "heldCallbacks": 0,
+          "explicitDisplayUpdate": false
+        }
+      },
+      {
+        "label": "gm1-inline-font-cache-read-before-observer-still-refreshes-dom",
+        "status": "PASS",
+        "detail": {
+          "before": {
+            "first": 0,
+            "last": 14
+          },
+          "preloaded": {
+            "first": 0,
+            "last": 2
+          },
+          "explicitDisplayUpdate": false
+        }
+      },
+      {
+        "label": "gm1-font-loadingdone-invalidates-cache-and-reflows-real-glyphs",
+        "status": "PASS",
+        "detail": {
+          "before": {
+            "first": 0,
+            "last": 11
+          },
+          "after": {
+            "first": 0,
+            "last": 5
+          },
+          "fontMetrics": {
+            "before": {
+              "width": 162,
+              "family": "PortraitCastFontEpoch, sans-serif",
+              "size": "18px"
+            },
+            "after": {
+              "width": 291.515625,
+              "family": "PortraitCastFontEpoch, sans-serif",
+              "size": "18px"
+            }
+          },
+          "cacheRebuilt": true,
+          "explicitDisplayUpdate": false
+        }
+      },
+      {
+        "label": "gm1-height-breaks-preserve-the-same-pair",
+        "status": "PASS"
+      },
+      {
+        "label": "gm1-legacy-tail-resolves-preceding-time",
+        "status": "PASS"
+      },
+      {
+        "label": "gm1-castless-tail-cannot-resurrect-cg",
+        "status": "PASS"
+      },
+      {
+        "label": "gm1-effective-cg-switch-rebuilds-boundaries",
+        "status": "PASS"
+      },
+      {
+        "label": "gm1-return-to-displayed-page-during-cover-is-not-dropped",
+        "status": "PASS",
+        "detail": {
+          "requestedTargetDuringCover": 1,
+          "displayedDuringCover": [
+            "雨烛-微笑"
+          ],
+          "coverOpacity": 0,
+          "finalPage": 0
+        }
+      },
+      {
+        "label": "gm1-expand-collapse-and-orientation-preserve-raw-anchor",
+        "status": "PASS"
+      }
+    ],
+    "failures": [],
+    "network": [
+      {
+        "mode": 0,
+        "apiRequests": 0,
+        "deniedRequests": 0,
+        "pageErrors": 0
+      },
+      {
+        "mode": 1,
+        "apiRequests": 0,
+        "deniedRequests": 0,
+        "pageErrors": 0
+      }
+    ]
+  }
+}

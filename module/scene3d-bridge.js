@@ -35,7 +35,7 @@
     let preciseTime = null, menu = null, settings = null, observer = null;
     let page = null, pageParts = null, pageAnimation = null;
     // GAL 演出翻页纸持有中（cover 开始 → reveal 结束）：这段时间纸张归演出层，3D 的 abortTurn 不得掐掉它。
-    let curtainHeld = false;
+    let curtainHeld = false, curtainOwner = null;
     // 观景模式：只留 3D 场景本体。NPC 从投影中整体摘除（见 snapshot），2D 业务层 / 右下角 HUD /
     // 3D 自带的地名、悬浮按钮、镜头归位由 data-scene3d-sightseeing 的样式规则隐藏；
     // 铺满视窗的透明退出层吃掉一切点击，点哪里都退出。换房 / 视窗失格 / 任何业务遮罩出现时自动退出。
@@ -214,7 +214,7 @@
         if (turn && turn.phase !== 'revealing') return turn;
         const interruptedReveal = Boolean(turn || curtainHeld);
         cancelPageAnimation();
-        curtainHeld = false; // 3D 换房接管纸张；演出层后续的 playCurtain 会因 turn 非空直接 resolve
+        curtainHeld = false; curtainOwner = null; // 3D 换房接管纸张，撤销 GAL 覆盖凭据
         const owner = { phase: interruptedReveal ? 'covered' : 'covering', covered: null };
         turn = owner;
         viewport.dataset.scene3dTurning = 'true';
@@ -249,10 +249,23 @@
     }
     // GAL 演出的翻页纸：不受 3D 偏好门控；bridge 未 start（无 viewport）或 3D 换房正在翻页（turn 非空）时不播、直接 resolve。
     function playCurtain(cover, label, detailText, seal) {
-        if (!viewport || turn) return Promise.resolve(false);
-        if (cover) curtainHeld = true;
-        const done = runPageTurn(cover, label, detailText, seal || '话本');
-        return cover ? done : done.finally(() => { curtainHeld = false; });
+        if (!viewport || turn) return Promise.resolve({ covered: false });
+        const token = cover ? { covered: false } : curtainOwner;
+        if (cover) { curtainHeld = true; curtainOwner = token; }
+        else if (token) token.covered = false;
+        return runPageTurn(cover, label, detailText, seal || '话本').then(result => {
+            if (cover) {
+                const covered = !!(result?.committed && curtainOwner === token && curtainHeld && !turn);
+                token.covered = covered;
+                return { covered, ownerToken: covered ? token : null };
+            }
+            return { covered: false };
+        }).finally(() => {
+            if (!cover && curtainOwner === token) { curtainHeld = false; curtainOwner = null; }
+        });
+    }
+    function isCurtainCovered(token) {
+        return !!(token?.covered && curtainOwner === token && curtainHeld && !turn && !page?.hidden);
     }
     function runPageTurn(cover, label, detailText, sealText) {
         const { page, sheet, seal, title, detail } = pageSheet();
@@ -272,14 +285,14 @@
         if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
             rest();
             if (returning) page.hidden = true;
-            return Promise.resolve();
+            return Promise.resolve({ committed: true });
         }
         let animation;
         try {
             animation = sheet.animate([{ transform: from, opacity: cover ? 0 : 1 }, { transform: to, opacity: cover ? 1 : 0 }], { duration: 300, easing: 'cubic-bezier(.35,.05,.2,1)', fill: 'both' });
         } catch (_) {
             rest(); if (returning) page.hidden = true;
-            return Promise.resolve();
+            return Promise.resolve({ committed: true });
         }
         return new Promise(resolve => {
             let timeout, settled = false;
@@ -288,15 +301,16 @@
                 if (settled) return;
                 settled = true; clearTimeout(timeout);
                 try { animation.cancel(); } catch (_) {}
+                const committed = commit && pageAnimation === owner;
                 if (pageAnimation === owner) {
                     pageAnimation = null;
-                    if (commit) { rest(); if (returning) page.hidden = true; }
+                    if (committed) { rest(); if (returning) page.hidden = true; }
                 }
-                resolve();
+                resolve({ committed });
             };
             pageAnimation = owner;
             timeout = setTimeout(() => finish(), 750);
-            animation.finished.then(() => finish(), () => finish());
+            animation.finished.then(() => finish(), () => finish(false));
         });
     }
     async function destroyView() {
@@ -814,7 +828,7 @@
         });
         notify('start', true);
     }
-    window.GameSceneBridge = Object.freeze({ start, notify, invalidate, afterRestore, captureTime, publishNpcs, setBusy, setPreference, openSettings, retry, showNpcInfoAtAnchor, showLocationInfoAtAnchor, playCurtain, setSightseeing,
+    window.GameSceneBridge = Object.freeze({ start, notify, invalidate, afterRestore, captureTime, publishNpcs, setBusy, setPreference, openSettings, retry, showNpcInfoAtAnchor, showLocationInfoAtAnchor, playCurtain, isCurtainCovered, setSightseeing,
         isSightseeing() { return sightseeing; },
         // 仅“真正在换房”才算：turn 非空，或在飞的 apply 目标场景 ≠ 已就绪场景。普通的锁/解锁重投影
         // （setBusy('gal') 本身就会触发一次）不应抑制演出退出时的翻页纸。

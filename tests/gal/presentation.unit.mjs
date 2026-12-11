@@ -11,7 +11,7 @@ function render(box, frame, opts) {
   box.sandbox.__frame = frame; box.sandbox.__opts = opts;
   return box.run('galPresentation.renderLayers(document.getElementById("main-viewport"), __frame, __opts)');
 }
-const imgOf = layer => layer.children[0];
+const imgOf = layer => layer.querySelector('img');
 
 test('single NPC frame → one .slg-emotion-layer without cast class; scene/emotion URLs match legacy _appendSlgLayers', () => {
   const box = loadPresentation({ GameMode: 1, companionNPC: companions, mapLocation: '龟兹' });
@@ -28,7 +28,10 @@ test('single NPC frame → one .slg-emotion-layer without cast class; scene/emot
   assert.equal(imgOf(scene).src, 'img/location/scene_webp/龟兹/昼/沙漠.webp');
   assert.equal(box.get('window.__lastValidSceneUrl'), 'img/location/scene_webp/龟兹/昼/沙漠.webp');
   assert.equal(box.get('window.__lastValidNpcEmotionUrl'), 'img/表情差分和CG/雨烛/表情差分/微笑.webp');
-  assert.equal(imgOf(emo[0]).onerror, undefined, 'GM1 不挂立绘 404 回退');
+  const img = imgOf(emo[0]);
+  assert.equal(typeof img.onerror, 'function', '演员 runtime 统一处理图片加载失败');
+  img.dispatch('error');
+  assert.equal(img.src, 'img/表情差分和CG/雨烛/表情差分/微笑.webp', 'GM1 未配置基础立绘候选，失败不回退到 GM0 头像');
 });
 
 test('dual cast → .slg-cast-left then .slg-cast-right in cast order; focus (first) drives __lastValid* and CG', () => {
@@ -110,21 +113,31 @@ test('legacy fixture frames render identically via cast mirror (npc/emotion) —
   assert.equal(box.get('enamor'), 1, '夹具含发情帧');
 });
 
-test('special CG emotion adds .slg-emotion-special-cg; mask option off → no mask; onMaskClick wired', () => {
-  const box = loadPresentation({ GameMode: 1, companionNPC: companions, mapLocation: '龟兹' }); 
+test('same root reconciles mask false→true→false while preserving special-CG actor and click ownership', () => {
+  const box = loadPresentation({ GameMode: 1, companionNPC: companions, mapLocation: '龟兹' });
   const [frame] = box.run('parseSlgMainText')('甲。|沙漠|10:00|雨烛:特殊CG3|none');
   let clicked = 0;
-  box.sandbox.__onMask = () => { clicked++; };
-  render(box, frame, { mask: false, mode: 1 });
+  const onMaskClick = () => { clicked++; };
+  const root = render(box, frame, { mask: false, mode: 1 });
+  const actor = box.emotionLayers()[0];
   assert.equal(box.masks().length, 0);
-  assert.ok(box.emotionLayers()[0].classList.contains('slg-emotion-special-cg'));
-  // G20 补充：特殊CG帧地点标签仍渲染（DOM 在立绘层之后），由真机 CSS 把 .slg-emotion-special-cg 抬到 z:3 盖住标签——与 NSFW CG 帧同口径
-  assert.ok(box.dom.viewport.querySelector('.slg-scene-tag'), '特殊CG帧场景标签仍渲染，靠 z 序盖住而非不渲染');
-  box.run('galPresentation.clearLayers(document.getElementById("main-viewport"))');
-  box.run('galPresentation.renderLayers(document.getElementById("main-viewport"), __frame, { mask: true, mode: 1, onMaskClick: __onMask })');
+  assert.ok(actor.classList.contains('slg-emotion-special-cg'));
+  assert.ok(box.dom.viewport.querySelector('.slg-scene-tag'), '特殊CG帧场景标签仍渲染，由 CSS 层级盖住');
+  box.pres().updateLayers(root, frame, { mask: true, mode: 1, onMaskClick });
+  assert.equal(box.layers()[0], root);
+  assert.equal(box.emotionLayers()[0], actor);
   assert.equal(box.masks().length, 1);
-  box.masks()[0].dispatch('click');
+  const mask = box.masks()[0];
+  mask.dispatch('click');
   assert.equal(clicked, 1);
+  box.pres().updateLayers(root, frame, { mask: true, mode: 1, onMaskClick });
+  assert.equal(box.masks()[0], mask, '重复更新只保留该 root 的唯一 mask');
+  mask.dispatch('click');
+  assert.equal(clicked, 2, '重复更新不重复绑定点击监听');
+  box.pres().updateLayers(root, frame, { mask: false, mode: 1 });
+  assert.equal(box.masks().length, 0);
+  assert.equal(box.layers()[0], root);
+  assert.equal(box.emotionLayers()[0], actor);
 });
 
 test('clearLayers removes every container and mask; null viewport is a no-op', () => {
@@ -147,7 +160,7 @@ test('GM0 state machine smoke (Phase 3 acceptance): goto idempotent, exit clears
   assert.equal(box.pres().goto(0), true);
   assert.equal(box.layers()[0], before, '同页不重建节点');
   assert.equal(await box.pres().goto(1), true);
-  assert.notEqual(box.layers()[0], before);
+  assert.equal(box.layers()[0], before, '跨页保留共享显示根');
   assert.equal(box.layers().length, 1); assert.equal(box.masks().length, 1);
   assert.equal(imgOf(box.emotionLayers()[0]).alt, '安慕-平静');
   await box.pres().exit({ reason: 'test', curtain: false });
@@ -201,11 +214,14 @@ test('双人站位记忆：相邻帧同两人仅主次互换时站位不换；�
   emo = box.emotionLayers();
   assert.deepEqual(emo.map(l => imgOf(l).alt), ['雨烛-平静', '安慕-大笑'], '同两人主次互换不调动站位');
   assert.ok(emo[0].classList.contains('slg-cast-left') && emo[1].classList.contains('slg-cast-right'));
-  // 帧 3 换成另一对人 → 按自身 cast 序；阵容变按 G19 播纸
+  // 帧 3 换成另一对人 → 按自身 cast 序；同背景无 CG 的阵容变化由演员过渡负责。
+  const retainedAnmu = emo[1], root = box.layers()[0];
   await box.pres().goto(2);
-  assert.equal(box.bridgeCalls.curtain.length, curtainsBefore + 2, '阵容变化播 cover+reveal');
+  assert.equal(box.bridgeCalls.curtain.length, curtainsBefore, '同背景阵容变化不盖纸');
+  assert.equal(box.layers()[0], root);
   emo = box.emotionLayers();
   assert.deepEqual(emo.map(l => imgOf(l).alt), ['钱塘君-平静', '安慕-微笑'], '换了对子按新 cast 序');
+  assert.equal(emo[1], retainedAnmu, '仍在场的同 ID 演员复用节点');
   // 收卷后从帧 2 重新进入：记忆已清 → 按 cast 序（安慕左、雨烛右）
   await box.pres().exit({ reason: 'test', curtain: false });
   await box.pres().enter({ source: 'page', pageIndex: 1, curtain: false });
@@ -217,11 +233,12 @@ test('双人站位记忆：相邻帧同两人仅主次互换时站位不换；�
 test('GM1 直渲染翻页同样保持双人站位（焦点/CG 仍认 cast[0]）', () => {
   const box = loadPresentation({ GameMode: 1, companionNPC: companions, cgContentEnabled: true, randIdx: 2 });
   const frames = box.run('parseSlgMainText')('甲。|沙漠|10:00|安慕:微笑;雨烛:平静|none\n乙。|沙漠|10:10|雨烛:发情;安慕:平静|露胸');
-  render(box, frames[0], gm1Opts);
-  assert.deepEqual(box.emotionLayers().map(l => imgOf(l).alt), ['安慕-微笑', '雨烛-平静']);
-  box.run('galPresentation.clearLayers(document.getElementById("main-viewport"))');
-  render(box, frames[1], gm1Opts);
+  const root = render(box, frames[0], gm1Opts);
+  const initialActors = box.emotionLayers();
+  assert.deepEqual(initialActors.map(l => imgOf(l).alt), ['安慕-微笑', '雨烛-平静']);
+  assert.equal(box.pres().updateLayers(root, frames[1], gm1Opts), root);
   const emo = box.emotionLayers();
+  assert.deepEqual(emo, initialActors, '跨帧更新保留相同 ID 的演员节点');
   assert.deepEqual(emo.map(l => imgOf(l).alt), ['安慕-平静', '雨烛-发情'], '站位不随主次互换');
   assert.ok(emo[0].classList.contains('slg-cast-left') && emo[1].classList.contains('slg-cast-right'));
   // 焦点仍是 cast[0]（雨烛）→ CG 与 __lastValidNpcEmotionUrl 按雨烛取

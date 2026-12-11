@@ -6,7 +6,8 @@ const uiSource = await read('module/game-ui.js');
 
 const options = { mask: true, mode: 1, allowEnamor: true, recordLastValid: true };
 const text = '公开甲。|演武场|17:00|雨烛:微笑|none\n公开乙。|演武场|17:30|安慕:平静|none';
-const alts = box => box.emotionLayers().map(layer => layer.children[0].alt);
+const sceneChangeText = text.replace('公开乙。|演武场|', '公开乙。|藏经阁|');
+const alts = box => box.emotionLayers().map(layer => layer.querySelector('img').alt);
 const pair = (frame, time = '18:30') => ({ ...frame, time, portraitFrameIndex: 1,
     portraitCastOrder: ['雨烛', '安慕'], cast: [{ npc: '安慕', emotion: '平静' }, { npc: '雨烛', emotion: '微笑' }] });
 
@@ -49,15 +50,15 @@ for (const mode of [0, 1]) {
 test('GM1 盖纸期间合页重排使旧目标失效，必须揭纸且不得发布旧图层', async () => {
     let views;
     const box = loadPresentation({ GameMode: 1, companionNPC: ['雨烛', '安慕'] }, { portraitFrameForPage: index => views?.[index] });
-    const raw = box.setFrames(text);
+    const raw = box.setFrames(sceneChangeText);
     views = raw.slice();
     box.pres().gotoSlg(0, options);
     const layer = box.layers()[0];
     let release;
     const original = box.sandbox.GameSceneBridge.playCurtain;
     box.sandbox.GameSceneBridge.playCurtain = (...args) => {
-        original(...args);
-        return args[0] ? new Promise(resolve => { release = resolve; }) : Promise.resolve();
+        const played = original(...args);
+        return args[0] ? new Promise(resolve => { release = () => resolve(played); }) : played;
     };
     const old = box.pres().gotoSlg(1, options);
     await Promise.resolve();
@@ -95,17 +96,17 @@ test('原末帧无焦点的 CG 不能借合页累计 NPC 获得错误归属', as
 
 test('GM0 A→B盖纸期间返回A必须排队，正文游标与最终画面保持一致', async () => {
     const box = loadPresentation({ GameMode: 0 });
-    box.setFrames(text);
+    box.setFrames(sceneChangeText);
     await box.pres().enter({ pageIndex: 0, curtain: false });
     let release, held = false;
     const original = box.sandbox.GameSceneBridge.playCurtain;
     box.sandbox.GameSceneBridge.playCurtain = (...args) => {
-        original(...args);
+        const played = original(...args);
         if (args[0] && !held) {
             held = true;
-            return new Promise(resolve => { release = resolve; });
+            return new Promise(resolve => { release = () => resolve(played); });
         }
-        return Promise.resolve();
+        return played;
     };
     const forward = box.pres().goto(1);
     await Promise.resolve();
