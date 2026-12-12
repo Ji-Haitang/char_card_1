@@ -29,10 +29,26 @@ body.layout-landscape.stage-reading #main-viewport > .stage-bubble.stage-editing
     -webkit-tap-highlight-color: transparent;
 }
 /* The original story column and dock return to their original homes outside the landscape stage. */
-#stage-tools,.story-area > .stage-line,#stage-book,#stage-backdrop { display:none !important }
+#stage-tools,.story-area > .stage-line,#stage-book,#stage-op-input,#stage-backdrop { display:none !important }
 body.stage-sight #main-viewport > .stage-bubble {display:none !important}
+/* 操作层左下角：继续阅读。 */
 body.stage-operation #main-viewport:not([data-scene3d-sightseeing="true"]):not(:has(#player-stats-scene.active,#relationships-scene.active)) #stage-book {display:grid !important;place-items:center;position:absolute;left:12px;bottom:12px;z-index:945;width:40px;height:40px;box-sizing:border-box;padding:0;border:1px solid #816e5266;border-radius:50%;background:#f6eedfed;color:#403528;box-shadow:0 1px 4px #30231555;cursor:pointer;touch-action:manipulation}
 #stage-book svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+/* 操作层右下角：输入入口挤进齿轮正上方，尺寸/底色/阴影与齿轮、任务信息完全同款。
+   --op-input-slot 为 1 时其上的任务信息、镜头归位、观景各抬一档（档高 = --dock-gear-size + 10px）；
+   观景模式或属性/关系面板打开时入口本身隐藏，变量归零，其余按钮回到原位不跳。 */
+body.stage-operation #main-viewport { --op-input-slot: 1; }
+body.stage-operation #main-viewport[data-scene3d-sightseeing="true"],
+body.stage-operation #main-viewport:has(#player-stats-scene.active,#relationships-scene.active) { --op-input-slot: 0; }
+body.stage-operation #main-viewport:not([data-scene3d-sightseeing="true"]):not(:has(#player-stats-scene.active,#relationships-scene.active)) #stage-op-input {display:flex !important;align-items:center;justify-content:center;position:absolute;right:var(--viewport-corner-right,12px);bottom:calc(var(--viewport-corner-bottom,12px) + var(--dock-gear-size,24px) + 10px);z-index:945;width:var(--dock-gear-size,24px);height:var(--dock-gear-size,24px);min-height:0;margin:0;padding:5px;box-sizing:border-box;border:none;border-radius:50%;background:#f4ecdded;color:#403729;box-shadow:0 1px 4px rgba(20,20,20,.28);cursor:pointer;touch-action:manipulation}
+/* hover / focus 必须复用上面那条 :not() 链，否则特异性低于基础规则、悬停不换底色。 */
+body.stage-operation #main-viewport:not([data-scene3d-sightseeing="true"]):not(:has(#player-stats-scene.active,#relationships-scene.active)) #stage-op-input:hover{background:#f8f2e4}
+body.stage-operation #main-viewport:not([data-scene3d-sightseeing="true"]):not(:has(#player-stats-scene.active,#relationships-scene.active)) #stage-op-input:focus-visible{outline:2px solid #a47435;outline-offset:2px}
+#stage-op-input svg{width:100%;height:100%;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+/* 基础档位已统一为 --dock-gear-size（见 mobile-density-overrides.css），这里只需按 slot 再抬一档。 */
+body.stage-operation #main-viewport .viewport-task-btn{bottom:calc(var(--viewport-corner-bottom,12px) + (var(--dock-gear-size,24px) + 10px) * (1 + var(--op-input-slot,0)))}
+body.stage-operation #main-viewport #sect-3d-root .scene3d-runtime .scene3d-reset{bottom:calc(var(--viewport-corner-bottom,12px) + (var(--dock-gear-size,24px) + 10px) * (2 + var(--op-input-slot,0)))}
+body.stage-operation #main-viewport > .scene3d-sightseeing{bottom:calc(var(--viewport-corner-bottom,12px) + (var(--dock-gear-size,24px) + 10px) * (3 + var(--op-input-slot,0)))}
 body.stage-reading #stage-backdrop {display:block !important;position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;border:none;background:transparent;z-index:790;touch-action:manipulation}
 body.stage-reading #stage-backdrop:not(:focus-visible){outline:0}
 body.stage-reading #main-viewport > :is(.slg-loading-layer,.scene3d-reset,.scene3d-sightseeing),body.stage-reading #sect-3d-root :is(.scene3d-reset,.scene3d-sightseeing){visibility:hidden}
@@ -47,8 +63,8 @@ body.stage-reading .stage-story-layers {z-index:780;overflow:hidden;background:#
 .stage-story-layers:has(.slg-emotion-special-cg,.slg-cg-layer) :is(.slg-scene-tag,.slg-emotion-layer:not(.slg-emotion-special-cg)),.stage-story-layers:has(.slg-cg-layer) .slg-emotion-special-cg{visibility:hidden}
 /* A translucent paper sheet, fine ink double rule and a short cinnabar edge mark.
    The mark lives in the border instead of reserving a heading row. */
-body.layout-landscape #main-viewport {--stage-paper:linear-gradient(90deg,#933d31 0 24px,transparent 24px) 8px 0 / 36px 2px no-repeat,linear-gradient(110deg,#f4eddddb,#e6ddcbbd);--stage-rules:inset 0 0 0 2px #faf4e1a6,inset 0 0 0 3px #71614957,0 -1px 5px #27190c33}
-body.layout-landscape #main-viewport > .stage-bubble {position:absolute;z-index:810;left:0;right:0;bottom:0;width:auto;height:auto;min-height:0;max-height:90%;overflow:visible;container-type:normal;gap:0;padding:clamp(5px,1.1vmin,12px) clamp(8px,2vmin,24px);color:#33281c;background:var(--stage-paper) !important;border:1px solid #5b4e3da6;border-radius:0 !important;box-shadow:var(--stage-rules);backdrop-filter:blur(3px);--tool-size:clamp(24px,8cqh,36px);--tool-gap:8px;--stage-frame-inset:1px}
+body.layout-landscape #main-viewport {--stage-paper:linear-gradient(90deg,#933d31 0 24px,transparent 24px) 8px 0 / 36px 2px no-repeat,linear-gradient(110deg,#f4eddd9e,#e6ddcb7c);--stage-rules:inset 0 0 0 2px #faf4e1a6,inset 0 0 0 3px #71614957,0 -1px 5px #27190c33}
+body.layout-landscape #main-viewport > .stage-bubble {position:absolute;z-index:810;left:0;right:0;bottom:0;width:auto;height:auto;min-height:0;max-height:90%;overflow:visible;container-type:normal;gap:0;padding:clamp(5px,1.1vmin,12px) clamp(8px,2vmin,24px);color:#33281c;background:var(--stage-paper) !important;border:1px solid #5b4e3da6;border-radius:0 !important;box-shadow:var(--stage-rules);backdrop-filter:blur(2px);--tool-size:clamp(24px,8cqh,36px);--tool-gap:8px;--stage-frame-inset:1px}
 body.layout-landscape.ui-style-ancient #main-viewport > .stage-bubble {--stage-frame-inset:10px}
 body.layout-landscape #main-viewport > .stage-full:not(.stage-editing){inset:0;max-height:none;background-color:#eee7d8 !important}
 /* The bubble owns misses between buttons and up to 14px above them. Never forward
@@ -78,8 +94,15 @@ body.stage-reading .stage-full:not(.stage-editing) #stage-tools #viewport-dock-m
 body.stage-reading #stage-tools #viewport-dock-menu .control-btn{max-height:36px}
 body.stage-reading #stage-tools .dropdown-menu{max-height:min(37dvh,190px)}
 body.stage-reading .stage-bubble:not(.stage-editing,.stage-full) > .stage-line{display:flex !important;align-items:center;gap:clamp(6px,1.5vmin,16px)}
-.stage-line p{flex:1;min-width:0;margin:.35em 0;font-size:var(--story-font-size,16px);line-height:1.55;min-height:2lh;max-height:max(2lh,19dvh);overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+.stage-line p{flex:1;min-width:0;margin:.35em 0;font-size:var(--story-font-size,16px);line-height:1.55;min-height:2lh;max-height:max(2lh,19dvh);overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;text-shadow:0 0 3px #fff9,0 0 8px #fff5}
 .stage-line button{align-self:stretch;min-width:32px;border:0;background:transparent;color:#754032;font:32px/1 Georgia,serif;cursor:pointer}.stage-line button:disabled{opacity:.27}
+/* 配音单句帧的说话人名签：占气泡左侧，字号明显大于正文；无说话人时整块隐藏。 */
+.stage-line > .stage-speaker{flex:0 0 auto;align-self:stretch;display:flex;align-items:center;justify-content:center;box-sizing:border-box;max-width:32%;padding:0 clamp(8px,1.6vmin,16px);font-size:clamp(20px,3.6vmin,30px);line-height:1.1;letter-spacing:.1em;white-space:nowrap;overflow:hidden}
+.stage-line > .stage-speaker[hidden]{display:none !important}
+/* 古风：朱砂竖栏 + 楷体名签，与气泡上缘的朱砂短标同色。 */
+body.ui-style-ancient .stage-line > .stage-speaker{color:#8a2c20;font-family:"Kaiti","STKaiti","AR PL UKai CN","KaiTi_GB2312",serif;font-weight:700;font-size:clamp(22px,4.2vmin,34px);letter-spacing:.16em;border-left:3px solid #933d31;border-right:1px solid #933d3155;background:linear-gradient(90deg,#933d3118,transparent 78%);text-shadow:0 0 6px #fffaf0,0 0 2px #fffaf0}
+/* 扁平：主蓝胶囊标签。 */
+body.ui-style-flat .stage-line > .stage-speaker{align-self:center;color:#fff;background:var(--f-primary,#5b8cff);border-radius:999px;padding:4px clamp(12px,2vmin,20px);font-family:var(--font-sans,"Microsoft YaHei",sans-serif);font-weight:600;font-size:clamp(17px,3vmin,24px);letter-spacing:.04em;box-shadow:0 2px 10px #5b8cff55}
 body.stage-reading .stage-bubble:not(.stage-full) .story-content-wrapper,body.stage-reading .stage-editing .story-content-wrapper,body.stage-reading .stage-bubble:not(.stage-editing) .free-action-row,body.stage-reading .stage-bubble:not(.stage-full,.stage-editing) .free-action-container,body.stage-reading .stage-editing .story-expand-bar,body.stage-reading .stage-bubble :is(.story-expand-slot,#story-history-page-input,#story-history-jump-btn){display:none !important}
 body.stage-reading .stage-bubble .story-content-wrapper{padding:6px 0;overscroll-behavior:contain}
 body.stage-reading .stage-bubble .story-text{cursor:text !important;opacity:1 !important;background:none;color:inherit;border:0;box-shadow:none}
@@ -102,7 +125,7 @@ body.stage-turn-wait .container > .story-area{display:none !important}
 .stage-wait-footer #stream-controls:last-child{margin-bottom:8px}
 body.stage-turn-wait #stream-mask #stream-stop-btn{position:relative;inset:auto;display:grid;place-items:center;box-sizing:border-box;width:40px;height:40px;min-width:0;margin:0 !important;padding:0 !important;background:#973c30 !important;border:1px solid #fff3da99 !important;border-radius:50% !important;box-shadow:0 1px 4px #30231566 !important;color:white !important;font-size:0 !important;transform:none}
 body.stage-turn-wait #stream-mask #stream-stop-btn::after{content:'';position:absolute;width:12px;height:12px;box-sizing:border-box;border:2px solid white;border-radius:1px}
-.stage-wait-prose{box-sizing:border-box;margin:0;max-height:35dvh;overflow:auto;white-space:pre-line;overflow-wrap:anywhere;padding:.55em clamp(16px,4vw,60px);font:clamp(16px,3.4vmin,23px)/1.5 serif;color:#33281c;background:var(--stage-paper);border:1px solid #5b4e3da6;box-shadow:var(--stage-rules);backdrop-filter:blur(3px);pointer-events:auto;overscroll-behavior:contain}
+.stage-wait-prose{box-sizing:border-box;margin:0;max-height:35dvh;overflow:auto;white-space:pre-line;overflow-wrap:anywhere;padding:.55em clamp(16px,4vw,60px);font:clamp(16px,3.4vmin,23px)/1.5 serif;color:#33281c;background:var(--stage-paper);border:1px solid #5b4e3da6;box-shadow:var(--stage-rules);backdrop-filter:blur(2px);pointer-events:auto;overscroll-behavior:contain}
 .stage-wait-pages{position:relative;pointer-events:auto}
 .stage-wait-pages .stage-wait-prose{padding-inline:42px;min-height:38px}
 .stage-wait-pages button{position:absolute;z-index:1;inset:0 auto 0 0;width:38px;padding:0;border:0;background:transparent;color:#754032;font:26px/1 Georgia,serif;cursor:pointer}
@@ -132,7 +155,10 @@ body.stage-reading .stage-line button{min-width:26px;min-height:32px;padding:0;f
 body.stage-reading .stage-bubble .story-text{padding:2px 6px}
 body.stage-reading .stage-bubble .story-content-wrapper{padding:3px 0}
 .stage-wait-prose{padding:7px 12px;font-size:15px}
-body.stage-reading #stage-tools{gap:4px}.stage-bubble:not(.stage-full,.stage-editing) #stage-tools .stage-count{font-size:12px}}
+body.stage-reading #stage-tools{gap:4px}.stage-bubble:not(.stage-full,.stage-editing) #stage-tools .stage-count{font-size:12px}
+.stage-line > .stage-speaker{font-size:clamp(15px,4.6vmin,20px);padding:0 8px;letter-spacing:.04em}
+body.ui-style-ancient .stage-line > .stage-speaker{font-size:clamp(16px,5vmin,22px)}
+body.ui-style-flat .stage-line > .stage-speaker{font-size:clamp(14px,4.2vmin,18px);padding:2px 10px}}
 
 
 /* Keep the keyboard dock compact on short landscape screens; the stage remains
@@ -173,8 +199,9 @@ body.stage-reading #stage-tools{gap:4px}.stage-bubble:not(.stage-full,.stage-edi
         box-sizing: border-box;
     }
 }
-/* In landscape reading, pin the six round controls to the dialogue's left edge.
-   The reverse column is ordered bottom-up: gear, input, full text, sight, voice, task. */
+/* In landscape reading, pin the six round controls to the dialogue's right edge.
+   The reverse column is ordered bottom-up: gear, input, full text, sight, voice, task.
+   The operation button and the page count take the left edge instead. */
 body.layout-landscape.stage-reading #main-viewport > .stage-bubble:not(.stage-full,.stage-editing) #stage-tools {
     --tool-gap: clamp(4px, 1vmin, 8px);
     left: calc(0px - var(--stage-frame-inset));
@@ -185,14 +212,14 @@ body.layout-landscape.stage-reading #main-viewport > .stage-bubble:not(.stage-fu
     padding: 0;
     border: 0;
     flex-direction: column-reverse;
-    align-items: flex-start;
+    align-items: flex-end;
     gap: var(--tool-gap);
 }
 /* Gaps inside the icon column belong to the controls, not to the scene behind it. */
 body.layout-landscape.stage-reading #main-viewport > .stage-bubble:not(.stage-full,.stage-editing) #stage-tools::before {
     content: '';
     position: absolute;
-    inset: -8px auto 0 0;
+    inset: -8px 0 0 auto;
     width: var(--tool-size);
     z-index: -1;
     pointer-events: auto;
@@ -206,21 +233,21 @@ body.layout-landscape.stage-reading #main-viewport > .stage-bubble:not(.stage-fu
 body.layout-landscape.stage-reading #main-viewport > .stage-bubble:not(.stage-full,.stage-editing) #stage-tools > #stage-event { order: 7; }
 body.layout-landscape.stage-reading #main-viewport > .stage-bubble:not(.stage-full,.stage-editing) #stage-tools > .stage-count {
     position: absolute;
-    right: calc(var(--tool-size) + var(--tool-gap));
+    left: calc(var(--tool-size) + var(--tool-gap));
     bottom: 0;
     margin: 0;
 }
 body.layout-landscape.stage-reading #main-viewport > .stage-bubble:not(.stage-full,.stage-editing) #stage-tools > #stage-operation {
     position: absolute;
-    right: 0;
+    left: 0;
     bottom: 0;
 }
-/* The four menu buttons float directly from the gear to the dialogue's top edge. */
+/* The four menu buttons float leftwards from the gear, level with it. */
 body.layout-landscape.stage-reading #main-viewport > .stage-bubble:not(.stage-full,.stage-editing) #stage-tools #viewport-dock-menu {
     top: auto;
-    right: auto;
+    left: auto;
     bottom: 0;
-    left: calc(var(--tool-size) + var(--tool-gap));
+    right: calc(var(--tool-size) + var(--tool-gap));
     width: min(calc(100% - var(--tool-size) - var(--tool-gap) - 112px), 740px);
     max-width: none;
     padding: 0;
@@ -229,8 +256,15 @@ body.layout-landscape.stage-reading #main-viewport > .stage-bubble:not(.stage-fu
     background: transparent;
     box-shadow: none;
 }
+/* 菜单四钮缩到与齿轮同高、底边齐平：定高压过 3.5:1 的 aspect-ratio，字号按同一比例缩。 */
 body.layout-landscape.stage-reading #main-viewport > .stage-bubble:not(.stage-full,.stage-editing) #stage-tools #viewport-dock-menu .control-btn {
     max-height: none;
+    height: var(--tool-size);
+    min-height: 0;
+    aspect-ratio: auto;
+    padding: 0 .6em;
+    font-size: calc(var(--tool-size) * .42);
+    line-height: 1;
 }
 
 /* All eight map plates are 3:2. The original locations were traced on a centred

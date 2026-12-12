@@ -585,6 +585,7 @@ var speechUI = (function () {
                 '<p class="gs-section-desc">Fish 配音：主回复同次提供台词归属与简短表现描述。整轮朗读默认关闭；连接与参考保存于本机，声音按相应按钮或开关生成。</p>' +
                 '<div id="speech-round-controls"></div><form id="speech-config-form" autocomplete="off"><label>Fish API Key <input name="apiKey" type="password" autocomplete="new-password"></label>' +
                 '<label>语速（0.5～2，默认1）<input name="speed" type="number" min="0.5" max="2" step="0.05"></label>' +
+                '<label>并发合成路数（1～8，留空自动：网页4路 / APK 2路）<input name="concurrency" type="number" min="1" max="8" step="1" placeholder="自动"></label>' +
                 `<label>配音模型<select name="model">${modelOptions}</select></label>` +
                 '<div id="speech-route-option"><label><input id="speech-scene-d3" name="sceneD3" type="checkbox">亲密指导开启时整轮使用 Drama 3（含暧昧 BGM 触发）；其余回合一律使用 S3 Pro。按实际模型计费。</label></div>' +
                 '<p>音频：MP3 / 44.1kHz。Fish Key保存在本机，合成使用当前玩家的账户。</p><p id="speech-connection-status" role="status"></p><p id="speech-price"></p>' +
@@ -613,6 +614,7 @@ var speechUI = (function () {
             showPrice();
             field('apiKey').value = settings.provider.apiKey || '';
             field('speed').value = String(settings.provider.speed || 1);
+            field('concurrency').value = settings.provider.concurrency ? String(settings.provider.concurrency) : '';
             var connection = speechTransport.describe();
             root.querySelector('#speech-connection-status').textContent = connection.message;
             root.querySelector('details').hidden = connection.mode === 'android-native';
@@ -678,6 +680,7 @@ var speechUI = (function () {
             };
             function values() {
                 current();
+                var concurrency = field('concurrency').value.trim();
                 var next = {
                     provider: {
                         kind: 'fish-drama3',
@@ -685,6 +688,8 @@ var speechUI = (function () {
                         speed: Number(field('speed').value),
                         model: field('model').value,
                         sceneD3: field('model').value === 's3-pro' && field('sceneD3').checked,
+                        // 留空即清除已保存值，回到按路由自动选择。
+                        concurrency: concurrency === '' ? null : Number(concurrency),
                     },
                     voices: {},
                 };

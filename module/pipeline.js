@@ -692,7 +692,29 @@ var pipeline = (function() {
         }
 
         // === 提交阶段（有副作用，按顺序可控）===
-        if(typeof speechService!=='undefined')return await speechService.finishTurn(_speechRequest,preprocessed,rawText,isRegenerate,_commitResponse,function(text){_showStreamControls();_setStreamLog(text);});
+        if (typeof speechService !== 'undefined') {
+            var _uiCountBefore = storageService.loadUIConversation().length;
+            // 配音待办被暂停、取消或准备失败时本轮没有入库：流式预览不得留在正文区冒充已提交内容。
+            var _restorePreview = function () {
+                if (!_speechRequest) return;
+                var _history = storageService.loadUIConversation();
+                if (_history.length !== _uiCountBefore) return;
+                if (typeof renderMainText === 'function') renderMainText(_getLastAssistantContent(_history));
+            };
+            // 整轮配音要等合成：正文已生成完，先放开阅读，只在视窗右下角报进度。
+            var _reading = !!(_speechRequest && _speechRequest.kind === 'round');
+            if (_reading) _beginSpeechReading();
+            try {
+                var _committed = await speechService.finishTurn(_speechRequest, preprocessed, rawText, isRegenerate, _commitResponse, function (text) { _setStreamLog(text); });
+                if (_committed === false) _restorePreview();
+                return _committed;
+            } catch (err) {
+                _restorePreview();
+                throw err;
+            } finally {
+                if (_reading) _endSpeechReading();
+            }
+        }
         return await _commitResponse(preprocessed, rawText, isRegenerate);
     }
 
@@ -719,7 +741,7 @@ var pipeline = (function() {
             _abortRequested = false;
 
             function doRender() {
-                if(_speechRequest)return;
+                // 配音开启时同样实时预览：正式渲染仍由提交阶段按配音编排后的正文完成。
                 try {
                     var cleaned = responseParser.removeThinkingContent(accumulatedText);
                     var mainText = responseParser.extractMainText(cleaned);
@@ -785,7 +807,8 @@ var pipeline = (function() {
                     try {
                         var cleaned = responseParser.removeThinkingContent(fullText);
                         var mainText = responseParser.extractMainText(cleaned);
-                        if (!_speechRequest && mainText && typeof renderMainText === 'function') renderMainText(mainText);
+                        // 配音开启时这里只补齐预览，正式渲染仍由提交阶段按配音编排后的正文完成。
+                        if (mainText && typeof renderMainText === 'function') renderMainText(mainText);
                     } catch (e) {}
                     resolve({ text: fullText, aborted: aborted, thinking: accumulatedThinking });
                 },
@@ -839,7 +862,7 @@ var pipeline = (function() {
             try {
                 var cleaned = responseParser.removeThinkingContent(result.content);
                 var mainText = responseParser.extractMainText(cleaned);
-                if (!_speechRequest && mainText && typeof renderMainText === 'function') {
+                if (mainText && typeof renderMainText === 'function') {
                     renderMainText(mainText);
                 }
             } catch (e) {}
@@ -1218,6 +1241,34 @@ var pipeline = (function() {
         return _isStreaming || _externalBusyOverlay || _sceneOperationActive;
     }
 
+    // 阅读锁：流式与整轮其他阶段照常锁定；配音合成期正文已生成完，翻页与演出放开。
+    function isReadingLocked() {
+        return _isStreaming || _externalBusyOverlay || (_sceneOperationActive && !_speechPreparing);
+    }
+
+    // 配音合成期：撤掉中央 GIF 与转圈，只在视窗右下角报进度；横屏立即从第 1 句进入舞台模式。
+    function _beginSpeechReading() {
+        if (_speechPreparing) return;
+        _speechPreparing = true;
+        var mask = document.getElementById('stream-mask');
+        if (mask) mask.classList.add('speech-preparing');
+        // 「■ 中断」留在原位：配音合成期仍可中止本轮。
+        if (typeof stageStory !== 'undefined' && _stageTurnTicket) {
+            try {
+                stageStory.endWait(_stageTurnTicket, null, { fromStart: true });
+            } catch (e) {
+                console.warn('[Pipeline] 提前进入阅读失败:', e && e.message);
+            }
+        }
+    }
+
+    function _endSpeechReading() {
+        if (!_speechPreparing) return;
+        _speechPreparing = false;
+        var mask = document.getElementById('stream-mask');
+        if (mask) mask.classList.remove('speech-preparing');
+    }
+
     function showBusyOverlay(text) {
         if (_sceneOperationActive || _isStreaming) return false;
         if (_externalBusyOverlay) return true;
@@ -1289,6 +1340,9 @@ var pipeline = (function() {
         var target = event.target;
         if (target && target.closest && target.closest('#stream-stop-btn, #speech-round-decision-modal')) return;
         if (target && target.closest && target.closest(_BUSY_READONLY_SELECTOR)) return;
+        // 配音合成期正文已可读：只放开阅读面（舞台气泡、正文区、立绘层），场景、快捷菜单与任务入口仍锁定。
+        if (_speechPreparing && target && target.closest && target.closest('#main-viewport') &&
+            !target.closest('#viewport-dock-layer, #viewport-task-btn, .scene, #sect-3d-root')) return;
         event.preventDefault();
         event.stopImmediatePropagation();
     }
@@ -1536,6 +1590,9 @@ var pipeline = (function() {
     var _sceneTurnSequence = 0;
     var _galCommitSequence = 0;
     var _sceneOperationActive = false;
+    // 配音合成期：正文已生成完、只等声音，阅读放开但输入与场景操作仍锁定。
+    var _speechPreparing = false;
+    var _stageTurnTicket = null;
     async function withSceneGuard(operation, args, previousView) {
         if (_externalBusyOverlay || _sceneOperationActive) {
             if (typeof showModal === 'function') showModal('当前已有生成任务进行，请稍候。');
@@ -1558,6 +1615,7 @@ var pipeline = (function() {
             _setInteractionEnabled(false);
             _showStreamMask();
             if (typeof stageStory !== 'undefined') stageTurn = stageStory.beginWait(previousView);
+            _stageTurnTicket = stageTurn;
             _setStreamLog('施延年整理书案');
             if (bridge) bridge.setBusy(token, true);
             if(operation===runTurn&&typeof speechService!=='undefined')_speechRequest=await speechService.beginTurn();
@@ -1566,6 +1624,9 @@ var pipeline = (function() {
         } finally {
             if(typeof speechService!=='undefined')speechService.releaseTurn(_speechRequest);
             _speechRequest=null;
+            // 异常路径兜底：配音期不得跨回合残留，否则阅读锁会一直放开。
+            _endSpeechReading();
+            _stageTurnTicket = null;
             _sceneOperationActive = false;
             _hideStreamControls();
             if (bridge) {
@@ -1584,6 +1645,7 @@ var pipeline = (function() {
         abortCurrentTurn: abortCurrentTurn, 
         isStreaming: isStreaming,
         isBusy: isBusy,
+        isReadingLocked: isReadingLocked,
         showBusyOverlay: showBusyOverlay,
         hideBusyOverlay: hideBusyOverlay,
         handleSpecialEvent: function() { return withSceneGuard(handleSpecialEvent, arguments); }

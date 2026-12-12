@@ -1,9 +1,11 @@
-/** TTS底层编排：单提供商、串行台词、成功缓存复用；不提交剧情，不自动重试。 */
+/** TTS底层编排：单提供商、整轮并发台词、成功缓存复用；不提交剧情，不自动重试。 */
 var speechService = (function () {
     'use strict';
     var active = null,
         generation = 0,
-        unsaved = null;
+        UNSAVED_LIMIT = 8,
+        // 已合成但尚未落盘的片段按 pendingKey 暂存：暂停后继续时不再为同一句重复付费。
+        unsaved = new Map();
     // 按游戏角色校准新录音，换模型仍用同一补偿；回听不再叠加增益。
     const volumeDbBySpeaker = Object.freeze({
         D: -3,   // 萧白瑚
@@ -26,8 +28,13 @@ var speechService = (function () {
     }
     function stop() {
         generation++;
-        unsaved = null;
+        unsaved.clear();
         if (active) active.controller.abort();
+        if (typeof speechPlayer !== 'undefined') speechPlayer.stop();
+    }
+    // 只停播放：翻页、展开、旋转、进舞台等阅读操作不得中止正在进行的整轮合成，
+    // 否则已付费合成的片段会被作废重来。
+    function stopPlayback() {
         if (typeof speechPlayer !== 'undefined') speechPlayer.stop();
     }
     async function validateAudio(blob) {
@@ -216,8 +223,35 @@ var speechService = (function () {
                 JSON.stringify([speechDrama3.provider, endpoint, provider.apiKey]),
             );
             turn.units = units;
-            var result = [], unavailable=[], badVoices=new Set(), halted=false, firstError=null;
-            for (const [index,unit] of units.entries()) {
+            var results = new Array(units.length);
+            var unavailable = [], badVoices = new Set(), halted = false, failures = [], done = 0, failure = null;
+            // 整轮配音并发合成：网页代理 4 路；Android 原生桥并发能力未验证，保守取 2 路。
+            // 试听等非整轮调用保持串行，付费与失败语义不变。
+            var wanted = 1;
+            if (options.partialRound && units.length > 1) {
+                var configured = Number(settings.provider && settings.provider.concurrency);
+                wanted = Number.isFinite(options.concurrency)
+                    ? Math.floor(options.concurrency)
+                    : Number.isInteger(configured) && configured >= 1
+                      ? Math.min(configured, 8)
+                      : route.mode === 'android-native' ? 2 : 4;
+            }
+            var limit = Math.max(1, Math.min(wanted, units.length));
+            var inFlight = 0, cursor = 0, queue = [], retried = new Set();
+            function sleep(ms) {
+                return new Promise(function (resolve) {
+                    setTimeout(resolve, ms);
+                });
+            }
+            // 并发闸门：limit 可在运行中下调（限流后降为串行），已在飞的请求不受影响。
+            async function gate() {
+                while (!failure && inFlight >= limit) await sleep(30);
+                if (failure) return false;
+                inFlight++;
+                return true;
+            }
+            async function runUnit(index) {
+                var unit = units[index];
                 check();
                 var voice = settings.voices[unit.speakerId];
                 const model = turn.model;
@@ -241,14 +275,16 @@ var speechService = (function () {
                 var cached = await speechStore.getClip(turn.workspaceId, turn.turnId, unit.id);
                 check();
                 if (!cached || cached.cacheKey !== cacheKey) {
-                    if(halted || badVoices.has(identities.get(unit.speakerId))) continue;
+                    // 已停止或该声线不存在时不再发起新的付费请求；已缓存片段照常计入结果。
+                    if (halted || badVoices.has(identities.get(unit.speakerId))) return;
                     var pendingKey = JSON.stringify([
                         turn.workspaceId,
                         turn.turnId,
                         unit.id,
                         cacheKey,
                     ]);
-                    if (!unsaved || unsaved.key !== pendingKey) {
+                    var pending = unsaved.get(pendingKey);
+                    if (!pending) {
                         var audio = await speechDrama3.synthesize(
                             { ...settings.provider, model },
                             {
@@ -261,31 +297,74 @@ var speechService = (function () {
                         ).catch(error => {
                             if(error.status)error.message=`片段 ${index+1}/${units.length}（${/^[A-Z]{1,2}$/.test(unit.speakerId)?unit.speakerId:'NPC'}）：${error.message}`;
                             if(!options.partialRound || !(error.status || ['network','timeout','stream'].includes(error.code)))throw error;
-                            if(!firstError)firstError=error;
+                            // 429 限流不是这一句的问题：降为串行并让它排到队尾重试一次，避免整轮被中止。
+                            // 503 等其余状态可能是全局故障或伪装的声线诊断，按原语义停止其余片段，不重试。
+                            if (error.status === 429 && !retried.has(index)) {
+                                retried.add(index);
+                                limit = 1;
+                                queue.push(index);
+                                return null;
+                            }
+                            failures.push({ piece: index + 1, error: error });
                             if(error.missingReference)badVoices.add(identities.get(unit.speakerId));
                             else halted=true;
                             unavailable.push({piece:index+1,speakerId:unit.speakerId,reason:error.missingReference?'missing-reference':'provider-unavailable',status:error.status||0});
                             return null;
                         });
                         check();
-                        if(!audio)continue;
+                        if (!audio) return;
                         await (options.validateAudio || validateAudio)(audio.blob);
                         check();
-                        unsaved = { key: pendingKey, audio: audio };
+                        // 暂存有上限：落盘持续失败时不再无限占用内存，最早的一条让位重新合成。
+                        while (unsaved.size >= UNSAVED_LIMIT) unsaved.delete(unsaved.keys().next().value);
+                        unsaved.set(pendingKey, audio);
+                        pending = audio;
                     }
                     var saved = await speechStore.putClip(turn, {
                         unitId: unit.id,
                         cacheKey: cacheKey,
                         speakerId: unit.speakerId,
-                        blob: unsaved.audio.blob,
+                        blob: pending.blob,
                     });
                     check();
                     if (!saved.retained) throw new Error('本轮已超出语音保留范围，未发布声音');
-                    unsaved = null;
+                    unsaved.delete(pendingKey);
                 }
-                result.push({ unitId: unit.id, speakerId: unit.speakerId });
-                if (options.onProgress) options.onProgress(result.length, units.length);
+                results[index] = { unitId: unit.id, speakerId: unit.speakerId };
+                if (options.onProgress) options.onProgress(++done, units.length);
             }
+            async function worker() {
+                // 首个未预期错误后不再领取新片段；在飞请求自然收尾，不留半成品记录。
+                while (!failure) {
+                    // 限流重排的片段排在原文顺序之后，避免反复抢占。
+                    var index = cursor < units.length ? cursor++ : queue.length ? queue.shift() : -1;
+                    if (index < 0) break;
+                    if (!(await gate())) break;
+                    try {
+                        await runUnit(index);
+                    } catch (error) {
+                        if (!failure) failure = error;
+                    } finally {
+                        inFlight--;
+                    }
+                }
+            }
+            await Promise.all(
+                Array.from({ length: limit }, function () {
+                    return worker();
+                }),
+            );
+            if (failure) throw failure;
+            var result = results.filter(Boolean);
+            // 并发完成后按片段序号归并，部分失败汇总与串行时一致。
+            unavailable.sort(function (a, b) {
+                return a.piece - b.piece;
+            });
+            var firstError = failures.length
+                ? failures.slice().sort(function (a, b) {
+                      return a.piece - b.piece;
+                  })[0].error
+                : null;
             // 最后一次进度回调也可能停止本轮；取消后不再显示部分失败汇总。
             check();
             if (options.partialRound && !result.length && unavailable.length && firstError)
@@ -331,6 +410,7 @@ var speechService = (function () {
         prepare: prepare,
         play: play,
         stop: stop,
+        stopPlayback: stopPlayback,
         isBusy: function () {
             return !!active;
         },

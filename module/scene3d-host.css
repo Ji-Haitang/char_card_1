@@ -11,15 +11,15 @@
 }
 /* ===== 观景模式 =====
    按钮由 scene3d-bridge.js 创建并直接挂在 #main-viewport 下（不在 3D shell 内，也不在任何 .scene 内），
-   落在「镜头归位」正上方一档：右侧对齐、再抬 尺寸+10px；尺寸/皮肤与齿轮、镜头归位三者一致
-   （mobile-density-overrides.css 的 --viewport-corner-* 变量，缺省值与冻结版 scene3d.css 相同）。
+   落在「镜头归位」正上方一档：右侧对齐、再抬 尺寸+10px；尺寸/皮肤与齿轮、任务信息、镜头归位四者一致
+   （mobile-density-overrides.css 的 --dock-gear-size，缺省值与冻结版 scene3d.css 相同）。
    层级 55：与 NPC 选框同层，低于翻页纸(60)、流式遮罩(900)、齿轮 HUD(950) 与弹窗(2000+)。 */
 #main-viewport > .scene3d-sightseeing {
     position:absolute; z-index:55;
     right:var(--viewport-corner-right, 12px);
-    bottom:calc(var(--viewport-corner-bottom, 12px) + (var(--viewport-corner-size, clamp(20px, 2.4vw, 24px)) + 10px) * 3);
-    width:var(--viewport-corner-size, clamp(20px, 2.4vw, 24px));
-    height:var(--viewport-corner-size, clamp(20px, 2.4vw, 24px));
+    bottom:calc(var(--viewport-corner-bottom, 12px) + (var(--dock-gear-size, clamp(20px, 2.4vw, 24px)) + 10px) * 3);
+    width:var(--dock-gear-size, clamp(20px, 2.4vw, 24px));
+    height:var(--dock-gear-size, clamp(20px, 2.4vw, 24px));
     min-height:0; padding:5px; margin:0; box-sizing:border-box;
     display:flex; align-items:center; justify-content:center;
     border:none; border-radius:50%; color:#403729; background:#f4ecdded;

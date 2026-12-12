@@ -41,7 +41,9 @@ const stageStoryMedia = (() => {
                 identity = key;
                 // 进句时只查本机录音，全文和编辑界面不自动开口。
                 const hasRecording = v.record?.roundSpeech || v.record?.singleSpeech;
-                if (v.page && v.enabled && !document.hidden && hasRecording && takeFirstVisit(v.record, v.page)) {
+                // 只认本轮回合的录音：配音合成期记录还是上一轮，既不消耗首访配额，也不提示无录音。
+                const ownRecord = !!v.record && v.record.content === v.source;
+                if (v.page && v.enabled && !document.hidden && hasRecording && ownRecord && takeFirstVisit(v.record, v.page)) {
                     void play(true);
                 }
             }
@@ -52,7 +54,11 @@ const stageStoryMedia = (() => {
             sync();const v=read();if (!v.enabled) return;
             const m=v.record,n=++epoch,ctx=mediaContext.capture();
             const valid=()=>epoch===n && !signal.aborted && !document.hidden && mediaContext.isCurrent(ctx);
-            if (!m?.id || m.content!==v.source || storageService.loadUIConversation().filter(x=>x.id===m.id).length!==1) {status.textContent='这段没有本机录音';return;}
+            // 配音合成期正文还没入库：这句的声音正在生成，别报「没有录音」。
+            const preparing=mediaContext.isBusy()&&!mediaContext.readingBusy();
+            if (!m?.id || m.content!==v.source || storageService.loadUIConversation().filter(x=>x.id===m.id).length!==1) {
+                status.textContent=preparing&&m?.content===v.source?'配音生成中，完成后自动播放':'这段没有本机录音';return;
+            }
             active=true;button.setAttribute('aria-pressed','true');button.setAttribute('aria-label',button.title='停止播放');
             try {
                 const fits=u=>contains(speechPlan.documentFor(m.content).blocks,v.plan?.frames||[],v.page,u);

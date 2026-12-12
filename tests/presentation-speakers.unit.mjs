@@ -123,9 +123,9 @@ function stageBox() {
     return {box,dom,calls,plan,pending,lateClear,art,api:box.api,setRecord:value=>{record=value;},visibility:hidden=>{dom.document.hidden=hidden;events.dispatchEvent(new Event('visibilitychange'));}};
 }
 
-test('stage preserves root across sentence/refresh, distinguishes navigation reasons and retains visits across park/reopen', () => {
+test('stage preserves root across sentence/refresh, distinguishes navigation reasons and keeps source identity across park/reopen', () => {
     const h=stageBox();assert.equal(h.api.open(),true);
-    const first=h.art()[0],visited=first.opts.presentation.visited;visited.add('frame-reaction');
+    const first=h.art()[0];
     h.api.step(1);h.api.step(-1);h.api.sync();
     assert.deepEqual(h.art().map(call=>call.opts.presentation.reason),['enter','advance','seek','refresh']);
     assert.ok(h.art().every(call=>call.root===first.root));
@@ -134,10 +134,9 @@ test('stage preserves root across sentence/refresh, distinguishes navigation rea
     h.api.operation();h.api.open();
     const reopened=h.art().at(-1);
     assert.notEqual(reopened.root,first.root);assert.equal(reopened.opts.presentation.sourceKey,first.opts.presentation.sourceKey);
-    assert.equal(reopened.opts.presentation.visited,visited);assert.equal(reopened.opts.presentation.reason,'restore');
+    assert.equal(reopened.opts.presentation.reason,'restore');
     h.api.reset();h.api.open();
     assert.notEqual(h.art().at(-1).opts.presentation.sourceKey,first.opts.presentation.sourceKey);
-    assert.equal(h.art().at(-1).opts.presentation.visited.size,0);
     h.api.reset();
 });
 

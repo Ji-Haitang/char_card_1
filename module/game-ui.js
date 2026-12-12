@@ -562,7 +562,7 @@ const galPresentation = (() => {
         if (!vp || !list.length) return false;
         if (!gm0Visual || gm0Visual.list !== list) {
             clearLayers(vp);
-            gm0Visual = { list, visited: new Set() };
+            gm0Visual = { list };
         }
         index = clamp(i);
         displayedFrame = frameForDisplay(index);
@@ -570,7 +570,7 @@ const galPresentation = (() => {
             mask: true, allowEnamor: false, recordLastValid: false, mode: 0, portraitFallback: true,
             onMaskClick: onGm0MaskClick,
             presentation: Object.assign({ sourceKey: list, frameKey: displayedFrame.portraitFrameIndex ?? index,
-                positionKey: index, reason: 'refresh', visited: gm0Visual.visited }, presentation)
+                positionKey: index, reason: 'refresh' }, presentation)
         };
         const layer = vp.querySelector('.slg-layer-container');
         if (layer && layerStates.has(layer)) updateLayers(layer, displayedFrame, options);
@@ -652,7 +652,7 @@ const galPresentation = (() => {
             session.frame = targetFrame;
             const options = Object.assign({}, opts, { presentation: { sourceKey: list,
                 positionKey: target, frameKey: targetFrame.portraitFrameIndex ?? target,
-                reason, covered, visited: session.visited } });
+                reason, covered } });
             if (session.layer && layerStates.has(session.layer)) updateLayers(session.layer, session.frame, options);
             else session.layer = renderLayers(vp, session.frame, options);
             try { window.__lastValidSlgIndex = target; } catch (e) {}
@@ -660,7 +660,7 @@ const galPresentation = (() => {
         if (!slgSession || slgSession.viewport !== vp || slgSession.list !== list ||
             vp.querySelector('.slg-layer-container') !== slgSession.layer) {
             clearLayers(vp);
-            slgSession = { viewport: vp, list, index: target, layer: null, pending: 0, visited: new Set() };
+            slgSession = { viewport: vp, list, index: target, layer: null, pending: 0 };
             paintSlg(slgSession, 'restore');
             return true;
         }
@@ -1893,7 +1893,7 @@ function updateSideQuestStatusBar() {
 // 翻页函数（注意函数名改为doXXX避免冲突）
 function doGoToPage(pageNum) {
     if (pageNum >= 0 && pageNum < storyPages.length) {
-        if (pageNum !== currentPage && typeof speechService !== 'undefined') speechService.stop();
+        if (pageNum !== currentPage) _stopVoicePlayback();
         currentPage = pageNum;
         // GameMode 0 且本轮有演出帧：翻页（正文左右 1/3 / 箭头 / 页码点）即进入演出；已在演出中则 enter 退化为 goto，
         // 展开态不响应。事件描述页越界由控制器 clamp 到末帧。生成中只翻正文、不进演出。
@@ -1914,7 +1914,7 @@ function stepStoryPage(direction) {
 }
 
 function doPrevPage() {
-    if (typeof speechService !== 'undefined') speechService.stop();
+    _stopVoicePlayback();
     // 展开态：左翻=上一回合原文（更旧），回看偏移+1
     if (isStoryExpanded) {
         const turns = _getAssistantTurns();
@@ -1928,7 +1928,7 @@ function doPrevPage() {
 }
 
 function doNextPage() {
-    if (typeof speechService !== 'undefined') speechService.stop();
+    _stopVoicePlayback();
     // 展开态：右翻=下一回合原文（更新），回看偏移-1
     if (isStoryExpanded) {
         if (storyHistoryOffset > 0) {
@@ -1942,7 +1942,7 @@ function doNextPage() {
 
 // 切换展开/收起
 function doToggleStoryExpand() {
-    if (typeof speechService !== 'undefined') speechService.stop();
+    _stopVoicePlayback();
     isStoryExpanded = !isStoryExpanded;
     // 收起/再展开都回到最新回合原文（回看偏移归零）
     storyHistoryOffset = 0;
@@ -1954,8 +1954,18 @@ function doToggleStoryExpand() {
 }
 
 // 回合生成/提交中（流式遮罩显示期间）：只允许翻正文，不进 GAL 演出（帧还在流式增长，且新回合已退出演出）
+// 配音合成期正文已生成完：翻页照常触发立绘演出，只剩输入、存档与场景操作保持锁定。
 function _turnBusy() {
-    return typeof pipeline !== 'undefined' && pipeline && typeof pipeline.isBusy === 'function' && pipeline.isBusy();
+    if (typeof pipeline === 'undefined' || !pipeline) return false;
+    if (typeof pipeline.isReadingLocked === 'function') return pipeline.isReadingLocked();
+    return typeof pipeline.isBusy === 'function' && pipeline.isBusy();
+}
+
+// 阅读操作（翻页/展开）只停播放：配音合成期不得中止正在进行的整轮合成。
+function _stopVoicePlayback() {
+    if (typeof speechService === 'undefined') return;
+    if (typeof speechService.stopPlayback === 'function') speechService.stopPlayback();
+    else speechService.stop();
 }
 
 // 显示弹窗

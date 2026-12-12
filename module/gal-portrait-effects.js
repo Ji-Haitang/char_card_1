@@ -1,21 +1,11 @@
 /* 演员临时运行态；普通 script，素材与目标站位由宿主提供。 */
 var galPortraitEffects = (function () {
     'use strict';
-    var runtimes = new WeakMap(), sourceIds = new WeakMap(), nextSourceId = 0;
+    var runtimes = new WeakMap();
     var IMAGE_WAIT = 8000, ACTION_WAIT = 700;
     var actions = { '惊讶': 'recoil', '兴奋': 'hop', '大笑': 'hop', '生气': 'lunge', '紧张': 'tremble', '害怕': 'tremble', '哭泣': 'sink', '悲伤': 'sink' };
     var neutral = 'brightness(1) saturate(1)', subdued = 'brightness(.87) saturate(.94)';
 
-    function sourceToken(source) {
-        if (source && (typeof source === 'object' || typeof source === 'function')) {
-            if (!sourceIds.has(source)) sourceIds.set(source, ++nextSourceId);
-            return 'object:' + sourceIds.get(source);
-        }
-        return typeof source + ':' + String(source);
-    }
-    function reactionKey(presentation, id, action) {
-        return 'gal-portrait:' + JSON.stringify([sourceToken(presentation.sourceKey), presentation.frameKey, id, action]);
-    }
     function normalize(specs) {
         var ids = new Set();
         return (Array.isArray(specs) ? specs : []).filter(function (spec) {
@@ -44,7 +34,7 @@ var galPortraitEffects = (function () {
         if (!document) return null;
         var view = document.defaultView || (typeof window !== 'undefined' ? window : globalThis);
         var runtime = { root: root, document: document, view: view, actors: new Map(), leaving: new Map(),
-            animations: new Set(), tasks: new Set(), visited: new Set(),
+            animations: new Set(), tasks: new Set(),
             disposed: false, initialized: false, paused: false, hidden: false, pixel: false, reduced: false,
             documentHidden: !!document.hidden || document.visibilityState === 'hidden',
             presentation: {}, pageVersion: 0, target: '', sceneKey: undefined, updating: false };
@@ -296,14 +286,14 @@ var galPortraitEffects = (function () {
         var nextSpecial = next.some(function (spec) { return spec.special; });
         var oldSpecial = Array.from(runtime.actors.values()).some(function (actor) { return actor.spec.special; });
         var boundary = !runtime.initialized || sourceChanged || runtime.sceneKey !== options.sceneKey || runtime.hidden !== !!options.hidden || oldSpecial !== nextSpecial || pixelChanged;
-        var forward = presentation.reason === 'advance' || presentation.reason === 'enter';
-        var staticUpdate = !forward && (presentation.reason !== 'refresh' || targetChanged || pixelChanged);
-        var allowed = forward && !boundary && !presentation.covered;
+        // 倒翻（seek）同样是一次真实翻页：入场/走位/退场/情绪反应照常播放；只有 refresh/restore 落定。
+        var moving = presentation.reason === 'advance' || presentation.reason === 'enter' || presentation.reason === 'seek';
+        var staticUpdate = !moving && (presentation.reason !== 'refresh' || targetChanged || pixelChanged);
+        var allowed = moving && !boundary && !presentation.covered;
         var previous = new Map(runtime.actors), snapshots = new Map();
         runtime.updating = true; runtime.box = rect(root);
         previous.forEach(function (actor, id) { if (actor.motion) snapshots.set(id, rect(actor.motion)); });
         runtime.leaving.forEach(function (actor, id) { if (actor.motion) snapshots.set(id, rect(actor.motion)); });
-        if (sourceChanged) runtime.visited.clear();
         if (boundary || staticUpdate || presentation.covered) settleRuntime(runtime);
         else if (pageChanged) {
             runtime.pageVersion++;
@@ -316,7 +306,6 @@ var galPortraitEffects = (function () {
         runtime.pixel = !!options.pixel; runtime.hidden = !!options.hidden; runtime.occluded = runtime.hidden || nextSpecial;
         runtime.presentation = Object.assign({}, presentation); runtime.sceneKey = options.sceneKey;
         var desired = new Map(), moves = [], leaving = [];
-        var visited = presentation.visited && typeof presentation.visited.has === 'function' && typeof presentation.visited.add === 'function' ? presentation.visited : runtime.visited;
         var expires = Date.now() + ACTION_WAIT;
         next.forEach(function (spec) {
             var actor = previous.get(spec.id), returned = false;
@@ -332,11 +321,11 @@ var galPortraitEffects = (function () {
                 cancelKind(runtime, actor, 'motion'); cancelKind(runtime, actor, 'reaction');
                 if (allowed && !spec.special) moves.push(actor);
             }
-            var action = actions[spec.emotion], key = action && reactionKey(presentation, spec.id, action), consumed = key && visited.has(key);
-            if (key) visited.add(key);
+            // 情绪变化才播反应；同一帧的后句与同情绪的相邻帧不补播，避免逐句抖动。
+            var action = actions[spec.emotion];
             if (allowed && !stopped(runtime) && !spec.special) {
                 if (added) actor.pendingEntry = { page: runtime.pageVersion, expires: expires };
-                else if (!returned && !layoutChanged && before.emotion !== spec.emotion && action && !consumed) actor.pendingAction = { page: runtime.pageVersion, expires: expires, action: action };
+                else if (!returned && !layoutChanged && before.emotion !== spec.emotion && action) actor.pendingAction = { page: runtime.pageVersion, expires: expires, action: action };
             }
             updateImage(runtime, actor, options.missing || null);
         });
@@ -410,7 +399,7 @@ var galPortraitEffects = (function () {
             if (typeof runtime.media.removeEventListener === 'function') runtime.media.removeEventListener('change', runtime.motionChange);
             else if (typeof runtime.media.removeListener === 'function') runtime.media.removeListener(runtime.motionChange);
         }
-        runtime.actors.clear(); runtime.visited.clear(); runtimes.delete(root);
+        runtime.actors.clear(); runtimes.delete(root);
     }
     function freezeClone(root) {
         if (!root || typeof root.cloneNode !== 'function') return null;

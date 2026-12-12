@@ -149,6 +149,15 @@ var speechConfig = (function () {
             next.provider.speed > 2
         )
             throw new Error('语速须在0.5至2之间');
+        // 并发合成路数：null 表示清除并回到自动（网页4路 / Android原生2路）。
+        if (next.provider.concurrency === null) {
+            delete next.provider.concurrency;
+        } else if (next.provider.concurrency !== undefined) {
+            var concurrency = Number(next.provider.concurrency);
+            if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 8)
+                throw new Error('并发合成路数须为1至8的整数');
+            next.provider.concurrency = concurrency;
+        }
         Object.keys(patch.voices || {}).forEach(function (id) {
             if (patch.voices[id] === null) {
                 delete next.voices[id];

@@ -114,8 +114,8 @@ try {
       assert.equal(closed.menuVisibility, 'hidden', '收起时四枚按钮不可见');
       assert.ok(Math.abs(closed.gearRightGap - 12) < 1.5, `齿轮右间距 ${closed.gearRightGap} 应≈12px`);
       assert.ok(Math.abs(closed.gearBottomGap - 12) < 1.5, `齿轮下间距 ${closed.gearBottomGap} 应≈12px`);
-      const expectedGear = Math.max(12, Math.min(64, 0.8 * closed.controlBtnHeight));
-      assert.ok(Math.abs(closed.gearWidth - expectedGear) < 0.75, `齿轮尺寸 ${closed.gearWidth} 应≈80%×按钮高(${closed.controlBtnHeight.toFixed(2)})≈${expectedGear.toFixed(2)}`);
+      const expectedGear = Math.max(12, Math.min(64, closed.controlBtnHeight));
+      assert.ok(Math.abs(closed.gearWidth - expectedGear) < 0.75, `齿轮尺寸 ${closed.gearWidth} 应与展开区按钮等高(${closed.controlBtnHeight.toFixed(2)})≈${expectedGear.toFixed(2)}`);
       assert.equal(closed.gearRadius, '50%');
       assert.ok(Number(closed.layerZIndex) >= 950, '层级必须高于 CG/SLG 图层与流式遮罩');
       await page.screenshot({ path: path.join(directory, `${label}-closed.png`) });
@@ -134,7 +134,7 @@ try {
           return { id, visible: getComputedStyle(button).visibility !== 'hidden' && r.width > 0, left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height };
         });
         const vp = viewport.getBoundingClientRect(), g = gear.getBoundingClientRect();
-        return { vp: { left: vp.left, right: vp.right, bottom: vp.bottom }, gear: { left: g.left }, buttons };
+        return { vp: { left: vp.left, right: vp.right, bottom: vp.bottom }, gear: { left: g.left, height: g.height, bottom: g.bottom }, buttons };
       });
       for (const button of record.gearOpen.buttons) {
         assert.equal(button.visible, true, `${button.id} 展开后必须可见`);
@@ -144,19 +144,21 @@ try {
       }
       const widths = record.gearOpen.buttons.map(b => b.width);
       assert.ok(Math.max(...widths) - Math.min(...widths) <= 2, `四枚按钮必须等宽（${widths.join('/')}）`);
-      // 3.5:1 宽高比 + 永远单排
+      // 与齿轮等高、底边齐平（已不走 3.5:1 的 aspect-ratio）+ 永远单排
       for (const button of record.gearOpen.buttons) {
-        const ratio = button.width / button.height;
-        assert.ok(Math.abs(ratio - 3.5) < 0.5, `${button.id} 宽高比应≈3.5:1（实际 ${ratio.toFixed(2)}）`);
+        assert.ok(Math.abs(button.height - record.gearOpen.gear.height) < 0.75, `${button.id} 高度应与齿轮齐平（${button.height.toFixed(2)} vs ${record.gearOpen.gear.height.toFixed(2)}）`);
+        assert.ok(Math.abs(button.bottom - record.gearOpen.gear.bottom) < 0.75, `${button.id} 底边应与齿轮齐平（${button.bottom.toFixed(2)} vs ${record.gearOpen.gear.bottom.toFixed(2)}）`);
       }
       const tops = record.gearOpen.buttons.map(b => b.top);
       assert.ok(Math.max(...tops) - Math.min(...tops) <= 2, `四枚按钮必须同一行（top=${tops.join('/')}）`);
-      // 整行约占视窗宽度 90%（窄屏让开齿轮可略低）
+      // 整行约占视窗宽度 90%（窄屏让开齿轮可略低）；古风印章按钮按 3.68:1 等比例缩到与齿轮等高，
+      // 整行会相应收窄——这是「等比例缩放」的预期结果，不再撑满。
       const menuLeft = Math.min(...record.gearOpen.buttons.map(b => b.left));
       const menuRight = Math.max(...record.gearOpen.buttons.map(b => b.right));
       const vpWidth = record.gearOpen.vp.right - record.gearOpen.vp.left;
       const menuShare = (menuRight - menuLeft) / vpWidth;
-      assert.ok(menuShare > 0.75 && menuShare < 0.97, `按钮行应约占视窗 90% 宽（实际 ${(menuShare * 100).toFixed(1)}%）`);
+      const minShare = style === 0 ? 0.3 : 0.75;
+      assert.ok(menuShare > minShare && menuShare < 0.97, `按钮行应约占视窗宽度（${style === 0 ? '古风按印章比例收窄' : '90%'}，实际 ${(menuShare * 100).toFixed(1)}%）`);
       await page.screenshot({ path: path.join(directory, `${label}-open.png`) });
 
       /* ---------- 4. 下拉菜单真实展开且不越出视窗 ---------- */

@@ -98,6 +98,46 @@
     text-overflow: ellipsis;
 }
 
+/* 展开区按钮与齿轮等高、底边齐平：定高压过上面的 3.5:1 aspect-ratio，字号按同一比例缩。
+   高度必须来自独立的 --dock-btn-size —— viewport-corner-sync.js 拿本按钮当探针回写齿轮尺寸，
+   高度若再取自 --viewport-corner-size，两者会互相收敛到 12px 下限。
+   演出层（stage-story.css）用 --tool-size 覆写同一组属性，加载顺序在后面，优先级更高。 */
+#main-viewport {
+    --dock-gear-ratio: 1;
+    /* 与演出层 --tool-size（clamp(24px, 8cqh, 36px)）完全同口径 —— 探针高度经 JS 回写成
+       --dock-gear-size，右列 5 枚全取该值；这里若用 8vh，移动端横屏下 3D 两枚会比齿轮大 0.6px。 */
+    --dock-btn-size: clamp(24px, 8cqh, 36px);
+}
+#main-viewport #viewport-dock-menu .control-btn {
+    height: var(--dock-btn-size);
+    aspect-ratio: auto;
+    font-size: clamp(12px, calc(var(--dock-btn-size) * .42), 16px);
+    line-height: 1;
+}
+/* 古风主题的印章按钮被 `body.ui-style-ancient .control-btn.be-seal { height:auto !important; aspect-ratio:3.68 }`
+   与 `.be-seal { min-height:3.1em; padding:10px 8px !important }`（game-styles-beautify.css / -elegant.css）压过上面的定高，
+   四枚按钮被压成 17.6px 的扁条、齿轮跟着缩到 18px。按「等比例缩放到与齿轮等高」补回来：
+   高度取 --dock-btn-size，宽度按印章原比例 3.68:1 反推，底图不再被横向拉伸。 */
+body.ui-style-ancient #main-viewport #viewport-dock-menu > * {
+    flex: 0 1 auto;
+    width: calc(var(--dock-btn-size) * 3.68);
+    min-width: 0;
+}
+body.ui-style-ancient #main-viewport #viewport-dock-menu .control-btn {
+    height: var(--dock-btn-size) !important;
+    min-height: 0 !important;
+    aspect-ratio: auto !important;
+    padding: 0 0.5em !important;
+    font-size: clamp(12px, calc(var(--dock-btn-size) * .42), 16px) !important;
+}
+
+/* 面板展开时四枚按钮压到与齿轮等高（原来是 3.5:1 撑出的 80px），文本区底部那一行不再被整个盖住，
+   中部的「展开全文 / 页码框 / 跳转」会从按钮缝里露出半截；展开期间把它们藏掉。
+   两侧翻页箭头不在按钮行范围内，保留可点。visibility 保留占位，文本区不会跳。 */
+body.viewport-dock-open .story-expand-bar > :not(.story-nav-btn) {
+    visibility: hidden;
+}
+
 /* 「跳过一周 / 返回门派」包一层 wrapper，与下拉按钮同构：
    让带 aspect-ratio 的印章按钮以「width:100% + 定高由比例推出」的方式排版。 */
 .dock-btn-wrap > .control-btn {
@@ -222,13 +262,13 @@ body.ui-style-flat .viewport-dock .dropdown-item {
 /* 任务信息按钮（叹号）：齿轮正上方一档（尺寸 + 10px 间距），尺寸/底色/阴影与齿轮一致。
    挂在 .viewport-dock-layer 内，故显隐与齿轮完全同步：GM0 演出层（body.gal-presenting）、
    观景模式、小游戏弹窗时随 dock 层一起隐藏；GM1 下山时 z:950 不被 CG/场景图层遮住。
-   3D 场景的「镜头归位」「观景」按钮相应再上移一档（见 mobile-density-overrides.css / scene3d-host.css）。 */
+   档位与尺寸同取 --dock-gear-size（与镜头归位/观景同一口径），整列间距恒为 10px。 */
 .viewport-task-btn {
     position: absolute;
     right: max(12px, env(safe-area-inset-right, 0px));
-    bottom: calc(var(--viewport-corner-bottom, 12px) + var(--viewport-corner-size, clamp(20px, 2.4vw, 24px)) + 10px);
-    width: var(--viewport-corner-size, clamp(20px, 2.4vw, 24px));
-    height: var(--viewport-corner-size, clamp(20px, 2.4vw, 24px));
+    bottom: calc(var(--viewport-corner-bottom, 12px) + var(--dock-gear-size, clamp(20px, 2.4vw, 24px)) + 10px);
+    width: var(--dock-gear-size, clamp(20px, 2.4vw, 24px));
+    height: var(--dock-gear-size, clamp(20px, 2.4vw, 24px));
     min-height: 0;
     margin: 0;
     padding: 5px;

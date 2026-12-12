@@ -120,9 +120,12 @@ var speechRound = (function () {
             })
         )
             throw new Error('请先保存至少一个NPC声线绑定');
+        // 并发路数只影响合成节奏，不改变片段身份：排除在指纹外，改它不必重新确认待办。
+        var fingerprintProvider = Object.assign({}, config.provider);
+        delete fingerprintProvider.concurrency;
         var fingerprint = await speechPlan.hash(
             JSON.stringify(
-                sorted({ provider: config.provider, voices: config.voices, endpoint: endpoint }),
+                sorted({ provider: fingerprintProvider, voices: config.voices, endpoint: endpoint }),
             ),
         );
         check(workspaceId);

@@ -3612,6 +3612,27 @@ body.ui-style-flat #map-hit-areas polygon.active {
     from { transform: translateY(0); }
     to   { transform: translateY(-4px); }
 }
+/* ========== 配音合成期：正文已生成完，撤掉中央 GIF 与转圈，只在视窗右下角报进度 ========== */
+#stream-mask.speech-preparing {
+    background: transparent;
+    pointer-events: none; /* 视窗内翻页与立绘演出照常可点 */
+    align-items: flex-end;
+    justify-content: flex-end;
+    gap: 0;
+    padding: 6px 10px;
+}
+#stream-mask.speech-preparing .stream-spinner {
+    display: none;
+}
+#stream-mask.speech-preparing #stream-log {
+    max-width: calc(100% - 20px);
+    justify-content: flex-end;
+    text-align: right;
+    min-height: 0;
+    font-size: 13px;
+    color: #fff;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85), 0 0 6px rgba(0, 0, 0, 0.6);
+}
 
 /* ========== API 配置弹窗（cfg-*） ========== */
 .cfg-overlay {

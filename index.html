@@ -83,10 +83,10 @@
     <link rel="stylesheet" href="module/game-styles-theme.css" id="theme-css">
     <!-- UI美化层：图标/装饰/动效（纯表现层，按 body.ui-style-* 自动适配两套主题） -->
     <link rel="stylesheet" href="module/game-styles-beautify.css?v=ui-click-title-2" id="beautify-css">
-    <link rel="stylesheet" href="module/scene3d-host.css">
+    <link rel="stylesheet" href="module/scene3d-host.css?v=20261212-corner-uniform">
     <!-- 布局迭代层：视窗右下角控制面板、文本区输入栏、横屏（左右分栏）布局 -->
-    <link rel="stylesheet" href="module/game-styles-layout.css?v=combine-1204">
-    <link rel="stylesheet" href="module/mobile-density-overrides.css">
+    <link rel="stylesheet" href="module/game-styles-layout.css?v=20261212-dock-level6">
+    <link rel="stylesheet" href="module/mobile-density-overrides.css?v=20261212-dock-gear3">
     <!-- 字体文件较大且 file:// 协议下会被浏览器 CORS 拦截，故仅在线/WebView 环境加载（双击打开时回退本地楷体） -->
     <script>
         if (location.protocol !== 'file:') {
@@ -106,20 +106,20 @@
     <link rel="stylesheet" href="module/dialog-panel.css?v=1">
     <link rel="stylesheet" href="module/side-quest-panel.css?v=4">
     <link rel="stylesheet" href="ui/profile-folio.css">
-    <link rel="stylesheet" href="ui/stage-story.css?v=stage-two-lines-20261203">
+    <link rel="stylesheet" href="ui/stage-story.css?v=20261212-corner-uniform">
     <link rel="stylesheet" href="ui/gal-portrait-effects.css?v=portrait-motion-20261210">
     <link rel="stylesheet" href="ui/speech/playback.css?v=portrait-replay-20261129">
     <link rel="stylesheet" href="ui/speech/settings.css?v=restore-defaults-20261129">
     <!-- 全局滚动条皮肤与古风覆层；复用现有场景布局与交互 -->
     <link rel="stylesheet" href="module/scrollbar-skin.css?v=1">
-    <link rel="stylesheet" href="module/game-styles-rouge.css?v=20261203-pixel-stage-backdrop">
+    <link rel="stylesheet" href="module/game-styles-rouge.css?v=20261212-corner-uniform">
     <link rel="stylesheet" href="module/npc-selection.css?v=20261203-proportional-type">
     <script src="module/ui-theme-bridge.js?v=20261203" defer></script>
     <script src="module/panel-viewport.js?v=20261203" defer></script>
     <script src="module/inventory-panel.js?v=20261203" defer></script>
     <script src="module/equipment-panel.js?v=20261203" defer></script>
     <script src="module/dialog-panel.js?v=20261203" defer></script>
-    <script src="module/viewport-corner-sync.js?v=1" defer></script>
+    <script src="module/viewport-corner-sync.js?v=20261212-corner-uniform" defer></script>
 </head>
 <body>
     <div class="container">
@@ -400,6 +400,8 @@
                 </div>
 
                 <button type="button" id="stage-book" aria-label="继续阅读" title="继续阅读" onclick="stageStory.open()"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 6c-3-2-6-2.4-9-1.5v14c3-.9 6-.5 9 1.5 3-2 6-2.4 9-1.5v-14c-3-.9-6-.5-9 1.5Zm0 0v14"/></svg></button>
+                <!-- 操作层的输入入口：与「继续阅读」同列叠放，点一下直接进演出层并展开输入栏。 -->
+                <button type="button" id="stage-op-input" aria-label="输入" title="输入" onclick="stageStory.openInput()"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m4 16-1 5 5-1L20 8l-4-4z M14 6l4 4"/></svg></button>
                 <button type="button" id="stage-backdrop" aria-label="故事画面" onclick="stageStory.background()"></button>
                 <!-- ===== 视窗 HUD：右下角齿轮 + 向左展开的四枚控制按钮 =====
                      位置参照 3D 场景「镜头归位」按钮（scene3d/src/scene3d.css 的 .scene3d-reset）；
@@ -1148,7 +1150,7 @@
                 <button type="button" id="stage-operation" onclick="stageStory.operation()" title="返回操作" aria-label="返回操作"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 4h11v16H9 M3 12h12 M7 8l-4 4 4 4"/></svg></button>
             </header>
             <small id="stage-media-status" role="status"></small>
-            <div class="stage-line"><button type="button" aria-label="上一句" onclick="stageStory.step(-1)">‹</button><p aria-live="polite"></p><button type="button" aria-label="下一句" onclick="stageStory.step(1)">›</button></div>
+            <div class="stage-line"><button type="button" aria-label="上一句" onclick="stageStory.step(-1)">‹</button><span class="stage-speaker" hidden></span><p aria-live="polite"></p><button type="button" aria-label="下一句" onclick="stageStory.step(1)">›</button></div>
             <div class="story-content-wrapper">
                 <!-- 页面指示器 -->
                 <div class="page-indicator" id="page-indicator"></div>
@@ -1261,8 +1263,8 @@
     <script src="module/game-state.js"></script>
     <!-- 舞台素材规则（场景图/立绘/CG/地点匾）唯一来源：galPresentation.renderLayers 与横屏阅卷共用 -->
     <script src="module/gal-scene-resources.js?v=stage-unify-20261118c"></script>
-    <script src="module/gal-portrait-effects.js?v=portrait-motion-20261210"></script>
-    <script src="module/game-ui.js?v=portrait-motion-20261210"></script>
+    <script src="module/gal-portrait-effects.js?v=20261212-emotion-only"></script>
+    <script src="module/game-ui.js?v=20261211-portrait-replay2"></script>
     <script src="module/profile-folio.js"></script>
     <script src="module/game-helpers.js?v=portrait-motion-20261210"></script>
     <script src="module/game-events.js?v=bounty-return-1"></script>
@@ -1329,7 +1331,7 @@
     <script src="ui/speech/playback.js?v=portrait-replay-20261129"></script>
     <script src="module/stage-story-media.js?v=combine-1204"></script>
     <script src="module/presentation-speakers.js?v=portrait-motion-20261210"></script>
-    <script src="module/stage-story.js?v=portrait-motion-20261210"></script>
+    <script src="module/stage-story.js?v=20261212-op-input"></script>
 
     <script>
         // 记录原始渲染环境状态
@@ -4969,7 +4971,11 @@ function buildSaveName() {
             const leavingStage = !landscape && typeof stageStory!=='undefined' && stageStory.engaged();
             if(!landscape){
                 if(leavingStage)stageStory.reset();
-                if(typeof speechService!=='undefined')speechService.stop();
+                // 旋转只停播放：配音合成期不得中止正在进行的整轮合成。
+                if(typeof speechService!=='undefined'){
+                    if(typeof speechService.stopPlayback==='function')speechService.stopPlayback();
+                    else speechService.stop();
+                }
             }
             document.body.classList.toggle('layout-landscape', landscape);
             document.body.classList.toggle('layout-portrait', !landscape);
@@ -5006,6 +5012,9 @@ function buildSaveName() {
             if (!dock) return;
             const open = (typeof force === 'boolean') ? force : !dock.classList.contains('open');
             dock.classList.toggle('open', open);
+            // 面板展开时按钮压到与齿轮等高，文本区底部那一行会被盖住半截；
+            // 同步到 body 上，由 CSS 把露出来的中部控件藏掉。
+            document.body.classList.toggle('viewport-dock-open', open);
             const gear = document.getElementById('viewport-dock-gear');
             if (gear) gear.setAttribute('aria-expanded', open ? 'true' : 'false');
             if (!open) {

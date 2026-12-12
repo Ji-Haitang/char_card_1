@@ -198,7 +198,7 @@ function makeElement(id = '') {
     return element;
 }
 
-function makePipelineHarness({ streamMode = 'non-stream', active = true, judgeResponses = [] } = {}) {
+function makePipelineHarness({ streamMode = 'non-stream', active = true, judgeResponses = [], speech = null } = {}) {
     const clock = new FakeTimers();
     const controls = new Map();
     for (const id of [
@@ -435,6 +435,19 @@ function makePipelineHarness({ streamMode = 'non-stream', active = true, judgeRe
 
     // Keep the production contract visible to the test: UI refreshes consult pipeline.isBusy.
     context.pipeline = {};
+    // 配音桩：只在显式传入时注入，其余用例保持"未加载语音模块"的真实默认。
+    if (speech) {
+        context.speechService = {
+            beginTurn: async () => ({ kind: speech.kind || 'round', workspaceId: 'ws' }),
+            withRoundLease: (_workspaceId, operation) => operation(),
+            setTurnCompletion() {},
+            releaseTurn() {},
+            hasActiveTurn: () => false,
+            cancelTurn() {},
+            finishTurn: speech.finish
+                || ((_ctx, preprocessed, rawText, isRegenerate, commit) => commit(preprocessed, rawText, isRegenerate))
+        };
+    }
     loadBackgroundPromptBuilder(context);
     vm.runInNewContext(read('module/side-quest-runner.js'), context, { filename: 'side-quest-runner.js' });
     vm.runInNewContext(read('module/pipeline.js'), context, { filename: 'pipeline.js' });
@@ -826,4 +839,62 @@ test('first stream token renders immediately, later tokens throttle at 250ms', a
     assert.deepEqual(renders, ['第一段', '第一段第二段']);
     harness.state.mainStream.onComplete('MAIN_RESPONSE', {});
     await run;
+});
+
+test('配音开启时流式预览照常实时刷新，提交仍由配音流程完成', async () => {
+    const harness = makePipelineHarness({ streamMode: 'stream', active: false, speech: { kind: 'round' } });
+    const renders = [];
+    harness.context.updateStoryText = (text) => renders.push(text);
+    const run = harness.pipeline.runTurn('stream input');
+    await flush();
+    harness.state.mainStream.onToken('第一段');
+    assert.deepEqual(renders, ['第一段'], '配音开启时首段也必须立即渲染');
+    harness.state.mainStream.onToken('第二段');
+    assert.equal(renders.length, 1);
+    harness.clock.advance(250);
+    assert.deepEqual(renders, ['第一段', '第一段第二段'], '配音开启时后续片段仍按 250ms 节流刷新');
+    harness.state.mainStream.onComplete('MAIN_RESPONSE', {});
+    await run;
+    assert.ok(harness.state.ui.some((message) => message.role === 'assistant'), '配音流程仍负责提交入库');
+});
+
+test('配音待办暂停而未提交时，流式预览回滚为上一条已提交正文', async () => {
+    const harness = makePipelineHarness({
+        streamMode: 'stream',
+        active: false,
+        speech: { kind: 'round', finish: () => false }
+    });
+    harness.state.ui.push({ id: 'a0', role: 'assistant', content: '上一轮正文' });
+    const run = harness.pipeline.runTurn('stream input');
+    await flush();
+    harness.state.mainStream.onToken('未提交的预览');
+    harness.state.mainStream.onComplete('MAIN_RESPONSE', {});
+    assert.equal(await run, false);
+    assert.equal(harness.state.ui.length, 1, '本轮不得入库');
+    assert.equal(harness.state.rendered.at(-1), '上一轮正文', '未提交的预览不得留在正文区');
+});
+
+test('配音合成期撤掉中央遮罩并放开阅读锁：只留右下角进度，输入与场景操作仍锁定', async () => {
+    const held = deferred();
+    const harness = makePipelineHarness({
+        streamMode: 'non-stream',
+        active: false,
+        speech: {
+            kind: 'round',
+            finish: (_ctx, preprocessed, rawText, isRegenerate, commit) =>
+                held.promise.then(() => commit(preprocessed, rawText, isRegenerate))
+        }
+    });
+    const mask = harness.controls.get('stream-mask');
+    const run = harness.pipeline.runTurn('voice input');
+    await flush();
+
+    assert.equal(mask.classList.contains('speech-preparing'), true, '配音合成期必须撤掉中央 GIF 与转圈');
+    assert.equal(harness.pipeline.isBusy(), true, '输入、存档与场景操作仍然锁定');
+    assert.equal(harness.pipeline.isReadingLocked(), false, '正文已生成完：翻页与立绘演出放开');
+
+    held.resolve();
+    await run;
+    assert.equal(mask.classList.contains('speech-preparing'), false, '配音完成后不得残留阅读态');
+    assert.equal(harness.pipeline.isReadingLocked(), false);
 });

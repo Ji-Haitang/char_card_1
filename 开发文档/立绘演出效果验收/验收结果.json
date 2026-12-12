@@ -3,7 +3,7 @@
     "新增角色进场 + 留场角色走位：13帧真实动画采样，校验保留角色位移和进退场透明度端点",
     "同场景从单人到双人保留舞台根与D演员节点",
     "两人主次互换保留左右，明确说话人从D切换到M",
-    "新情绪页播放一次动作，回看和重进不补播",
+    "倒翻再翻回已看过的情绪帧，动作照常重播",
     "退场 + 留场角色回到单人站位：13帧真实动画采样，校验保留角色位移和进退场透明度端点",
     "一人退场，留下角色保留节点并回归单人站位",
     "快速前后翻最终文字和立绘目标一致",
@@ -25,7 +25,7 @@
     {
       "key": "angry",
       "label": "生气",
-      "directory": "C:\\Users\\xpeng\\AppData\\Local\\Temp\\gal-motion-XwnRGE\\angry",
+      "directory": "C:\\Users\\xpeng\\AppData\\Local\\Temp\\gal-motion-O7G0Rp\\angry",
       "actions": [
         {
           "npcId": "D",
@@ -237,7 +237,7 @@
     {
       "key": "surprise",
       "label": "惊讶",
-      "directory": "C:\\Users\\xpeng\\AppData\\Local\\Temp\\gal-motion-XwnRGE\\surprise",
+      "directory": "C:\\Users\\xpeng\\AppData\\Local\\Temp\\gal-motion-O7G0Rp\\surprise",
       "actions": [
         {
           "npcId": "D",
@@ -1865,12 +1865,12 @@
       ]
     }
   ],
-  "startedAt": "2026-12-11T04:58:23.953Z",
-  "motionFrames": "C:\\Users\\xpeng\\AppData\\Local\\Temp\\gal-motion-XwnRGE",
+  "startedAt": "2026-12-11T13:04:08.347Z",
+  "motionFrames": "C:\\Users\\xpeng\\AppData\\Local\\Temp\\gal-motion-O7G0Rp",
   "status": "PASS",
-  "completedAt": "2026-12-11T04:59:02.211Z",
+  "completedAt": "2026-12-11T13:04:51.797Z",
   "browser": "Chrome/158.0.8127.108",
-  "node": "v24.21.0",
+  "node": "v22.17.1",
   "localApiRequests": 0,
   "unmatchedApiRequests": 0,
   "logs": [],

@@ -174,9 +174,9 @@ test('图片失败摘除演员后回看已缓存表情会重新挂载，不重�
   env.effects.dispose(env.root);
 });
 
-test('新帧表情只反应一次，同目标refresh不打断，seek/restore与同帧后句不补播', async () => {
-  const env = environment(), visited = new Set();
-  const opts = (frame, reason = 'advance', position = frame) => options(frame, reason, { presentation: { visited, positionKey: position } });
+test('情绪变化才重播表情，同目标refresh不打断，restore与同情绪相邻帧不补播', async () => {
+  const env = environment();
+  const opts = (frame, reason = 'advance', position = frame) => options(frame, reason, { presentation: { positionKey: position } });
   env.effects.update(env.root, [portrait('A')], opts(0, 'enter')); await ready(env, 'A.png');
   env.effects.update(env.root, [portrait('A', '惊讶')], opts(1));
   const reaction = env.reaction().at(-1); assert.ok(reaction); assert.equal(reaction.state, 'running');
@@ -187,11 +187,18 @@ test('新帧表情只反应一次，同目标refresh不打断，seek/restore与�
   env.effects.update(env.root, [portrait('A', '哭泣')], opts(2, 'restore'));
   env.effects.update(env.root, [portrait('A', '哭泣')], opts(2, 'advance', '2:sentence2'));
   assert.equal(env.reaction().length, 1);
+  // 倒翻回已看过的帧，再翻过去：情绪反应照常重播，不再只播第一次。
   env.effects.update(env.root, [portrait('A')], opts(0, 'seek'));
-  env.effects.update(env.root, [portrait('A', '惊讶')], opts(1));
   assert.equal(env.reaction().length, 1);
-  env.effects.update(env.root, [portrait('A', '生气')], opts(3));
+  env.effects.update(env.root, [portrait('A', '惊讶')], opts(1));
   assert.equal(env.reaction().length, 2);
+  env.effects.update(env.root, [portrait('A', '生气')], opts(3));
+  assert.equal(env.reaction().length, 3);
+  // 换了一帧但情绪相同：不补播，避免逐句抖动。
+  env.effects.update(env.root, [portrait('A', '生气')], opts(4));
+  assert.equal(env.reaction().length, 3);
+  env.effects.update(env.root, [portrait('A', '生气')], opts(5, 'seek'));
+  assert.equal(env.reaction().length, 3);
   env.effects.dispose(env.root); await flush();
 });
 

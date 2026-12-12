@@ -20,7 +20,7 @@ const closeVector = (actual, expected, tolerance = 0.75) => actual?.length === e
 const mobileCss = await readFile(path.join(gameRoot, 'module/mobile-density-overrides.css'), 'utf8');
 const dialogsCss = await readFile(path.join(gameRoot, 'module/game-styles-dialogs.css'), 'utf8');
 assert.match(mobileCss, /--viewport-corner-bottom:\s*max\(12px,\s*env\(safe-area-inset-bottom,\s*0px\)\)/, 'mobile CSS must retain safe-area bottom fallback');
-assert.match(mobileCss, /bottom:\s*calc\(var\(--viewport-corner-bottom\)\s*\+\s*\(var\(--viewport-corner-size\)\s*\+\s*10px\)\s*\*\s*2\)/, 'reset CSS must retain (size+10)*2+safe-bottom contract (task button sits between gear and reset)');
+assert.match(mobileCss, /bottom:\s*calc\(var\(--viewport-corner-bottom\)\s*\+\s*\(var\(--dock-gear-size\)\s*\+\s*10px\)\s*\*\s*2\)/, 'reset CSS must retain (size+10)*2+safe-bottom contract (task button sits between gear and reset)');
 assert.match(dialogsCss, /padding-top:\s*0\s*!important/, 'status CSS must retain padding-top:0 contract');
 
 const cases = [
@@ -53,6 +53,10 @@ try {
           gsOnLayoutMode(toggle);
         });
         await page.waitForFunction(() => document.body.classList.contains('layout-landscape'));
+        // 横屏默认落在演出层，齿轮/任务信息已被 stage-story 挪进工具条；
+        // 「右下角一列」的尺寸、对齐与间距要在操作层下量，才是这一列的真实形态。
+        await page.click('#stage-operation');
+        await page.waitForFunction(() => document.body.classList.contains('stage-operation'));
       }
       await sleep(250);
 
@@ -84,12 +88,24 @@ try {
       assert.equal(activeScene.exists, true, `${testCase.label}: active inner scene missing`);
       assert.equal(activeScene.paddingTop, '0px', `${testCase.label}: active inner scene padding-top must be 0`);
       assert.ok(Math.abs(reset.width - gear.width) < 0.1 && Math.abs(reset.height - gear.height) < 0.1, `${testCase.label}: reset and gear sizes differ`);
-      assert.ok(Math.abs(reset.width - 0.8 * record.layout.controlBtn.height) < 0.75, `${testCase.label}: corner size ${reset.width.toFixed(2)}px != 80% of control-btn height ${record.layout.controlBtn.height.toFixed(2)}px`);
+      assert.ok(Math.abs(reset.width - 1 * record.layout.controlBtn.height) < 0.75, `${testCase.label}: corner size ${reset.width.toFixed(2)}px != control-btn height ${record.layout.controlBtn.height.toFixed(2)}px`);
       assert.ok(Math.abs(reset.rightGap - gear.rightGap) < 0.1, `${testCase.label}: reset and gear right edges differ`);
-      const task = await page.evaluate(() => { const r = document.getElementById('viewport-task-btn').getBoundingClientRect(); return { top: r.top, bottom: r.bottom, width: r.width, right: r.right }; });
+      const stack = await page.evaluate(() => {
+        const box = id => { const el = document.getElementById(id); if (!el) return null; const cs = getComputedStyle(el); if (cs.display === 'none' || cs.visibility === 'hidden') return null; const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, width: r.width, right: r.right }; };
+        return { task: box('viewport-task-btn'), opInput: box('stage-op-input') };
+      });
+      const { task, opInput } = stack;
       assert.ok(Math.abs(task.width - gear.width) < 0.1, `${testCase.label}: task button and gear sizes differ`);
       assert.ok(Math.abs(task.right - gear.right) < 0.1, `${testCase.label}: task button and gear right edges differ`);
-      assert.ok(Math.abs((gear.top - task.bottom) - 10) < 0.2, `${testCase.label}: gear/task gap is ${(gear.top - task.bottom).toFixed(2)}px, expected 10px`);
+      // 操作层在齿轮与任务信息之间多一枚输入入口：齿轮 → 输入 → 任务 → 镜头归位 → 观景，每档间距恒为 10px。
+      if (opInput) {
+        assert.ok(Math.abs(opInput.width - gear.width) < 0.1, `${testCase.label}: input entry and gear sizes differ`);
+        assert.ok(Math.abs(opInput.right - gear.right) < 0.1, `${testCase.label}: input entry and gear right edges differ`);
+        assert.ok(Math.abs((gear.top - opInput.bottom) - 10) < 0.2, `${testCase.label}: gear/input gap is ${(gear.top - opInput.bottom).toFixed(2)}px, expected 10px`);
+        assert.ok(Math.abs((opInput.top - task.bottom) - 10) < 0.2, `${testCase.label}: input/task gap is ${(opInput.top - task.bottom).toFixed(2)}px, expected 10px`);
+      } else {
+        assert.ok(Math.abs((gear.top - task.bottom) - 10) < 0.2, `${testCase.label}: gear/task gap is ${(gear.top - task.bottom).toFixed(2)}px, expected 10px`);
+      }
       assert.ok(Math.abs((task.top - reset.bottom) - 10) < 0.2, `${testCase.label}: task/reset gap is ${(task.top - reset.bottom).toFixed(2)}px, expected 10px`);
       assert.equal(reset.hit.hit, true, `${testCase.label}: reset center is not hit by reset`);
       assert.equal(gear.hit.hit, true, `${testCase.label}: gear center is not hit by gear`);

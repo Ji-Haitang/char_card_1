@@ -165,9 +165,11 @@ try {
     await shot('03-接话时保持站位.png');
     await next();
     await captureReaction('angry','生气','04-生气时轻微前倾.png');
-    await prev();await next();await ready();
-    assert.equal(await page.evaluate(()=>document.querySelector('.stage-story-layers').getAnimations({subtree:true}).filter(a=>a.effect.target.classList.contains('gal-reaction')).length),0,'回看已访问页不重复反应');
-    report.checks.push('新情绪页播放一次动作，回看和重进不补播');
+    await prev();await ready();await settled();
+    await next();
+    await page.waitForFunction(()=>document.querySelector('.stage-story-layers').getAnimations({subtree:true}).filter(a=>a.effect.target.classList.contains('gal-reaction')).length>0,{timeout:5000});
+    await ready();await settled();
+    report.checks.push('倒翻再翻回已看过的情绪帧，动作照常重播');
     await armTransitionCapture();await next();await ready();
     await captureTransition('08','退场 + 留场角色回到单人站位',['D','M']);
     await settled();

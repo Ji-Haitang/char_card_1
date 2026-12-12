@@ -41,6 +41,8 @@ const stageStory = (() => {
     let book = null, display = null, waiting = null, bookSequence = 0;
 
     const canReturn = () => GameMode===0 && !choice() && !mediaContext.isBusy();
+    // 阅读锁：配音合成期正文已生成完，翻页与演出放开；没有该接口的沙箱退回整轮 busy。
+    const readingBusy = () => typeof mediaContext.readingBusy === 'function' ? mediaContext.readingBusy() : mediaContext.isBusy();
     function releaseLayer(layer) {
         if (!layer) return;
         galPresentation.settleLayers(layer);
@@ -49,7 +51,8 @@ const stageStory = (() => {
     function pauseArt() {
         if (!display?.layer) return;
         const sight = body().classList.contains('stage-sight');
-        galPresentation.pauseLayers(display.layer, document.hidden || mediaContext.isBusy() || ((display.editing || isStoryExpanded) && !sight));
+        // 配音合成期只等声音：立绘照常活动，不跟着整轮 busy 一起冻住。
+        galPresentation.pauseLayers(display.layer, document.hidden || readingBusy() || ((display.editing || isStoryExpanded) && !sight));
     }
     const recordKey = record => JSON.stringify([record?.id, record?.createdAt, record?.content, record?.roundSpeech?.version, record?.roundSpeech?.rawSource, record?.roundSpeech?.sourceHash]);
     const currentRecord = () => _getAssistantTurns().at(-1);
@@ -80,13 +83,15 @@ const stageStory = (() => {
         const {plan,pages,index} = book, page = pages[index];
         if (!page) return;
         const frame = plan.frames[page.frameIndex];
+        let speakerId = null;
         if (frame.scene === 'none' && !frame.cast?.length && frame.cg === 'none') {
             releaseLayer(display.layer); display.layer?.remove(); display.layer = null;
         } else {
+            speakerId = speakerFor(frame, page);
             const opts = {mode:GameMode, missing:display.missing, portraitFallback:true, layerClass:'stage-story-layers',
                 context:{...plan.world, frames:plan.frames, frameIndex:page.frameIndex, skin:display.skin, cgEnabled:cgContentEnabled},
                 presentation:{sourceKey:book.sourceKey, positionKey:`${page.frameIndex}:${page.start}:${page.end}`, frameKey:String(page.frameIndex),
-                    reason, covered:false, speakerId:speakerFor(frame, page), visited:book.visited}};
+                    reason, covered:false, speakerId}};
             if (display.layer && !display.layer.isConnected) {releaseLayer(display.layer); display.layer = null;}
             display.layer = display.layer ? galPresentation.updateLayers(display.layer, frame, opts)
                 : galPresentation.renderLayers(id('main-viewport'), frame, opts);
@@ -94,6 +99,12 @@ const stageStory = (() => {
         }
         const line = area().querySelector('.stage-line');
         line.querySelector('p').textContent = frame.text.slice(page.start,page.end).replace(/<br\s*\/?\s*>/gi,'\n').trim();
+        // 说话人名签与立绘明暗用同一份投影结果；不在场或非配音回合时整块隐藏。
+        const name = line.querySelector('.stage-speaker');
+        if (name) {
+            const label = speakerId ? (npcs[speakerId]?.name || '') : '';
+            name.textContent = label; name.hidden = !label; name.dataset.speaker = speakerId || '';
+        }
         const last=index===pages.length-1, next=line.lastElementChild;
         line.firstElementChild.disabled=index===0; next.disabled=last && !canReturn();
         next.dataset.forward ??= next.getAttribute('aria-label');
@@ -187,13 +198,15 @@ const stageStory = (() => {
             preview?.view.remove();waiting.home();waiting.home=null;waiting.footer.remove();waiting.footer=null;
         }
     }
-    function endWait(ticket, receipt) {
-        if (waiting!==ticket) return;
+    function endWait(ticket, receipt, options) {
+        if (waiting !== ticket) return;
         clearWait();
         if (!mediaContext.isCurrent(ticket.context) || !landscape()) return;
-        if (!receipt && ticket.previous && ticket.previous.source===currentStoryText && ticket.previous.mode===GameMode) book=ticket.previous;
+        // fromStart：配音合成期正文已生成完，不回上一轮的书，直接从本轮第 1 句开读。
+        const fromStart = !!(options && options.fromStart);
+        if (!fromStart && !receipt && ticket.previous && ticket.previous.source===currentStoryText && ticket.previous.mode===GameMode) book=ticket.previous;
         if (book && ticket.inOperation) { body().classList.add('stage-operation');return; }
-        if (!open()) reset();
+        if (!open(options)) reset();
     }
     function reset() {
         clearWait();
@@ -201,8 +214,10 @@ const stageStory = (() => {
         unmount(); book = null; body().classList.remove('stage-operation');
         storyHistoryOffset = 0;
     }
-    function open() {
-        if (display || !landscape() || specialScene() || waiting || mediaContext.isBusy()) return false;
+    function open(options) {
+        const fromStart = !!(options && options.fromStart);
+        const forced = !fromStart && Number.isInteger(options?.index) ? Math.max(0, options.index) : null;
+        if (display || !landscape() || specialScene() || waiting || readingBusy()) return false;
         try {
             let reason = 'restore';
             if (!book) {
@@ -213,21 +228,25 @@ const stageStory = (() => {
                     saved = presentationPlan.current();
                     plan = saved.status === 'ready' ? saved.plan : presentationPlan.captureCurrent(currentStoryText,'initial-state');
                     pages = pagesFor(plan.frames);
-                    const unit = plan.units[saved.status==='ready' ? saved.unitIndex : presentationPlan.unitForPage(plan,storySpeechPages,currentPage)];
-                    if (unit) {
-                        const offset = saved.frameOffset ?? unit.start;
-                        index = pages.findIndex(page => page.frameIndex === unit.frameIndex
-                            && page.start <= offset
-                            && offset < page.end);
+                    if (forced !== null) index = Math.min(forced, Math.max(0, pages.length - 1));
+                    else if (!fromStart) {
+                        const unit = plan.units[saved.status==='ready' ? saved.unitIndex : presentationPlan.unitForPage(plan,storySpeechPages,currentPage)];
+                        if (unit) {
+                            const offset = saved.frameOffset ?? unit.start;
+                            index = pages.findIndex(page => page.frameIndex === unit.frameIndex
+                                && page.start <= offset
+                                && offset < page.end);
+                        }
                     }
+                    if (index < 0) index = 0;
                 }
                 const cursor = typeof gameData === 'undefined' ? null : gameData.presentationCursor;
-                const restored = saved?.status === 'ready' && cursor?.messageId === saved.messageId &&
+                const restored = !fromStart && forced === null && saved?.status === 'ready' && cursor?.messageId === saved.messageId &&
                     cursor.sourceHash === plan.sourceHash && cursor.planHash === plan.planHash;
                 reason = restored || index > 0 ? 'restore' : 'enter';
                 const record = currentRecord();
                 const sourceKey = JSON.stringify(['stage', ++bookSequence, mediaContext.workspaceId(), saved?.messageId || (record?.content === currentStoryText ? record.id : null), plan?.sourceHash, plan?.planHash]);
-                book = {saved, context:mediaContext.capture(), source:currentStoryText, mode:GameMode, plan, pages, index, sourceKey, visited:new Set(), full:!pages.length || !hasFrames(), history:0, scroll:0};
+                book = {saved: fromStart ? null : saved, context:mediaContext.capture(), source:currentStoryText, mode:GameMode, plan, pages, index, sourceKey, full:!pages.length || !hasFrames(), history:0, scroll:0};
             }
             const a = area(), stage = id('main-viewport');
             const skin = presentationAdapter.pixelMode(GameMode) ? 'pixel' : 'normal';
@@ -266,18 +285,22 @@ const stageStory = (() => {
             window.visualViewport?.addEventListener('scroll', fitInput, { signal });
             display.media=stageStoryMedia.attach({signal,read:()=>{
                 const record=_getAssistantTurns().at(-1-storyHistoryOffset);
-                return {record,source:storyHistoryOffset?record?.content:book.source,plan:book.plan,page:isStoryExpanded?null:book.pages[book.index],enabled:!display.editing && !mediaContext.isBusy()};
+                return {record,source:storyHistoryOffset?record?.content:book.source,plan:book.plan,page:isStoryExpanded?null:book.pages[book.index],enabled:!display.editing && !readingBusy()};
             }});
             if (book.pages.length) currentPage=book.pages[book.index].frameIndex;
             isStoryExpanded = book.full; storyHistoryOffset = book.history; updateStoryDisplay(); wrapper().scrollTop = book.scroll;
             // A curtain queued by the original renderer before the claim may finish clearing its layers later.
             galPresentation.whenSettled().then(() => { if (!signal.aborted && display.layer && !display.layer.isConnected) draw(); });
-            if (typeof speechService !== 'undefined') speechService.stop();
+            // 进舞台只停播放：配音合成期不得中止正在进行的整轮合成。
+            if (typeof speechService !== 'undefined') {
+                if (typeof speechService.stopPlayback === 'function') speechService.stopPlayback();
+                else speechService.stop();
+            }
             return true;
         } catch (error) { reset(); const el=document.createElement('span');el.textContent=error.message;showModal(el.innerHTML);return false; }
     }
     function step(delta) {
-        if (!display || display.editing || isStoryExpanded || mediaContext.isBusy()) return;
+        if (!display || display.editing || isStoryExpanded || readingBusy()) return;
         const target = book.index + delta;
         if (!book.pages[target]) {if (delta===1 && target===book.pages.length) operation();return;}
         go(target, delta === 1 ? 'advance' : 'seek');
@@ -304,7 +327,7 @@ const stageStory = (() => {
         sync(reason);
     }
     function toggleFull() {
-        if (!display || !book.pages.length || mediaContext.isBusy()) return;
+        if (!display || !book.pages.length || readingBusy()) return;
         display.editing=false;display.fitInput();doToggleStoryExpand();wrapper().scrollTop=0;
     }
     function showEvent() {
@@ -338,6 +361,12 @@ const stageStory = (() => {
         }
         target.focus({ preventScroll: true });
     }
+    // 操作层的一键入口：先进演出层，再直接展开输入栏，省掉「继续阅读 → 输入」两步。
+    function openInput() {
+        if (!display && !open()) return false;
+        if (!display.editing) toggleInput();
+        return true;
+    }
     function sightsee() {
         if (!display || choice() || mediaContext.isBusy()) return;
         display.media.stop();toggleViewportDock(false);body().classList.add('stage-sight');pauseArt();id('stage-backdrop').focus({preventScroll:true});
@@ -356,12 +385,17 @@ const stageStory = (() => {
     }
     // An explicit GM0 exit parks the book; refreshing the same text must not steal the map.
     function beforeDisplay() {
-        if (book && (book.mode!==GameMode || book.source!==currentStoryText)) reset();
+        if (book && (book.mode!==GameMode || book.source!==currentStoryText)) {
+            // 配音合成期入库稿与流式预览常有出入：保住句子序号，别在配音完成时把读者弹回第 1 句。
+            const keep = book.mode===GameMode && mediaContext.isBusy() && !readingBusy() ? book.index : null;
+            reset();
+            return open(keep === null ? undefined : {index: keep});
+        }
         return !book && open();
     }
     function sceneChanged() {
         if (specialScene() && display) {park();book.resumeAfterPanel=true;}
         else if (!specialScene() && book?.resumeAfterPanel) {delete book.resumeAfterPanel;open();}
     }
-    return Object.freeze({pagesFor,open,reset,sync,fitWait,captureWaitView,sceneChanged,beginWait,endWait,isWaiting:()=>!!waiting,beforeDisplay,step,toggleFull,showEvent,toggleInput,sightsee,background,operation,sentence:()=>display?book.index:null, reading:()=>!!display, engaged:()=>!!book});
+    return Object.freeze({pagesFor,open,reset,sync,fitWait,captureWaitView,sceneChanged,beginWait,endWait,isWaiting:()=>!!waiting,beforeDisplay,step,toggleFull,showEvent,toggleInput,openInput,sightsee,background,operation,sentence:()=>display?book.index:null, reading:()=>!!display, engaged:()=>!!book});
 })();

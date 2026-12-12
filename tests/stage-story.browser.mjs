@@ -51,7 +51,8 @@ try {
     await page.click('#viewport-dock-gear');await page.waitForFunction(()=>{const e=document.querySelector('#slg-return-btn'),r=e.getBoundingClientRect();return e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));});await page.locator('#slg-return-btn').click();await page.waitForFunction(()=>GameMode===0 && !!window.stageReturnMessage && document.querySelector('#map-scene.active'));
     await page.evaluate(()=>{gameData.GameMode=0;updateStoryText('晨钟响了。她推开门。|伙房|07:00|玄天青:平静|none');});
     await page.click('.stage-line button:last-child');const tools=await page.$eval('#stage-tools',e=>({...e.getBoundingClientRect().toJSON(),diameter:document.getElementById('viewport-dock-gear').getBoundingClientRect().width}));
-    for(const y of [tools.top-6,tools.top+tools.height/2,tools.bottom+3]){await page.mouse.click(tools.left+tools.diameter/2,y);assert.equal(await page.evaluate(()=>stageStory.reading()),true);assert.equal(await line(),'她推开门。');}
+    // 按钮列现在贴右边：点在右侧列的空隙上，仍必须被列自身的点击区吃掉而不转发给幕布。
+    for(const y of [tools.top-6,tools.top+tools.height/2,tools.bottom+3]){await page.mouse.click(tools.right-tools.diameter/2,y);assert.equal(await page.evaluate(()=>stageStory.reading()),true);assert.equal(await line(),'她推开门。');}
     await page.click('.stage-line button:last-child');await page.waitForSelector('#stage-book',{visible:true});await page.click('#stage-book');assert.equal(await line(),'她推开门。');
     await page.mouse.click(geom.x+geom.width/2,geom.y+geom.height/3);await page.click('#stage-book');assert.equal(await line(),'她推开门。');
     await page.click('#stage-full');await page.click('#stage-operation');await page.waitForSelector('#stage-book',{visible:true});await shot('book');

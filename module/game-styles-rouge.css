@@ -21,6 +21,24 @@ body[data-responsive-page="start"] {
     --rouge-selected: #241D10;
     --rouge-font: 'Fusion Pixel UI', 'Microsoft YaHei', sans-serif;
     --rouge-corners: linear-gradient(var(--rouge-gold),var(--rouge-gold)),linear-gradient(var(--rouge-gold),var(--rouge-gold)),linear-gradient(var(--rouge-gold),var(--rouge-gold)),linear-gradient(var(--rouge-gold),var(--rouge-gold)),linear-gradient(var(--rouge-gold),var(--rouge-gold)),linear-gradient(var(--rouge-gold),var(--rouge-gold)),linear-gradient(var(--rouge-gold),var(--rouge-gold)),linear-gradient(var(--rouge-gold),var(--rouge-gold));
+    /* 常态角花：1px 细线、6px 臂长的小金拐，与边框留 2px 墨色间隙——贴在框上会读成「边框局部变粗」，很脏。
+       按钮用 --px-btn-clouds 取用，尺寸不足的控件把它置为 none 即可退回纯墨底。 */
+    --px-corner-tl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 6 6' shape-rendering='crispEdges'%3E%3Cpath fill='%23E3B65A' d='M0 0h6v1H0zM0 0h1v6H0z'/%3E%3C/svg%3E");
+    --px-corner-tr: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 6 6' shape-rendering='crispEdges'%3E%3Cpath fill='%23E3B65A' d='M0 0h6v1H0zM5 0h1v6H5z'/%3E%3C/svg%3E");
+    --px-corner-bl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 6 6' shape-rendering='crispEdges'%3E%3Cpath fill='%23E3B65A' d='M0 5h6v1H0zM0 0h1v6H0z'/%3E%3C/svg%3E");
+    --px-corner-br: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 6 6' shape-rendering='crispEdges'%3E%3Cpath fill='%23E3B65A' d='M0 5h6v1H0zM5 0h1v6H5z'/%3E%3C/svg%3E");
+    --px-corners: var(--px-corner-tl), var(--px-corner-tr), var(--px-corner-bl), var(--px-corner-br);
+    --px-btn-clouds: var(--px-corners);
+    --px-btn-cloud-size: 6px;
+    --px-btn-cloud-pos: 2px 2px, calc(100% - 2px) 2px, 2px calc(100% - 2px), calc(100% - 2px) calc(100% - 2px);
+    /* 选中态专用：完整回字纹（外圈就是金拐），叠在红底上作为激活标记。 */
+    --px-cloud-tl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' shape-rendering='crispEdges'%3E%3Cpath fill='%23E3B65A' d='M0 0h12v2H0zM0 0h2v12H0zM4 4h8v2H4zM4 6h2v2H4zM8 6h2v2H8zM4 8h2v2H4z'/%3E%3C/svg%3E");
+    --px-cloud-tr: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' shape-rendering='crispEdges'%3E%3Cpath fill='%23E3B65A' d='M0 0h12v2H0zM10 0h2v12h-2zM0 4h8v2H0zM6 6h2v2H6zM2 6h2v2H2zM6 8h2v2H6z'/%3E%3C/svg%3E");
+    --px-cloud-bl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' shape-rendering='crispEdges'%3E%3Cpath fill='%23E3B65A' d='M0 10h12v2H0zM0 0h2v12H0zM4 6h8v2H4zM4 4h2v2H4zM8 4h2v2H8zM4 2h2v2H4z'/%3E%3C/svg%3E");
+    --px-cloud-br: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' shape-rendering='crispEdges'%3E%3Cpath fill='%23E3B65A' d='M0 10h12v2H0zM10 0h2v12h-2zM0 6h8v2H0zM6 4h2v2H6zM2 4h2v2H2zM6 2h2v2H6z'/%3E%3C/svg%3E");
+    --px-clouds: var(--px-cloud-tl), var(--px-cloud-tr), var(--px-cloud-bl), var(--px-cloud-br);
+    --px-cloud-size: 12px;
+    --px-cloud-pos: 2px 2px, calc(100% - 2px) 2px, 2px calc(100% - 2px), calc(100% - 2px) calc(100% - 2px);
     --settings-surface: var(--rouge-panel);
     --settings-text: var(--rouge-text);
     --settings-line: var(--rouge-rule);
@@ -91,15 +109,18 @@ body.ui-style-pixel :is(#inventory-modal,#equipment-modal,.dialog-panel) {
 body.ui-style-pixel :is(#main-viewport.viewport,.story-area,.game-dialog,#game-settings-modal,#api-config-modal,.cfg-panel,#inventory-modal .inventory-panel-shell,#equipment-modal .equipment-panel-shell,.dialog-panel .dialog-panel-shell) :is(.control-btn,.scene-btn,.modal-btn,.game-btn,.location-go-btn,.npc-info-btn,.back-btn,.free-action-send-btn,.story-expand-btn,.trading-btn,.detail-btn,.buy-btn,.sell-btn,.unequip-btn,.dropdown-item,.viewport-dock-gear,.viewport-task-btn,.event-option-btn,.battle-action-btn,.gift-btn,.reset-combat-btn),
 body.ui-style-pixel :is(.game-dialog,#game-settings-modal,#api-config-modal,.cfg-panel,#inventory-modal .inventory-panel-shell,#equipment-modal .equipment-panel-shell,.dialog-panel .dialog-panel-shell) button,
 body.ui-style-pixel #inventory-modal #inventory-actions button,
-body.ui-style-pixel :is(#stage-tools > button,#stage-book),
+body.ui-style-pixel :is(#stage-tools > button,#stage-book,#stage-op-input),
 body[data-responsive-page="start"] :is(.menu-btn,.btn,.choice-btn,.alloc-ops button,.cfg-panel button) {
     color: var(--rouge-text) !important;
-    background: var(--rouge-panel) !important;
-    background-image: none !important;
+    background-color: var(--rouge-panel) !important;
+    background-image: var(--px-btn-clouds) !important;
+    background-size: var(--px-btn-cloud-size) var(--px-btn-cloud-size) !important;
+    background-position: var(--px-btn-cloud-pos) !important;
+    background-repeat: no-repeat !important;
     border: 1px solid var(--rouge-line) !important;
     border-image: none !important;
     border-radius: 2px !important;
-    box-shadow: inset 0 0 0 1px #FFFFFF0A !important;
+    box-shadow: inset 0 0 0 1px #FFFFFF0A, 2px 2px 0 #000A !important;
     font-family: var(--rouge-font) !important;
     font-weight: 400 !important;
     text-shadow: none !important;
@@ -109,6 +130,9 @@ body[data-responsive-page="start"] :is(.menu-btn,.btn,.choice-btn,.alloc-ops but
     transition: background-color .12s,border-color .12s,color .12s;
     touch-action: manipulation;
 }
+/* 圆形图标与紧凑控件放不下 6px 角花（文字也会压到角花上）：只保留墨底 + 象牙白边。 */
+body.ui-style-pixel :is(#stage-tools > button,#stage-book,#stage-op-input,.viewport-dock-gear,.viewport-task-btn,.dropdown-item,.event-option-btn,.free-action-send-btn,.story-expand-btn),
+body[data-responsive-page="start"] .alloc-ops button { --px-btn-clouds: none; }
 body.ui-style-pixel :is(.control-btn,.scene-btn,.modal-btn,.back-btn,.story-expand-btn,.viewport-dock-gear,.viewport-task-btn)::before,
 body.ui-style-pixel :is(.control-btn,.scene-btn,.back-btn,.viewport-dock-gear,.viewport-task-btn)::after,
 body[data-responsive-page="start"] .menu-btn::before,
@@ -126,21 +150,40 @@ body[data-responsive-page="start"] :is(button,input,select,textarea):focus-visib
     outline-offset: 3px;
     border-color: var(--rouge-gold) !important;
 }
+/* 选中/激活项：红底 + 完整回字纹（外圈即金拐）。此前用 background 简写把角花重置掉了，
+   才会出现「未选中有金边、选中反而没有」的错位。 */
 body.ui-style-pixel :is(#main-viewport.viewport,.story-area,.game-dialog,#game-settings-modal,#api-config-modal,.cfg-panel,#inventory-modal .inventory-panel-shell,#equipment-modal .equipment-panel-shell,.dialog-panel .dialog-panel-shell) :is(button[aria-pressed="true"],.active.gs-tab,.active.pl-tab,.skill-filter-btn.active),
 body[data-responsive-page="start"] :is(.choice-btn.selected,.choice-btn[aria-selected="true"]) {
-    color: var(--rouge-gold) !important;
-    background: var(--rouge-selected) !important;
+    color: var(--rouge-text) !important;
+    background-color: var(--rouge-red) !important;
+    background-image: var(--px-clouds) !important;
+    background-size: var(--px-cloud-size) var(--px-cloud-size) !important;
+    background-position: var(--px-cloud-pos) !important;
+    background-repeat: no-repeat !important;
     border: 1px solid var(--rouge-gold) !important;
     border-image: none !important;
-    box-shadow: inset 2px 0 0 var(--rouge-gold) !important;
+    box-shadow: inset 0 0 0 1px #FFFFFF12, 2px 2px 0 #000A !important;
     text-shadow: none !important;
+}
+/* 选中/激活项的悬停态：通用 hover 规则多了 :not(:disabled)/:not(#stage-backdrop)，特异性高过选中规则，
+   会把红底洗掉；这里用同级特异性把它压回来，悬停时红底与回字纹必须都在。 */
+body.ui-style-pixel :is(#main-viewport.viewport,.story-area,.game-dialog,#game-settings-modal,#api-config-modal,.cfg-panel,#inventory-modal .inventory-panel-shell,#equipment-modal .equipment-panel-shell,.dialog-panel .dialog-panel-shell) :is(button[aria-pressed="true"],.active.gs-tab,.active.pl-tab,.skill-filter-btn.active):hover:not(:disabled):not(#stage-backdrop),
+body[data-responsive-page="start"] :is(.choice-btn.selected,.choice-btn[aria-selected="true"]):hover:not(:disabled) {
+    color: var(--rouge-text) !important;
+    background-color: var(--rouge-red) !important;
+    background-image: var(--px-clouds) !important;
+    background-size: var(--px-cloud-size) var(--px-cloud-size) !important;
+    background-position: var(--px-cloud-pos) !important;
+    background-repeat: no-repeat !important;
+    border: 1px solid var(--rouge-gold) !important;
+    box-shadow: inset 0 0 0 1px #FFFFFF12, 2px 2px 0 #000A !important;
 }
 body.ui-style-pixel :is(#main-viewport.viewport,.story-area,.game-dialog,#game-settings-modal,#api-config-modal,.cfg-panel,#inventory-modal .inventory-panel-shell,#equipment-modal .equipment-panel-shell,.dialog-panel .dialog-panel-shell) :is(.modal-btn:not(.cancel),.game-btn.primary,.free-action-send-btn,.dialog-detail-actions button,.cfg-btn-green,.cfg-btn-blue,#inventory-actions button,.confirm-btn),
 body[data-responsive-page="start"] :is(.menu-btn[aria-selected="true"],.btn.primary,.cfg-btn-green,.cfg-btn-blue) {
     color: var(--rouge-text) !important;
-    background: var(--rouge-red) !important;
+    background-color: var(--rouge-red) !important;
     border: 1px solid var(--rouge-gold) !important;
-    box-shadow: inset 0 0 0 1px #FFFFFF12 !important;
+    box-shadow: inset 0 0 0 1px #FFFFFF12, 2px 2px 0 #000A !important;
 }
 body.ui-style-pixel :is(#main-viewport.viewport,.story-area,.game-dialog,#game-settings-modal,#api-config-modal,.cfg-panel,#inventory-modal .inventory-panel-shell,#equipment-modal .equipment-panel-shell,.dialog-panel .dialog-panel-shell) :is(button:disabled,.disabled),
 body[data-responsive-page="start"] button:disabled {
@@ -432,13 +475,122 @@ body.ui-style-pixel .scene3d-npc-selection .npc-selection-desc {
 }
 body.ui-style-pixel .event-title::before,
 body.ui-style-pixel .battle-event-title::before { display: none !important; content: none !important; }
+/* 3D 场景控件：与 2D 按钮同一套墨底 + 四角金拐（原先是米白纸底，与像素风不符）。 */
+body.ui-style-pixel :is(.scene3d-hotspot,.scene3d-npc-fallback-button,.scene3d-notice,.scene3d-notice button) {
+    color: var(--rouge-text) !important;
+    background-color: var(--rouge-panel) !important;
+    background-image: var(--px-btn-clouds) !important;
+    background-size: var(--px-btn-cloud-size) var(--px-btn-cloud-size) !important;
+    background-position: var(--px-btn-cloud-pos) !important;
+    background-repeat: no-repeat !important;
+    border: 1px solid var(--rouge-line) !important;
+    border-image: none !important;
+    border-radius: 0 !important;
+    box-shadow: inset 0 0 0 1px #FFFFFF0A, 2px 2px 0 #000A !important;
+    font-family: var(--rouge-font) !important;
+    font-weight: 400 !important;
+    text-shadow: none !important;
+    filter: none !important;
+}
+body.ui-style-pixel :is(.scene3d-hotspot,.scene3d-npc-fallback-button,.scene3d-notice button):hover:not(:disabled) {
+    color: var(--rouge-gold) !important;
+    background-color: var(--rouge-selected) !important;
+    border-color: var(--rouge-gold) !important;
+}
+body.ui-style-pixel :is(.scene3d-hotspot,.scene3d-npc-fallback-button,.scene3d-notice button):disabled {
+    color: #807D76 !important;
+    background-color: #141415 !important;
+    background-image: none !important;
+    border-color: #55534E !important;
+    box-shadow: none !important;
+    cursor: not-allowed;
+}
+/* 镜头归位 / 观景是纯图标钮：只换墨底金边，不贴角花；圆角与齿轮/任务/输入同一口径。 */
+body.ui-style-pixel :is(.scene3d-reset,.scene3d-sightseeing) {
+    color: var(--rouge-text) !important;
+    background-color: var(--rouge-panel) !important;
+    background-image: none !important;
+    border: 1px solid var(--rouge-line) !important;
+    border-radius: 2px !important;
+    box-shadow: inset 0 0 0 1px #FFFFFF0A, 2px 2px 0 #000A !important;
+}
+body.ui-style-pixel :is(.scene3d-reset,.scene3d-sightseeing):hover:not(:disabled) {
+    color: var(--rouge-gold) !important;
+    background-color: var(--rouge-selected) !important;
+    border-color: var(--rouge-gold) !important;
+}
+body.ui-style-pixel :is(.scene3d-reset,.scene3d-sightseeing):disabled {
+    color: #807D76 !important;
+    background-color: #141415 !important;
+    border-color: #55534E !important;
+    box-shadow: none !important;
+}
+/* 换场翻页纸：墨底像素框，地名 / 印章 / 副标题全部走像素字体与像素配色（原先只有地名换了字体）。 */
+body.ui-style-pixel .scene3d-page-turn { background: #05050699 !important; }
+body.ui-style-pixel .scene3d-page-sheet {
+    /* 整屏大面板：角花按 12px 的整数倍放大（crispEdges 保持硬边），与 2px 边框留 4px 间隙。 */
+    --px-cloud-size: 24px;
+    --px-cloud-pos: 4px 4px, calc(100% - 4px) 4px, 4px calc(100% - 4px), calc(100% - 4px) calc(100% - 4px);
+    background-color: var(--rouge-panel) !important;
+    background-image: var(--px-clouds) !important;
+    background-size: var(--px-cloud-size) var(--px-cloud-size) !important;
+    background-position: var(--px-cloud-pos) !important;
+    background-repeat: no-repeat !important;
+    border: 2px solid var(--rouge-line) !important;
+    box-shadow: inset 0 0 0 1px var(--rouge-rule), 0 0 0 1px #000 !important;
+}
+body.ui-style-pixel .scene3d-page-sheet::after { inset: 3% !important; border: 1px solid var(--rouge-rule) !important; }
+body.ui-style-pixel .scene3d-page-seal {
+    color: var(--rouge-gold) !important;
+    background-color: var(--rouge-bg) !important;
+    border: 1px solid var(--rouge-gold) !important;
+    border-radius: 0 !important;
+    padding: 8px 5px !important;
+    font-family: var(--rouge-font) !important;
+    font-size: 14px !important;
+    letter-spacing: .2em !important;
+}
+body.ui-style-pixel .scene3d-page-title {
+    color: var(--rouge-text) !important;
+    font-family: var(--rouge-font) !important;
+    font-weight: 400 !important;
+    font-size: 30px !important;
+    letter-spacing: .24em !important;
+    text-indent: .24em !important;
+    text-shadow: none !important;
+}
+body.ui-style-pixel .scene3d-page-detail { color: var(--rouge-muted) !important; font-family: var(--rouge-font) !important; letter-spacing: .14em !important; }
+body.ui-style-pixel .scene3d-page-rule { width: 120px !important; height: 2px !important; background: var(--rouge-gold) !important; }
 body.ui-style-pixel :is(.dropdown-menu,.viewport-dock-menu,.tooltip,.sidequest-status-bar,#toast-stack .toast-item) { color: var(--rouge-text) !important; background: var(--rouge-panel) !important; border: 1px solid var(--rouge-gold) !important; border-image: none !important; border-radius: 0 !important; box-shadow: 2px 2px 0 #0008 !important; }
 body.ui-style-pixel :is(.npc-info-desc,.location-info-npcs,.location-info-desc,.location-info-name,.npc-info-name) { color: var(--rouge-text) !important; text-shadow: none !important; }
 body.ui-style-pixel :is(.story-area,.story-text,.free-action-container,.story-expand-bar) { color: var(--rouge-text) !important; background-color: var(--rouge-panel) !important; background-image: none !important; border-color: var(--rouge-rule) !important; border-image: none !important; text-shadow: none !important; }
-body.ui-style-pixel #main-viewport { --stage-paper: #0B0B0DF2; --stage-rules: inset 0 0 0 1px #58564F; }
+body.ui-style-pixel #main-viewport { --stage-paper: #0B0B0DA6; --stage-rules: inset 0 0 0 1px #58564F; }
 body.ui-style-pixel.layout-landscape #main-viewport > .stage-bubble { color: var(--rouge-text) !important; background: var(--stage-paper) !important; border: 1px solid var(--rouge-line) !important; border-image: none !important; --stage-frame-inset: 1px; backdrop-filter: none; }
 body.ui-style-pixel.layout-landscape #main-viewport > .stage-full:not(.stage-editing) { background-color: var(--rouge-panel) !important; }
-body.ui-style-pixel :is(.stage-line,.stage-wait-prose,.stage-count) { color: var(--rouge-text) !important; background-color: var(--rouge-panel) !important; border-color: var(--rouge-rule) !important; }
+/* 单句行本身不再铺不透明底：气泡的半透明墨底才能透出立绘/CG。 */
+body.ui-style-pixel .stage-line { color: var(--rouge-text) !important; background-color: transparent !important; border-color: var(--rouge-rule) !important; }
+body.ui-style-pixel .stage-line p { text-shadow: 0 0 4px #000C, 0 0 10px #0008 !important; }
+body.ui-style-pixel .stage-wait-prose { color: var(--rouge-text) !important; background: var(--stage-paper) !important; border-color: var(--rouge-rule) !important; }
+body.ui-style-pixel .stage-count { color: var(--rouge-text) !important; background-color: var(--rouge-panel) !important; border-color: var(--rouge-rule) !important; }
+/* 说话人名签：像素框 + 四角金拐，与按钮同一套语言。 */
+body.ui-style-pixel .stage-line > .stage-speaker {
+    align-self: center !important;
+    color: var(--rouge-gold) !important;
+    background-color: var(--rouge-panel) !important;
+    background-image: var(--px-corners) !important;
+    background-size: var(--px-btn-cloud-size) var(--px-btn-cloud-size) !important;
+    background-position: var(--px-btn-cloud-pos) !important;
+    background-repeat: no-repeat !important;
+    border: 1px solid var(--rouge-line) !important;
+    border-radius: 0 !important;
+    box-shadow: inset 0 0 0 1px var(--rouge-rule), 2px 2px 0 #000A !important;
+    padding: 4px clamp(12px, 2vmin, 18px) !important;
+    font-family: var(--rouge-font) !important;
+    font-weight: 400 !important;
+    font-size: clamp(19px, 3.6vmin, 28px) !important;
+    letter-spacing: .08em !important;
+    text-shadow: none !important;
+}
 body.ui-style-pixel :is(.event-title,.battle-event-title,.stage-line button,.story-nav-btn) { color: var(--rouge-gold) !important; background: none !important; border-image: none !important; -webkit-text-stroke: 0 !important; }
 body.ui-style-pixel .free-action-input { color: var(--rouge-text) !important; background: var(--rouge-bg) !important; border: 1px solid var(--rouge-muted) !important; border-image: none !important; border-radius: 0 !important; }
 body.ui-style-pixel :is(.story-text,.story-content-wrapper) { scrollbar-color: var(--rouge-muted) var(--rouge-bg); }

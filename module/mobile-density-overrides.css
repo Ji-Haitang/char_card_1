@@ -62,29 +62,37 @@ body :is(#blackjack-modal, #battle-modal, #farm-modal, #alchemy-modal, #worldmap
     border: 0 !important; border-radius: 0 !important;
 }
 
-/* Both corner controls share dimensions and an explicit gap, including
-   when the renderer mounts its own stylesheet after the host styles. */
+/* Every corner control shares one diameter, including when the renderer mounts its own
+   stylesheet after the host styles. --dock-gear-size is written by viewport-corner-sync.js at
+   ratio 1 (level with the menu buttons); the whole right-hand column steps at size + 10px so
+   the gear, task, camera-reset and sightseeing buttons all read as one stack. */
 #main-viewport {
     --viewport-corner-size: clamp(20px, 2.4vw, 24px);
+    --dock-gear-size: var(--viewport-corner-size);
     --viewport-corner-bottom: max(12px, env(safe-area-inset-bottom, 0px));
     --viewport-corner-right: max(12px, env(safe-area-inset-right, 0px));
 }
 body.layout-landscape #main-viewport { --viewport-corner-right: 12px; }
 body #main-viewport .viewport-dock-gear,
-body #main-viewport .viewport-task-btn,
-body #main-viewport #sect-3d-root .scene3d-runtime .scene3d-reset {
-    width: var(--viewport-corner-size);
-    height: var(--viewport-corner-size);
+body #main-viewport .viewport-task-btn {
+    width: var(--dock-gear-size);
+    height: var(--dock-gear-size);
     min-height: 0;
     box-sizing: border-box;
     padding: 5px;
 }
-/* 右下角自下而上：齿轮 → 任务信息（叹号）→ 镜头归位 → 观景，每档 尺寸 + 10px */
+/* 右下角自下而上：齿轮 → 任务信息（叹号）→ 镜头归位 → 观景，四枚同尺寸，每档 尺寸 + 10px */
 body #main-viewport #sect-3d-root .scene3d-runtime .scene3d-reset {
+    width: var(--dock-gear-size);
+    height: var(--dock-gear-size);
+    min-height: 0;
+    box-sizing: border-box;
+    padding: 5px;
     right: var(--viewport-corner-right);
-    bottom: calc(var(--viewport-corner-bottom) + (var(--viewport-corner-size) + 10px) * 2);
+    bottom: calc(var(--viewport-corner-bottom) + (var(--dock-gear-size) + 10px) * 2);
 }
 @media (max-width: 600px) {
     #main-viewport { --viewport-corner-size: 36px; }
-    body #main-viewport #viewport-dock-menu .control-btn { min-height: 0; font-size: clamp(12px, 3.2cqw, 17px); }
+    /* 字号已由 game-styles-layout.css 按 --dock-btn-size 等比给出，这里不再用 3.2cqw 覆盖它。 */
+    body #main-viewport #viewport-dock-menu .control-btn { min-height: 0; }
 }
