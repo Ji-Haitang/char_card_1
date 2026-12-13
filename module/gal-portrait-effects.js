@@ -2,9 +2,17 @@
 var galPortraitEffects = (function () {
     'use strict';
     var runtimes = new WeakMap();
-    var IMAGE_WAIT = 8000, ACTION_WAIT = 700;
+    var IMAGE_WAIT = 8000, ACTION_WAIT = 1000;
     var actions = { '惊讶': 'recoil', '兴奋': 'hop', '大笑': 'hop', '生气': 'lunge', '紧张': 'tremble', '害怕': 'tremble', '哭泣': 'sink', '悲伤': 'sink' };
-    var neutral = 'brightness(1) saturate(1)', subdued = 'brightness(.87) saturate(.94)';
+    var neutral = 'brightness(1) saturate(1)';
+    // 演出动效三档（设置项「演出动效」）：off 不播任何立绘动效；normal/strong 只差幅度与时长。
+    // 走位口径（是否换位）、呼吸关闭、像素模式只平移等既有行为一律不变。
+    var LEVEL_SCALE = { off: 0, normal: 1, strong: 1.55 };
+    function levelOf() {
+        if (typeof galPortraitMotion !== 'undefined' && galPortraitMotion) return galPortraitMotion.read();
+        return 'normal';
+    }
+    function subduedFor(runtime) { return runtime.level === 'strong' ? 'brightness(.72) saturate(.86)' : 'brightness(.8) saturate(.9)'; }
 
     function normalize(specs) {
         var ids = new Set();
@@ -35,7 +43,7 @@ var galPortraitEffects = (function () {
         var view = document.defaultView || (typeof window !== 'undefined' ? window : globalThis);
         var runtime = { root: root, document: document, view: view, actors: new Map(), leaving: new Map(),
             animations: new Set(), tasks: new Set(),
-            disposed: false, initialized: false, paused: false, hidden: false, pixel: false, reduced: false,
+            disposed: false, initialized: false, paused: false, hidden: false, pixel: false, reduced: false, level: 'normal',
             documentHidden: !!document.hidden || document.visibilityState === 'hidden',
             presentation: {}, pageVersion: 0, target: '', sceneKey: undefined, updating: false };
         runtime.visibilityChange = function () {
@@ -59,7 +67,7 @@ var galPortraitEffects = (function () {
         return runtime;
     }
     function stopped(runtime) {
-        return runtime.disposed || runtime.paused || runtime.occluded || runtime.reduced || runtime.documentHidden || runtime.root.dataset && runtime.root.dataset.presentationStatic === 'true';
+        return runtime.disposed || runtime.paused || runtime.occluded || runtime.reduced || runtime.documentHidden || runtime.level === 'off' || runtime.root.dataset && runtime.root.dataset.presentationStatic === 'true';
     }
     function createActor(runtime, spec) {
         var actor = { id: spec.id, node: runtime.document.createElement('div'), spec: null,
@@ -123,11 +131,11 @@ var galPortraitEffects = (function () {
     function cancelActorAnimations(runtime, actor) {
         Array.from(actor.animations.values()).forEach(function (record) { cancelAnimation(runtime, record); });
     }
-    function play(runtime, actor, kind, node, frames, duration, done) {
+    function play(runtime, actor, kind, node, frames, duration, done, easing) {
         cancelKind(runtime, actor, kind);
         if (stopped(runtime) || !node || typeof node.animate !== 'function') { if (done) done(); return; }
         var animation;
-        try { animation = node.animate(frames, { duration: duration, easing: 'ease-out', fill: 'none' }); }
+        try { animation = node.animate(frames, { duration: duration, easing: easing || 'ease-out', fill: 'none' }); }
         catch (error) { if (done) done(); return; }
         var record = { active: true, animation: animation, actor: actor, kind: kind };
         runtime.animations.add(record); actor.animations.set(kind, record);
@@ -143,19 +151,22 @@ var galPortraitEffects = (function () {
             animation.oncancel = function () { if (record.active) cancelAnimation(runtime, record); };
         }
     }
+    // 幅度基准：视口短边 × 2%（原 1.2%），再乘档位系数。手机横屏 844×390 → 7.8px；桌面 1600×900 → 18px。
     function amount(runtime) {
-        var box = runtime.box;
-        return Math.max(2, Math.min(box && box.width || 900, box && box.height || 600) * .012);
+        var box = runtime.box, scale = LEVEL_SCALE[runtime.level];
+        return Math.max(2, Math.min(box && box.width || 900, box && box.height || 600) * .02) * (scale === undefined ? 1 : scale);
     }
     function translation(x, y) { return 'translate(' + x + 'px,' + y + 'px)'; }
     function actionFrames(runtime, action) {
         var unit = amount(runtime), pixel = runtime.pixel;
         function y(value) { return translation(0, pixel ? Math.round(value * unit) : value * unit); }
-        if (action === 'hop') return { duration: 440, frames: [{ transform: 'none' }, { transform: y(-1), offset: .34 }, { transform: 'none', offset: .65 }, { transform: y(-.35), offset: .8 }, { transform: 'none' }] };
-        if (action === 'recoil') return { duration: 360, frames: [{ transform: 'none' }, { transform: pixel ? y(-.5) : y(-.4) + ' scale(.992) rotate(-.45deg)', offset: .35 }, { transform: 'none' }] };
-        if (action === 'lunge') return { duration: 320, frames: [{ transform: 'none' }, { transform: pixel ? y(-.5) : y(-.35) + ' scale(1.012)', offset: .35 }, { transform: 'none' }] };
-        if (action === 'sink') return { duration: 460, frames: [{ transform: 'none' }, { transform: y(.65), offset: .45 }, { transform: 'none' }] };
-        return { duration: 360, frames: [0, -.24, .24, -.2, .2, -.12, .12, 0].map(function (x) { return { transform: translation(pixel ? Math.round(x * unit) : x * unit, 0) }; }) };
+        // 像素立绘只平移（缩放/旋转会破坏像素网格），正常比例立绘才带形变。
+        function mix(value, extra) { return pixel ? y(value) : y(value) + extra; }
+        if (action === 'hop') return { duration: 560, easing: 'cubic-bezier(.3,.1,.3,1)', frames: [{ transform: 'none' }, { transform: y(-1.4), offset: .3 }, { transform: 'none', offset: .58 }, { transform: y(-.5), offset: .76 }, { transform: 'none' }] };
+        if (action === 'recoil') return { duration: 420, easing: 'cubic-bezier(.2,.8,.3,1)', frames: [{ transform: 'none' }, { transform: mix(-.6, ' scale(.985) rotate(-.8deg)'), offset: .32 }, { transform: mix(.12, ' scale(1.004)'), offset: .68 }, { transform: 'none' }] };
+        if (action === 'lunge') return { duration: 400, easing: 'cubic-bezier(.2,.8,.3,1)', frames: [{ transform: 'none' }, { transform: mix(-.5, ' scale(1.03)'), offset: .3 }, { transform: mix(-.1, ' scale(1.008)'), offset: .7 }, { transform: 'none' }] };
+        if (action === 'sink') return { duration: 620, easing: 'cubic-bezier(.4,0,.2,1)', frames: [{ transform: 'none' }, { transform: y(1), offset: .42 }, { transform: y(.15), offset: .78 }, { transform: 'none' }] };
+        return { duration: 520, easing: 'linear', frames: [0, -.45, .45, -.38, .38, -.24, .24, -.1, .1, 0].map(function (x) { return { transform: translation(pixel ? Math.round(x * unit) : x * unit, 0) }; }) };
     }
     function direction(actor) { return /(?:^|\s)slg-cast-right(?:\s|$)/.test(actor.spec.className) || parseFloat(actor.spec.left) > 50 ? 1 : -1; }
     function runPending(runtime, actor) {
@@ -165,10 +176,11 @@ var galPortraitEffects = (function () {
         if (stopped(runtime) || actor.spec.special || !runtime.actors.has(actor.id)) return;
         var now = Date.now();
         if (entry && entry.page === runtime.pageVersion && entry.expires >= now) {
-            play(runtime, actor, 'motion', actor.motion, [{ transform: translation(direction(actor) * amount(runtime) * 1.5, 0), opacity: 0 }, { transform: 'none', opacity: 1 }], 260);
+            var shift = direction(actor) * amount(runtime) * 2.2;
+            play(runtime, actor, 'motion', actor.motion, [{ transform: translation(shift, 0) + (runtime.pixel ? '' : ' scale(.94)'), opacity: 0 }, { transform: 'none', opacity: 1 }], 420, null, 'cubic-bezier(.2,.8,.3,1)');
         } else if (action && action.page === runtime.pageVersion && action.expires >= now && !actor.task) {
             var effect = actionFrames(runtime, action.action);
-            play(runtime, actor, 'reaction', actor.reaction, effect.frames, effect.duration);
+            play(runtime, actor, 'reaction', actor.reaction, effect.frames, effect.duration, null, effect.easing);
         } else if (action && actor.task && action.page === runtime.pageVersion && action.expires >= now) actor.pendingAction = action;
     }
 
@@ -304,6 +316,7 @@ var galPortraitEffects = (function () {
             if (!next.some(function (spec) { return spec.id === id; })) removeActor(runtime, actor);
         });
         runtime.pixel = !!options.pixel; runtime.hidden = !!options.hidden; runtime.occluded = runtime.hidden || nextSpecial;
+        runtime.level = levelOf();
         runtime.presentation = Object.assign({}, presentation); runtime.sceneKey = options.sceneKey;
         var desired = new Map(), moves = [], leaving = [];
         var expires = Date.now() + ACTION_WAIT;
@@ -357,24 +370,24 @@ var galPortraitEffects = (function () {
             if (!from || !to) return;
             var dx = from.left - to.left, dy = from.top - to.top;
             if (runtime.pixel) { dx = Math.round(dx); dy = Math.round(dy); }
-            if (Math.abs(dx) + Math.abs(dy) > .5) play(runtime, actor, 'motion', actor.motion, [{ transform: translation(dx, dy) }, { transform: 'none' }], 300);
+            if (Math.abs(dx) + Math.abs(dy) > .5) play(runtime, actor, 'motion', actor.motion, [{ transform: translation(dx, dy) }, { transform: 'none' }], 520, null, 'cubic-bezier(.22,1,.36,1)');
         });
         leaving.forEach(function (actor) {
             var from = snapshots.get(actor.id), to = destinations.get(actor.id);
             var dx = from && to ? from.left - to.left : 0, dy = from && to ? from.top - to.top : 0;
-            play(runtime, actor, 'motion', actor.motion, [{ transform: translation(dx, dy), opacity: 1 }, { transform: translation(dx + direction(actor) * amount(runtime), dy), opacity: 0 }], 190, function () {
+            play(runtime, actor, 'motion', actor.motion, [{ transform: translation(dx, dy), opacity: 1 }, { transform: translation(dx + direction(actor) * amount(runtime) * 1.4, dy), opacity: 0 }], 300, function () {
                 if (runtime.leaving.get(actor.id) === actor) removeActor(runtime, actor);
-            });
+            }, 'cubic-bezier(.4,0,.6,1)');
         });
         var speaker = presentation.speakerId === null || presentation.speakerId === undefined ? null : String(presentation.speakerId);
         var focused = speaker !== null && desired.has(speaker) && !desired.get(speaker).spec.special && !runtime.occluded;
         desired.forEach(function (actor) {
             if (!actor.motion) return;
-            var filter = focused && actor.id !== speaker ? subdued : neutral;
+            var filter = focused && actor.id !== speaker ? subduedFor(runtime) : neutral;
             if (actor.focus !== filter) {
                 var from = computed(runtime, actor.motion, 'filter', actor.focus);
                 cancelKind(runtime, actor, 'focus'); actor.motion.style.filter = filter; actor.focus = filter;
-                if (!boundary && !staticUpdate && !presentation.covered) play(runtime, actor, 'focus', actor.motion, [{ filter: from }, { filter: filter }], 180);
+                if (!boundary && !staticUpdate && !presentation.covered) play(runtime, actor, 'focus', actor.motion, [{ filter: from }, { filter: filter }], 320);
             } else actor.motion.style.filter = filter;
         });
         runtime.target = target; runtime.initialized = true; runtime.updating = false;

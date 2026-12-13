@@ -169,35 +169,59 @@ test('GM0 state machine smoke (Phase 3 acceptance): goto idempotent, exit clears
   assert.equal(box.dom.body.classList.contains('gal-presenting'), false);
 });
 
-test('3D 显示中（use3dVer）：GM0 场景走 3D.ver 连字符命名、立绘走像素目录、容器加 gal-3dver；GM1 与 3D 不可见时完全回落', () => {
+test('演出素材风格与 3D 开关解耦：默认正常比例（2D 场景 + 表情差分目录）；选像素后走 3D.ver + 像素目录 + gal-pixel；GM1 恒 normal', () => {
   const box = loadPresentation({ GameMode: 0, seasonStatus: 'autumn', dayNightStatus: 'night' });
   const diag = (enabled, visible) => ({ preferences: { enabled }, snapshot: { visible } });
   const url = (scene) => box.run('galPresentation.sceneUrlFor')({ scene }, 0);
-  // 默认假 bridge 无 getDiagnostics → use3dVer 恒 false，与现状一致
-  assert.equal(url('丹房'), 'img/location/丹房_夜.webp');
-  // 3D 启用且可见 → 3D.ver + 像素立绘 + gal-3dver
+  const [frame] = box.run('parseSlgMainText')('甲。|丹房|21:00|施延年:微笑|none');
+  // 3D 启用且可见也不再影响演出层：默认恒 normal
   box.sandbox.GameSceneBridge.getDiagnostics = () => diag(true, true);
+  assert.equal(url('丹房'), 'img/location/丹房_夜.webp');
+  render(box, frame, gm0Opts);
+  assert.ok(!box.layers()[0].classList.contains('gal-pixel'), '默认不加 gal-pixel');
+  assert.equal(imgOf(box.dom.viewport.querySelector('.slg-scene-layer')).src, 'img/location/丹房_夜.webp');
+  assert.equal(imgOf(box.emotionLayers()[0]).src, 'img/表情差分和CG/施延年/表情差分/微笑.webp');
+  // 选像素立绘 → 3D.ver 场景 + 像素目录 + gal-pixel（与 3D 是否启用/可见无关）
+  box.sandbox.GameSceneBridge.getDiagnostics = () => diag(false, false);
+  box.run('galPortraitStyle.write("pixel")');
   assert.equal(url('丹房'), 'img/location/3D.ver/丹房-秋-夜.webp');
   assert.equal(url('龟兹驿馆'), 'img/location/3D.ver/天山派-秋-夜.webp', '非门派场景回退天山派（G6 口径不变）');
   assert.equal(url('none'), 'img/location/3D.ver/天山派-秋-夜.webp');
-  const [frame] = box.run('parseSlgMainText')('甲。|丹房|21:00|施延年:微笑|none');
+  box.run('galPresentation.clearLayers(document.getElementById("main-viewport"))');
   render(box, frame, gm0Opts);
-  assert.ok(box.layers()[0].classList.contains('gal-3dver'));
+  assert.ok(box.layers()[0].classList.contains('gal-pixel'));
   assert.equal(imgOf(box.dom.viewport.querySelector('.slg-scene-layer')).src, 'img/location/3D.ver/丹房-秋-夜.webp');
   const emoImg = imgOf(box.emotionLayers()[0]);
   assert.equal(emoImg.src, 'img/表情差分和CG/像素/施延年/微笑.webp');
   assert.equal(typeof emoImg.onerror, 'function', 'portraitFallback 仍挂');
-  // 3D 启用但不可见 / 未启用 → 回落旧路径
-  box.sandbox.GameSceneBridge.getDiagnostics = () => diag(true, false);
-  assert.equal(url('丹房'), 'img/location/丹房_夜.webp');
-  box.sandbox.GameSceneBridge.getDiagnostics = () => diag(false, true);
-  assert.equal(url('丹房'), 'img/location/丹房_夜.webp');
-  // GM1 即使 3D 可见也不加 gal-3dver、不走像素目录
-  box.sandbox.GameSceneBridge.getDiagnostics = () => diag(true, true);
+  // GM1 即使选了像素也不加 gal-pixel、不走像素目录
   box.run('galPresentation.clearLayers(document.getElementById("main-viewport"))');
   render(box, frame, { ...gm0Opts, mode: 1 });
-  assert.ok(!box.layers()[0].classList.contains('gal-3dver'), 'GM1 不加 gal-3dver');
+  assert.ok(!box.layers()[0].classList.contains('gal-pixel'), 'GM1 不加 gal-pixel');
   assert.equal(imgOf(box.emotionLayers()[0]).src, 'img/表情差分和CG/施延年/表情差分/微笑.webp');
+  // 改回正常比例
+  box.run('galPortraitStyle.write("normal")');
+  assert.equal(url('丹房'), 'img/location/丹房_夜.webp');
+});
+
+test('演出中切换立绘风格：refreshSkin 原地换素材，不退出演出、不播翻页纸', async () => {
+  const box = loadPresentation({ GameMode: 0, seasonStatus: 'autumn', dayNightStatus: 'night' });
+  box.setFrames('甲。|丹房|21:00|施延年:微笑|none');
+  await box.pres().enter({ source: 'page', pageIndex: 0, curtain: false });
+  const root = box.layers()[0];
+  assert.equal(imgOf(box.emotionLayers()[0]).src, 'img/表情差分和CG/施延年/表情差分/微笑.webp');
+  const curtains = box.bridgeCalls.curtain.length;
+  box.run('galPortraitStyle.write("pixel")');
+  assert.equal(box.pres().refreshSkin(), true);
+  assert.equal(box.layers()[0], root, '原地重画，不重建显示根');
+  assert.ok(root.classList.contains('gal-pixel'));
+  assert.equal(imgOf(box.emotionLayers()[0]).src, 'img/表情差分和CG/像素/施延年/微笑.webp');
+  assert.equal(imgOf(box.dom.viewport.querySelector('.slg-scene-layer')).src, 'img/location/3D.ver/丹房-秋-夜.webp');
+  assert.equal(box.bridgeCalls.curtain.length, curtains, '换风格不播翻页纸');
+  assert.equal(box.pres().isPlaying(), true);
+  // 未在演出中时无副作用
+  await box.pres().exit({ reason: 'test', curtain: false });
+  assert.equal(box.pres().refreshSkin(), false);
 });
 
 test('双人站位记忆：相邻帧同两人仅主次互换时站位不换；换人对按 cast 序；exit/enter 清空', async () => {

@@ -134,7 +134,7 @@ body.stage-turn-wait #stream-mask{gap:8px;background:transparent}
 body.stage-turn-wait #stream-mask .stream-spinner,body.stage-turn-wait #stream-log{z-index:1}
 body.stage-turn-wait #stream-log{min-height:24px;align-content:center;background:#2e241bd9;border-radius:14px;padding:3px 10px;font-size:14px;color:#fff6e4}
 body.stage-turn-wait #stream-log:empty{display:none}
-.stage-story-layers.gal-3dver > .slg-emotion-layer:not(.slg-emotion-special-cg) img{height:73%;bottom:12%}
+.stage-story-layers.gal-pixel > .slg-emotion-layer:not(.slg-emotion-special-cg) img{height:73%;bottom:12%}
 
 /* Compact options stay in the prose scroll; long descriptions wrap, never clip. */
 #stage-event-tail > .show{position:static;height:auto;max-height:none;overflow:visible;box-sizing:border-box;width:100%;max-width:54rem;margin:6px auto;padding:6px 10px !important;border-width:3px !important;border-image-width:3px !important}

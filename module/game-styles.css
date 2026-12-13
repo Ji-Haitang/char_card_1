@@ -1996,26 +1996,26 @@ body.gal-over-3d-turn #main-viewport .slg-layer-container {
     z-index: 70;
 }
 
-/* 3D 显示中的 GM0 演出素材变体（仅 renderLayers 判定 use3dVer 后加 .gal-3dver 才生效）：
+/* 像素素材包（GM0 演出/横屏阅卷在设置里选「像素立绘」后由 renderLayers 加 .gal-pixel）：
    1) 3D.ver 场景图加毛玻璃朦胧感（blur + 轻微提亮降饱和；scale 抵消模糊边缘的半透明缩圈）；
    2) 双 NPC 时左侧焦点立绘左右镜像（像素立绘双人都朝同一方向，翻转后形成对视构图）。
-   2D 模式 / GM1 / 操作层均不加此类，不受影响。 */
-.slg-layer-container.gal-3dver > .slg-scene-layer img {
+   正常比例立绘 / GM1 / 操作层均不加此类，不受影响。 */
+.slg-layer-container.gal-pixel > .slg-scene-layer img {
     filter: blur(3px) brightness(1.04) saturate(.96);
     transform: scale(1.04);
 }
 
-.slg-layer-container.gal-3dver > .slg-emotion-layer.slg-cast-left:not(.slg-emotion-special-cg) img {
+.slg-layer-container.gal-pixel > .slg-emotion-layer.slg-cast-left:not(.slg-emotion-special-cg) img {
     transform: translateX(-50%) scaleX(-1);
 }
 
-/* 3D 显示中的 GM0 演出立绘形体调整（仅 .gal-3dver；特殊CG 走满屏规则不受影响）：
+/* 像素立绘形体调整（仅 .gal-pixel；特殊CG 走满屏规则不受影响）：
    1) 高度缩到基础值 70% 的 80% → 56%（width:auto 保持等比）；
    2) 整体上移 viewport 高度的 20%（bottom: 0 → 20%，图层=视口高）；
    3) 脚底阴影借 img 自身 background 绘制：透过立绘透明像素显在人物脚下，层级天然在人物之后；
       百分比按 img 盒解析（height:56% + width:auto 时盒恰好=立绘渲染宽/高）——
       水平半径 11.5% → 直径 23% 立绘宽，垂直半径 2.5% 的扁椭圆，底边与立绘底边相切。 */
-.slg-layer-container.gal-3dver > .slg-emotion-layer:not(.slg-emotion-special-cg) img {
+.slg-layer-container.gal-pixel > .slg-emotion-layer:not(.slg-emotion-special-cg) img {
     height: 56%;
     bottom: 20%;
     background: radial-gradient(ellipse 13% 2.5% at 50% 97.5%, rgba(0, 0, 0, .4) 0%, rgba(0, 0, 0, .18) 55%, rgba(0, 0, 0, 0) 72%);

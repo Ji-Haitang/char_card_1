@@ -249,7 +249,7 @@ const stageStory = (() => {
                 book = {saved: fromStart ? null : saved, context:mediaContext.capture(), source:currentStoryText, mode:GameMode, plan, pages, index, sourceKey, full:!pages.length || !hasFrames(), history:0, scroll:0};
             }
             const a = area(), stage = id('main-viewport');
-            const skin = presentationAdapter.pixelMode(GameMode) ? 'pixel' : 'normal';
+            const skin = presentationAdapter.skinFor(GameMode);
             const lease = presentationAdapter.claim();
             display = {lease,skin,reason,missing:new Set(), editing:false, events:new AbortController(), homeArea:relocate(a,stage),homeDock:relocate(id('viewport-dock-layer'),id('stage-menu-slot')),homeTask:relocate(id('viewport-task-btn'),id('stage-task-slot'))};
             // Scene controls must not receive Tab/Enter behind the bubble; leave dialogs and the original dock live.
@@ -397,5 +397,15 @@ const stageStory = (() => {
         if (specialScene() && display) {park();book.resumeAfterPanel=true;}
         else if (!specialScene() && book?.resumeAfterPanel) {delete book.resumeAfterPanel;open();}
     }
-    return Object.freeze({pagesFor,open,reset,sync,fitWait,captureWaitView,sceneChanged,beginWait,endWait,isWaiting:()=>!!waiting,beforeDisplay,step,toggleFull,showEvent,toggleInput,openInput,sightsee,background,operation,sentence:()=>display?book.index:null, reading:()=>!!display, engaged:()=>!!book});
+    // 设置里换演出立绘风格：缺图记录按风格不同，清空后原地重画当前页（不换页、不播翻页纸）。
+    function refreshSkin() {
+        if (!display) return false;
+        const skin = presentationAdapter.skinFor(GameMode);
+        if (skin === display.skin) return false;
+        display.skin = skin;
+        display.missing.clear();
+        if (book && book.pages[book.index]) draw('refresh');
+        return true;
+    }
+    return Object.freeze({pagesFor,open,reset,sync,fitWait,captureWaitView,sceneChanged,beginWait,endWait,isWaiting:()=>!!waiting,beforeDisplay,step,toggleFull,showEvent,toggleInput,openInput,sightsee,background,operation,refreshSkin,sentence:()=>display?book.index:null, reading:()=>!!display, engaged:()=>!!book});
 })();

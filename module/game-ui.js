@@ -281,15 +281,13 @@ const galPresentation = (() => {
     const has = v => typeof v !== 'undefined' && v !== null;
     const doc = () => (typeof document !== 'undefined') ? document : null;
     const bridge = () => (typeof window !== 'undefined' && window.GameSceneBridge) ? window.GameSceneBridge : null;
-    // 3D 显示中的演出素材变体判定：bridge 报告 3D 已启用且当前可见（visible 内含 protocol!=='file:' 等口径）。
-    // 沙箱/2D/file:// 下恒 false → 全部回落原有 2D 素材路径，不影响现有逻辑与单测。
-    function use3dVer() {
-        const b = bridge();
-        if (!b || typeof b.getDiagnostics !== 'function') return false;
-        try {
-            const d = b.getDiagnostics();
-            return !!(d && d.preferences && d.preferences.enabled && d.snapshot && d.snapshot.visible);
-        } catch (e) { return false; }
+    // 演出素材风格（场景图 + 立绘 + 像素形体）：与「启用3D场景」解耦的独立设置，GM0 演出与横屏阅卷共用。
+    // pixel = 3D.ver 场景截图 + 像素立绘；normal = 2D 场景图 + 正常比例立绘（默认）。GM1 战斗演出恒 normal。
+    // 设置模块缺失（沙箱/旧入口）时回落 normal，不再跟随 3D 是否启用或可见。
+    function skinFor(mode) {
+        if (mode !== 0) return 'normal';
+        if (typeof galPortraitStyle !== 'undefined' && galPortraitStyle) return galPortraitStyle.resolve(mode);
+        return 'normal';
     }
     const frames = () => (typeof slgModeData !== 'undefined' && Array.isArray(slgModeData)) ? slgModeData : [];
     function frameForDisplay(i) {
@@ -337,13 +335,13 @@ const galPresentation = (() => {
     }
 
     // 舞台世界上下文：素材规则（场景图/立绘/CG/地点匾、昼夜、季节、像素皮肤）全部收口在 galSceneResources，
-    // 这里只负责把"从哪取世界状态"说清楚——原演出从实时全局取（像素皮肤跟 3D 可见性联动），
+    // 这里只负责把"从哪取世界状态"说清楚——原演出从实时全局取（像素皮肤取自独立的演出立绘风格设置），
     // 横屏阅卷传入冻结的 presentationPlan.world（阅卷中执行行动后画面不随当前地点漂移）。
     function liveContext(mode, frame) {
         const list = frames();
         return {
             mode,
-            skin: (mode === 0 && use3dVer()) ? 'pixel' : 'normal',
+            skin: skinFor(mode),
             seasonStatus: (typeof seasonStatus !== 'undefined') ? seasonStatus : '',
             dayNightStatus: (typeof dayNightStatus !== 'undefined') ? dayNightStatus : 'daytime',
             mapLocation: (typeof mapLocation !== 'undefined' && mapLocation) || '',
@@ -420,10 +418,10 @@ const galPresentation = (() => {
         opts = opts || {};
         const mode = has(opts.mode) ? opts.mode : ((typeof GameMode !== 'undefined') ? GameMode : 1);
         const ctx = contextFor(mode, frame, opts.context);
-        const ver3d = ctx.skin === 'pixel';
+        const pixel = ctx.skin === 'pixel';
         const missing = opts.missing || null;
         container.dataset.galMode = String(mode);
-        container.classList.toggle('gal-3dver', ver3d);
+        container.classList.toggle('gal-pixel', pixel);
         if (opts.layerClass) container.classList.add(opts.layerClass);
         // Mask ownership stays with this display root, outside the actor diff.
         if (opts.mask && !owned.mask) {
@@ -453,7 +451,7 @@ const galPresentation = (() => {
         }
         const scene = galSceneResources.sceneFor(frame, ctx);
         const sceneUrl = scene.background || null;
-        const sceneUrls = candidatesOf([sceneUrl, ver3d ? galSceneResources.sceneFor(frame, Object.assign({}, ctx, { skin: 'normal' })).background : null], missing);
+        const sceneUrls = candidatesOf([sceneUrl, pixel ? galSceneResources.sceneFor(frame, Object.assign({}, ctx, { skin: 'normal' })).background : null], missing);
         if (opts.recordLastValid && sceneUrl) { try { window.__lastValidSceneUrl = sceneUrl; } catch (e) {} }
         plate('scene', 'slg-layer slg-scene-layer', sceneUrls, `${frame.scene || 'none'}`, !!missing);
 
@@ -488,7 +486,7 @@ const galPresentation = (() => {
         });
         const cg = galSceneResources.cgFor(frame, members, ctx);
         const cgShown = !!(cg && !(missing && missing.has(cg.url)));
-        galPortraitEffects.update(container, specs, { missing, pixel: ver3d,
+        galPortraitEffects.update(container, specs, { missing, pixel,
             hidden: cgShown || specs.some(a => a.special),
             sceneKey: JSON.stringify([sceneUrl, cgShown ? cg.key : null, specs.filter(a => a.special).map(a => [a.id, a.emotion])]),
             presentation: opts.presentation || { sourceKey: ctx.frames, frameKey: ctx.frameIndex, positionKey: ctx.frameIndex, reason: 'refresh' }
@@ -577,6 +575,11 @@ const galPresentation = (() => {
         else renderLayers(vp, displayedFrame, options);
         syncOver3dTurn();
         return true;
+    }
+    // 设置里换演出立绘风格后原地重画当前帧：不退出演出、不播翻页纸，新素材立即生效。
+    function refreshSkin() {
+        if (state !== 'playing') return false;
+        return paint(index, { reason: 'refresh' });
     }
 
     /** enter({ source, pageIndex, curtain }) → Promise<boolean>；已在演出中则等价 goto。 */
@@ -790,7 +793,7 @@ const galPresentation = (() => {
     return Object.freeze({
         get state() { return state; },
         get index() { return index; },
-        enter, goto, gotoSlg, exit, onCommit, reset, isPlaying,
+        enter, goto, gotoSlg, exit, onCommit, reset, isPlaying, refreshSkin,
         renderLayers, updateLayers, settleLayers, pauseLayers, disposeLayers, clearLayers, sceneUrlFor, cgKeyOf, castOf, cnNumber,
         whenSettled: () => chain, // Drain the existing queue before a reading host acquires the shared curtain.
     });

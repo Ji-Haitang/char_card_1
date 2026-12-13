@@ -8,9 +8,9 @@ const root = new URL('../../', import.meta.url);
 export const read = rel => readFile(new URL(rel, root), 'utf8');
 export const readFixture = name => read(`tests/gal/fixtures/${name}`);
 
-const [configSource, utilsSource, uiSource, eventsSource, resourcesSource, actorSource] = await Promise.all([
+const [configSource, utilsSource, uiSource, eventsSource, resourcesSource, actorSource, styleSource] = await Promise.all([
   read('module/game-config.js'), read('module/game-utils.js'), read('module/game-ui.js'), read('module/game-events.js'),
-  read('module/gal-scene-resources.js'), read('module/gal-portrait-effects.js'),
+  read('module/gal-scene-resources.js'), read('module/gal-portrait-effects.js'), read('module/gal-portrait-style.js'),
 ]);
 
 const PARSER_BEGIN = '// ==== GAL_PARSER_BEGIN ====', PARSER_END = '// ==== GAL_PARSER_END ====';
@@ -181,6 +181,7 @@ export function loadPresentation(globals = {}, extra = {}) {
   const box = makeSandbox(globals, { document: dom.document, GameSceneBridge, ...extra });
   box.run(parserSlice());
   box.run(resourcesSource); // galPresentation.renderLayers 的素材规则收口在 galSceneResources
+  box.run(styleSource); // 演出立绘风格设置（沙箱无 localStorage → 读写都走会话内兜底）
   box.run(actorSource); // 普通 script 演员 runtime 必须先于共享 presentation 就绪
   box.run(presentationSlice());
   box.dom = dom;

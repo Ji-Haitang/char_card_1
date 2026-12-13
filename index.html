@@ -618,6 +618,21 @@
                             <h4 class="gs-subhead">3D画面</h4>
                             <!-- <p class="gs-scene3d-note">画质统一默认为「均衡」，不按设备自动降级；渲染分辨率、MSAA、阴影、氛围与调色可在下方自行调整。</p> -->
                             <div class="gs-switch-row">
+                                <span class="gs-switch-label">演出立绘风格</span>
+                                <select id="gs-gal-portrait-style" class="gs-select" onchange="gsOnGalPortraitStyle(this)">
+                                    <option value="normal">正常比例立绘</option>
+                                    <option value="pixel">像素立绘</option>
+                                </select>
+                            </div>
+                            <div class="gs-switch-row">
+                                <span class="gs-switch-label">演出动效</span>
+                                <select id="gs-gal-portrait-motion" class="gs-select" onchange="gsOnGalPortraitMotion(this)">
+                                    <option value="normal">标准</option>
+                                    <option value="strong">强</option>
+                                    <option value="off">关</option>
+                                </select>
+                            </div>
+                            <div class="gs-switch-row">
                                 <span class="gs-switch-label">启用3D场景</span>
                                 <label class="gs-toggle-wrap">
                                     <input type="checkbox" id="gs-scene3d-enable" onchange="gsOnScene3dEnable(this)">
@@ -1263,7 +1278,11 @@
     <script src="module/game-state.js"></script>
     <!-- 舞台素材规则（场景图/立绘/CG/地点匾）唯一来源：galPresentation.renderLayers 与横屏阅卷共用 -->
     <script src="module/gal-scene-resources.js?v=stage-unify-20261118c"></script>
-    <script src="module/gal-portrait-effects.js?v=20261212-emotion-only"></script>
+    <!-- 演出立绘风格（与「启用3D场景」解耦的独立显示偏好）：须先于 game-ui.js / presentation-adapter.js -->
+    <script src="module/gal-portrait-style.js?v=20261213-gal-style"></script>
+    <!-- 演出动效强度（关/标准/强）：须先于 gal-portrait-effects.js -->
+    <script src="module/gal-portrait-motion.js?v=20261213-gal-motion"></script>
+    <script src="module/gal-portrait-effects.js?v=20261213-motion-levels"></script>
     <script src="module/game-ui.js?v=20261211-portrait-replay2"></script>
     <script src="module/profile-folio.js"></script>
     <script src="module/game-helpers.js?v=portrait-motion-20261210"></script>
@@ -4913,6 +4932,14 @@ function buildSaveName() {
                 if (input)  { input.value = tokens; input.disabled = !enabled; }
             });
 
+            // 演出立绘风格（与「启用3D场景」解耦的独立显示偏好）
+            const _galStyleSelect = document.getElementById('gs-gal-portrait-style');
+            if (_galStyleSelect && typeof galPortraitStyle !== 'undefined') _galStyleSelect.value = galPortraitStyle.read();
+
+            // 演出动效强度（关/标准/强）：与 3D 开关、演出立绘风格都无关
+            const _galMotionSelect = document.getElementById('gs-gal-portrait-motion');
+            if (_galMotionSelect && typeof galPortraitMotion !== 'undefined') _galMotionSelect.value = galPortraitMotion.read();
+
             // 3D画面
             const _gs3d = (typeof GameSceneBridge !== 'undefined' && GameSceneBridge) ? GameSceneBridge.getDiagnostics().preferences : null;
             if (_gs3d) {
@@ -5102,6 +5129,19 @@ function buildSaveName() {
         // ===== 3D画面设置 =====
         function gsScene3dBridge() {
             return (typeof GameSceneBridge !== 'undefined' && GameSceneBridge) ? GameSceneBridge : null;
+        }
+        // 演出立绘风格：像素立绘包（3D.ver 场景 + 像素立绘 + 像素形体）与正常比例立绘二选一，与 3D 开关无关。
+        function gsOnGalPortraitStyle(el) {
+            if (typeof galPortraitStyle === 'undefined') return;
+            galPortraitStyle.write(el.value);
+            // 正在演出/阅卷时原地重画，让新风格立即生效（不退出、不播翻页纸）。
+            if (typeof galPresentation !== 'undefined' && galPresentation.refreshSkin) galPresentation.refreshSkin();
+            if (typeof stageStory !== 'undefined' && stageStory.refreshSkin) stageStory.refreshSkin();
+        }
+        // 演出动效强度（关/标准/强）：只存本机偏好，下一次换帧即生效，无需重画当前帧。
+        function gsOnGalPortraitMotion(el) {
+            if (typeof galPortraitMotion === 'undefined') return;
+            galPortraitMotion.write(el.value);
         }
         function gsOnScene3dEnable(el) {
             const hint = document.getElementById('gs-scene3d-enable-hint');

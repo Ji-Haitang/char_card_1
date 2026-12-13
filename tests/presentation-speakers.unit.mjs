@@ -106,7 +106,7 @@ function stageBox() {
         mediaContext:{capture:()=>context,isCurrent:value=>value===context,isBusy:()=>false,pendingChoice:()=>false,workspaceId:()=> 'main'},
         _getAssistantTurns:()=>[record],parseSlgMainText:()=>frames,
         presentationPlan:{current:()=>({status:'ready',workspaceId:'main',messageId:record.id,plan,unitIndex:0}),unitForPage:()=>0,setCursor:cursor=>calls.push({kind:'cursor',cursor})},
-        presentationAdapter:{pixelMode:()=>false,claim:()=>({}),release:()=>calls.push({kind:'release'})},
+        presentationAdapter:{skinFor:()=>'normal',claim:()=>({}),release:()=>calls.push({kind:'release'})},
         stageStoryMedia:{attach:()=>({sync(){},stop(){}})},getComputedStyle:()=>({fontFamily:'serif',fontSize:'16px'}),toggleViewportDock(){},showModal(message){throw Error(message);},
         presentationSpeakers:{project:()=>pending.promise,speakerFor:projectionBox().presentationSpeakers.speakerFor},
         galPresentation:{

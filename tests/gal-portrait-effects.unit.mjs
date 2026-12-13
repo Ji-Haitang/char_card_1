@@ -8,7 +8,8 @@ const flush = async () => { for (let i = 0; i < 5; i++) await Promise.resolve();
 
 // 验收：晚到结果不能串图或复活，重绘不能重播，退场回场不能误删，隐藏/退出必须释放。
 // 失败代价均为阅读画面与目标页错配；不检查幅度、时长或布局美感。
-function environment({ asyncImages = true, animate = true } = {}) {
+// motion 省略 = 宿主未加载 gal-portrait-motion.js（回落标准档）；传值则注入同形 stub。
+function environment({ asyncImages = true, animate = true, motion } = {}) {
   const requests = [], animations = [], timers = new Map(), listeners = new Map(), mediaListeners = new Set();
   let now = 0, nextTimer = 0;
   const media = { matches: false,
@@ -81,7 +82,9 @@ function environment({ asyncImages = true, animate = true } = {}) {
     }
   }
   const root = new Element('div'), host = new Element('main'); host.appendChild(root);
-  const context = vm.createContext({ window: view, document, console, Promise, Date: { now: () => now } });
+  const globals = { window: view, document, console, Promise, Date: { now: () => now } };
+  if (motion) globals.galPortraitMotion = { read: () => motion };
+  const context = vm.createContext(globals);
   vm.runInContext(source, context);
   const effects = context.galPortraitEffects;
   return { root, host, effects, requests, animations, timers, listeners, mediaListeners,
@@ -269,4 +272,36 @@ test('像素动作只平移；特殊CG不包wrapper；说话人不明与隐藏�
   assert.equal(b.querySelector('.gal-breathe').style.animationPlayState, 'paused'); assert.equal(b.style.visibility, undefined);
   await ready(env, 'cg.png'); assert.equal(special.firstChild.tagName, 'IMG');
   env.effects.dispose(env.root); await flush();
+});
+
+test('演出动效关：入场/情绪反应/退场/焦点全部瞬时到位，不产生任何动画', async () => {
+  const env = environment({ motion: 'off' });
+  env.effects.update(env.root, [portrait('A'), portrait('B')], options(0, 'enter', { presentation: { speakerId: 'A' } }));
+  await ready(env, 'A.png'); await ready(env, 'B.png');
+  assert.equal(env.animations.length, 0, '入场不播');
+  env.effects.update(env.root, [portrait('A', '惊讶'), portrait('B')], options(1));
+  assert.equal(env.reaction().length, 0, '情绪反应不播');
+  env.effects.update(env.root, [portrait('A', '惊讶')], options(2));
+  assert.equal(env.actor('B'), undefined, '退场直接摘除，不留过渡节点');
+  assert.equal(env.animations.length, 0, '焦点明暗不播过渡');
+  assert.equal(env.actor('A').querySelector('.gal-breathe').style.animationPlayState, 'paused', '呼吸依旧关闭');
+  env.effects.dispose(env.root); await flush();
+});
+
+test('演出动效强：反应幅度大于标准档；像素模式仍只平移', async () => {
+  const peak = async (motion, pixel = false) => {
+    const env = environment({ motion });
+    env.effects.update(env.root, [portrait('A')], options(0, 'enter', { pixel })); await ready(env, 'A.png');
+    env.effects.update(env.root, [portrait('A', '害怕')], options(1, 'advance', { pixel }));
+    const animation = env.reaction().at(-1);
+    assert.ok(animation, '情绪变化照常播反应');
+    assert.ok(animation.frames.every(frame => !/scale|rotate/.test(frame.transform || '')), '像素立绘只平移');
+    const value = animation.frames.reduce((max, frame) => Math.max(max, Math.abs(parseFloat(/translate\((-?[\d.]+)px/.exec(frame.transform)[1]))), 0);
+    env.effects.dispose(env.root);
+    return value;
+  };
+  const normal = await peak('normal'), strong = await peak('strong');
+  assert.ok(normal > 0, '标准档也有可见位移');
+  assert.ok(strong > normal, '强档幅度更大');
+  assert.ok(await peak('strong', true) > 0, '像素模式强档同样有位移');
 });

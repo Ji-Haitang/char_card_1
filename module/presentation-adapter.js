@@ -38,7 +38,6 @@ var presentationFrames = (function () {
 var presentationAdapter = (function () {
     'use strict';
     var lease = null;
-    function bridge() { return typeof window !== 'undefined' && window.GameSceneBridge; }
     function blocksOriginal() { return !!lease; }
     function claim() {
         if (lease) throw new Error('原演出显示已被接管');
@@ -64,10 +63,11 @@ var presentationAdapter = (function () {
         }
         return true;
     }
-    function pixelMode(mode) {
-        if (mode !== 0) return false;
-        try { var b = bridge(), d = b && b.getDiagnostics(); return !!(d && d.preferences && d.preferences.enabled && d.snapshot && d.snapshot.visible); }
-        catch (_) { return false; }
+    // 演出素材风格：与「启用3D场景」解耦的独立设置，GM0 演出与横屏阅卷共用；GM1 恒 normal。
+    function skinFor(mode) {
+        if (mode !== 0) return 'normal';
+        if (typeof galPortraitStyle !== 'undefined' && galPortraitStyle) return galPortraitStyle.resolve(mode);
+        return 'normal';
     }
-    return Object.freeze({claim,release,blocksOriginal,restoreCurrent,pixelMode});
+    return Object.freeze({claim,release,blocksOriginal,restoreCurrent,skinFor});
 })();
