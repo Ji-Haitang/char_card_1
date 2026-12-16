@@ -37,7 +37,12 @@ var galSceneResources = (function () {
     function portraitCandidates(actor, context) {
         context = context || {};
         var mood = actor.emotion && actor.emotion !== 'none' ? actor.emotion : '平静';
-        var prefix = context.skin === 'pixel' ? 'img/表情差分和CG/像素/' + actor.npc + '/' : 'img/表情差分和CG/' + actor.npc + '/表情差分/';
+        var root = 'img/表情差分和CG/';
+        var prefix = root + actor.npc + '/表情差分/';
+        if (context.skin === 'pixel') prefix = root + '像素/' + actor.npc + '/';
+        else if (context.skin === 'modern' && !/^特殊CG\d+$/.test(mood)) {
+            prefix = root + '天山派人设新差分/' + actor.npc + '/';
+        }
         var urls = [asset(prefix + mood + '.webp', context)];
         if (context.basePortrait) urls.push(asset(context.basePortrait, context));
         return Array.from(new Set(urls));

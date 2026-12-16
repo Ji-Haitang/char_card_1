@@ -24,6 +24,7 @@ var galPortraitEffects = (function () {
             return true;
         }).map(function (spec) {
             return { id: String(spec.id), npc: spec.npc || '', emotion: spec.emotion || '',
+                skin: spec.skin, portraitUrl: spec.portraitUrl,
                 className: spec.className || 'slg-layer slg-emotion-layer', left: spec.left || '',
                 urls: Array.isArray(spec.urls) ? spec.urls.slice() : [], alt: spec.alt || '',
                 removeOnFail: !!spec.removeOnFail, special: !!spec.special };
@@ -126,18 +127,19 @@ var galPortraitEffects = (function () {
         record.active = false; runtime.animations.delete(record);
         if (record.actor.animations.get(record.kind) === record) record.actor.animations.delete(record.kind);
         record.animation.cancel();
+        if (record.cleanup) record.cleanup();
     }
     function cancelKind(runtime, actor, kind) { cancelAnimation(runtime, actor.animations.get(kind)); }
     function cancelActorAnimations(runtime, actor) {
         Array.from(actor.animations.values()).forEach(function (record) { cancelAnimation(runtime, record); });
     }
-    function play(runtime, actor, kind, node, frames, duration, done, easing) {
+    function play(runtime, actor, kind, node, frames, duration, done, easing, cleanup) {
         cancelKind(runtime, actor, kind);
-        if (stopped(runtime) || !node || typeof node.animate !== 'function') { if (done) done(); return; }
+        if (stopped(runtime) || !node || typeof node.animate !== 'function') { if (cleanup) cleanup(); if (done) done(); return; }
         var animation;
         try { animation = node.animate(frames, { duration: duration, easing: easing || 'ease-out', fill: 'none' }); }
-        catch (error) { if (done) done(); return; }
-        var record = { active: true, animation: animation, actor: actor, kind: kind };
+        catch (error) { if (cleanup) cleanup(); if (done) done(); return; }
+        var record = { active: true, animation: animation, actor: actor, kind: kind, cleanup: cleanup };
         runtime.animations.add(record); actor.animations.set(kind, record);
         function complete() {
             if (!record.active || runtime.disposed) return;
@@ -162,6 +164,12 @@ var galPortraitEffects = (function () {
         function y(value) { return translation(0, pixel ? Math.round(value * unit) : value * unit); }
         // 像素立绘只平移（缩放/旋转会破坏像素网格），正常比例立绘才带形变。
         function mix(value, extra) { return pixel ? y(value) : y(value) + extra; }
+        if (action === 'sway' || action === 'tilt') {
+            var angles = action === 'sway' ? [0, -1, .85, -.55, .25, 0] : [0, -1.2, -.85, 0];
+            return { duration: 720, easing: 'ease-in-out', frames: angles.map(function (angle) {
+                return { transform: 'rotate(' + angle * LEVEL_SCALE[runtime.level] + 'deg)' };
+            }) };
+        }
         if (action === 'hop') return { duration: 560, easing: 'cubic-bezier(.3,.1,.3,1)', frames: [{ transform: 'none' }, { transform: y(-1.4), offset: .3 }, { transform: 'none', offset: .58 }, { transform: y(-.5), offset: .76 }, { transform: 'none' }] };
         if (action === 'recoil') return { duration: 420, easing: 'cubic-bezier(.2,.8,.3,1)', frames: [{ transform: 'none' }, { transform: mix(-.6, ' scale(.985) rotate(-.8deg)'), offset: .32 }, { transform: mix(.12, ' scale(1.004)'), offset: .68 }, { transform: 'none' }] };
         if (action === 'lunge') return { duration: 400, easing: 'cubic-bezier(.2,.8,.3,1)', frames: [{ transform: 'none' }, { transform: mix(-.5, ' scale(1.03)'), offset: .3 }, { transform: mix(-.1, ' scale(1.008)'), offset: .7 }, { transform: 'none' }] };
@@ -171,10 +179,19 @@ var galPortraitEffects = (function () {
     function direction(actor) { return /(?:^|\s)slg-cast-right(?:\s|$)/.test(actor.spec.className) || parseFloat(actor.spec.left) > 50 ? 1 : -1; }
     function runPending(runtime, actor) {
         if (runtime.updating || !actor.ready || actor.task) return;
-        var entry = actor.pendingEntry, action = actor.pendingAction;
+        var entry = actor.pendingEntry, action = actor.pendingAction, mark = actor.pendingMark;
+        actor.pendingMark = null;
         actor.pendingEntry = actor.pendingAction = null;
         if (stopped(runtime) || actor.spec.special || !runtime.actors.has(actor.id)) return;
         var now = Date.now();
+        if (mark && mark.page === runtime.pageVersion && mark.expires >= now && actor.breathe &&
+            actor.loadedUrl === actor.spec.portraitUrl && typeof galPortraitMarks !== 'undefined') {
+            var glyph = galPortraitMarks.create(actor.image, actor.spec, runtime.level === 'strong');
+            if (glyph) {
+                actor.breathe.appendChild(glyph.node);
+                play(runtime, actor, 'mark', glyph.node, glyph.frames, glyph.duration, null, 'linear', glyph.remove);
+            }
+        }
         if (entry && entry.page === runtime.pageVersion && entry.expires >= now) {
             var shift = direction(actor) * amount(runtime) * 2.2;
             play(runtime, actor, 'motion', actor.motion, [{ transform: translation(shift, 0) + (runtime.pixel ? '' : ' scale(.94)'), opacity: 0 }, { transform: 'none', opacity: 1 }], 420, null, 'cubic-bezier(.2,.8,.3,1)');
@@ -336,6 +353,16 @@ var galPortraitEffects = (function () {
             }
             // 情绪变化才播反应；同一帧的后句与同情绪的相邻帧不补播，避免逐句抖动。
             var action = actions[spec.emotion];
+            var changed = added || returned || before.emotion !== spec.emotion || before.skin !== spec.skin;
+            if (changed || stopped(runtime) || runtime.pixel) {
+                actor.pendingMark = null;
+                cancelKind(runtime, actor, 'mark');
+            }
+            if (moving && !runtime.pixel && !stopped(runtime) && (changed || boundary) && spec.portraitUrl) {
+                actor.pendingMark = { page: runtime.pageVersion, expires: Date.now() + IMAGE_WAIT };
+            }
+            if (!runtime.pixel && spec.emotion === '害羞') action = 'sway';
+            if (!runtime.pixel && ['为难','不满','得意','尴尬'].includes(spec.emotion)) action = 'tilt';
             if (allowed && !stopped(runtime) && !spec.special) {
                 if (added) actor.pendingEntry = { page: runtime.pageVersion, expires: expires };
                 else if (!returned && !layoutChanged && before.emotion !== spec.emotion && action) actor.pendingAction = { page: runtime.pageVersion, expires: expires, action: action };
@@ -344,7 +371,7 @@ var galPortraitEffects = (function () {
         });
         previous.forEach(function (actor, id) {
             if (desired.has(id)) return;
-            cancelImage(actor); actor.pendingAction = actor.pendingEntry = null; cancelActorAnimations(runtime, actor);
+            cancelImage(actor); actor.pendingAction = actor.pendingEntry = actor.pendingMark = null; cancelActorAnimations(runtime, actor);
             if (allowed && !stopped(runtime) && !actor.spec.special && actor.ready && actor.node.parentNode === root) {
                 runtime.leaving.set(id, actor); leaving.push(actor);
             } else removeActor(runtime, actor);

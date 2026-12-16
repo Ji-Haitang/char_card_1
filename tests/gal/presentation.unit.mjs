@@ -169,7 +169,7 @@ test('GM0 state machine smoke (Phase 3 acceptance): goto idempotent, exit clears
   assert.equal(box.dom.body.classList.contains('gal-presenting'), false);
 });
 
-test('演出素材风格与 3D 开关解耦：默认正常比例（2D 场景 + 表情差分目录）；选像素后走 3D.ver + 像素目录 + gal-pixel；GM1 恒 normal', () => {
+test('演出素材风格与 3D 开关解耦：默认正常比例（2D 场景 + 表情差分目录）；选像素后走 3D.ver + 像素目录 + gal-pixel；像素下山使用全新立绘', () => {
   const box = loadPresentation({ GameMode: 0, seasonStatus: 'autumn', dayNightStatus: 'night' });
   const diag = (enabled, visible) => ({ preferences: { enabled }, snapshot: { visible } });
   const url = (scene) => box.run('galPresentation.sceneUrlFor')({ scene }, 0);
@@ -198,7 +198,7 @@ test('演出素材风格与 3D 开关解耦：默认正常比例（2D 场景 + �
   box.run('galPresentation.clearLayers(document.getElementById("main-viewport"))');
   render(box, frame, { ...gm0Opts, mode: 1 });
   assert.ok(!box.layers()[0].classList.contains('gal-pixel'), 'GM1 不加 gal-pixel');
-  assert.equal(imgOf(box.emotionLayers()[0]).src, 'img/表情差分和CG/施延年/表情差分/微笑.webp');
+  assert.equal(imgOf(box.emotionLayers()[0]).src, 'img/表情差分和CG/天山派人设新差分/施延年/微笑.webp');
   // 改回正常比例
   box.run('galPortraitStyle.write("normal")');
   assert.equal(url('丹房'), 'img/location/丹房_夜.webp');
@@ -344,4 +344,21 @@ test('scene tag: GM1 恒显示 mapLocation；该帧有时间才渲染小字时�
   const tagIdx = kids.findIndex(el => el.classList.contains('slg-scene-tag'));
   const cgIdx = kids.findIndex(el => el.classList.contains('slg-cg-layer'));
   assert.ok(tagIdx >= 0 && cgIdx >= 0 && tagIdx < cgIdx, '标签 DOM 应在 CG 层之前（层级被 CG 盖住）');
+});
+
+test('全新立绘翻页复用演员，特殊 CG 使用经典目录并沿用盖纸规则', async () => {
+  const box = loadPresentation({ GameMode: 0 });
+  box.run('galPortraitStyle.write("modern")');
+  box.setFrames('甲。|丹房|09:00|施延年:微笑|none\n乙。|丹房|09:10|施延年:平静|none\n丙。|丹房|09:20|施延年:特殊CG1|none');
+  await box.pres().enter({ source: 'page', pageIndex: 0, curtain: false });
+  const actor = box.emotionLayers()[0];
+  const before = box.bridgeCalls.curtain.length;
+  assert.ok(!box.layers()[0].classList.contains('gal-pixel'));
+  await box.pres().goto(1);
+  assert.equal(box.emotionLayers()[0], actor);
+  assert.equal(imgOf(actor).src, 'img/表情差分和CG/天山派人设新差分/施延年/平静.webp');
+  assert.equal(box.bridgeCalls.curtain.length, before);
+  await box.pres().goto(2);
+  assert.equal(imgOf(box.emotionLayers()[0]).src, 'img/表情差分和CG/施延年/表情差分/特殊CG1.webp');
+  assert.ok(box.bridgeCalls.curtain.length > before);
 });

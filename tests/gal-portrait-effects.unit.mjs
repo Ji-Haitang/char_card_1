@@ -4,6 +4,7 @@ import vm from 'node:vm';
 import { readFile } from 'node:fs/promises';
 
 const source = await readFile(new URL('../module/gal-portrait-effects.js', import.meta.url), 'utf8');
+const marks = await readFile(new URL('../module/gal-portrait-marks.js', import.meta.url), 'utf8');
 const flush = async () => { for (let i = 0; i < 5; i++) await Promise.resolve(); };
 
 // 验收：晚到结果不能串图或复活，重绘不能重播，退场回场不能误删，隐藏/退出必须释放。
@@ -85,6 +86,7 @@ function environment({ asyncImages = true, animate = true, motion } = {}) {
   const globals = { window: view, document, console, Promise, Date: { now: () => now } };
   if (motion) globals.galPortraitMotion = { read: () => motion };
   const context = vm.createContext(globals);
+  vm.runInContext(marks, context);
   vm.runInContext(source, context);
   const effects = context.galPortraitEffects;
   return { root, host, effects, requests, animations, timers, listeners, mediaListeners,
@@ -304,4 +306,76 @@ test('演出动效强：反应幅度大于标准档；像素模式仍只平移',
   assert.ok(normal > 0, '标准档也有可见位移');
   assert.ok(strong > normal, '强档幅度更大');
   assert.ok(await peak('strong', true) > 0, '像素模式强档同样有位移');
+});
+
+function marked(npc, emotion, skin = 'modern') {
+  const portraitUrl = [skin, npc, emotion].join('/');
+  return portrait(npc, emotion, { skin, portraitUrl, urls: [portraitUrl] });
+}
+async function loadMarked(env, spec) {
+  Object.assign(env.pending(spec.portraitUrl).node, { naturalWidth: 1216, naturalHeight: 832, clientWidth: 608, clientHeight: 500 });
+  await ready(env, spec.portraitUrl);
+}
+
+test('双人独立定位，重绘不重播，换情绪清理旧符号，CG 遮挡时不残留', async () => {
+  const env = environment();
+  const a = marked('洞庭君','害怕'), b = marked('姬姒','生气','normal');
+  env.effects.update(env.root,[a,b],options(0,'enter'));
+  await loadMarked(env,a); await loadMarked(env,b);
+  const lines = env.actor(a.id).querySelector('.gal-mark-dread');
+  assert.ok(lines && env.actor(b.id).querySelector('.gal-mark-rage'));
+  assert.equal(parseFloat(lines.style.bottom).toFixed(2),'200.77');
+  env.effects.update(env.root,[a,b],options(0,'refresh'));
+  assert.equal(env.actor(a.id).querySelector('.gal-mark'),lines);
+  const c = marked(a.id,'害羞');
+  env.effects.update(env.root,[c,b],options(1));
+  assert.equal(lines.parentNode,null);
+  await loadMarked(env,c);
+  assert.ok(env.actor(c.id).querySelector('.gal-mark-heart'));
+  env.effects.update(env.root,[c,b],options(2,'advance',{hidden:true}));
+  assert.equal(env.root.querySelectorAll('.gal-mark').length,0);
+});
+
+test('快翻跳过旧图，动画结束释放，同行表情不复播', async () => {
+  const env = environment(), a = marked('钱塘君','生气'), b = marked(a.id,'害羞');
+  env.effects.update(env.root,[a],options(0,'enter'));
+  env.effects.update(env.root,[b],options(1));
+  await loadMarked(env,a); await loadMarked(env,b);
+  assert.equal(env.root.querySelectorAll('.gal-mark').length,1);
+  env.animations.find(x=>x.node.classList.contains('gal-mark-heart')).finish();
+  await flush();
+  env.effects.update(env.root,[b],options(2));
+  assert.equal(env.root.querySelectorAll('.gal-mark').length,0);
+});
+
+test('像素、关闭、减少动态和静态恢复不加符号', async () => {
+  for (const mode of ['pixel','off','reduced','restore']) {
+    const env = environment({motion:mode==='off'?'off':'normal'}), a = marked('钱塘君','生气');
+    if (mode==='reduced') env.reduced(true);
+    env.effects.update(env.root,[a],options(0,mode==='restore'?'restore':'enter',{pixel:mode==='pixel'}));
+    await loadMarked(env,a);
+    assert.equal(env.root.querySelector('.gal-mark'),null,mode);
+  }
+});
+
+test('钱塘君两套立绘的放射线高于普通符号，左右镜像，害羞和发情都显示爱心', async () => {
+  for (const skin of ['normal', 'modern']) {
+    const env = environment();
+    let frame = 0, bottom;
+    for (const mood of ['害羞', '发情', '大笑', '惊讶']) {
+      const spec = marked('钱塘君', mood, skin);
+      env.effects.update(env.root, [spec], options(frame++));
+      await loadMarked(env, spec);
+      const mark = env.root.querySelector('.gal-mark');
+      assert.ok(mark, skin + mood);
+      if (mood === '害羞' || mood === '发情') {
+        assert.ok(mark.classList.contains('gal-mark-heart'));
+        bottom = parseFloat(mark.style.bottom);
+      } else {
+        assert.ok(parseFloat(mark.style.bottom) > bottom);
+        assert.equal(mark.innerHTML.includes('scale(-1 1)'), skin === 'modern');
+      }
+    }
+    env.effects.dispose(env.root);
+  }
 });

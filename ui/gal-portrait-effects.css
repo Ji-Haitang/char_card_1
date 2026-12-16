@@ -19,7 +19,29 @@
     transform: none !important;
     opacity: 1 !important;
 }
+.gal-breathe > .gal-mark {
+    position: absolute;
+    pointer-events: none;
+    z-index: 1;
+    filter: drop-shadow(0 2px 2px #26152e55);
+}
+.gal-mark > svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.gal-mark-piece, .gal-mark-rage > svg, .gal-mark-dread > svg {
+    transform-box: fill-box;
+    transform-origin: center;
+}
+.gal-mark-heart .gal-mark-piece, .gal-mark-stars .gal-mark-piece, .gal-mark-glint .gal-mark-piece {
+    animation: gal-mark-pulse .55s ease-in-out 3;
+}
+.gal-mark svg > g:nth-child(2) .gal-mark-piece { animation-delay: .14s; }
+.gal-mark svg > g:nth-child(3) .gal-mark-piece { animation-delay: .24s; }
+.gal-mark-rage > svg { animation: gal-mark-pulse .32s ease-in-out 4; }
+.gal-mark-dread > svg { animation: gal-mark-shiver .15s linear 8; }
+@keyframes gal-mark-pulse { 50% { transform: scale(1.18) rotate(6deg); } }
+@keyframes gal-mark-shiver { 25% { transform: translateX(-3%); } 75% { transform: translateX(3%); } }
+[data-presentation-static="true"] .gal-mark { display: none; }
 @media (prefers-reduced-motion: reduce) {
+    .gal-mark { display: none; }
     .slg-emotion-layer :is(.gal-motion, .gal-reaction) {
         animation: none !important;
         transition: none !important;

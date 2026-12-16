@@ -63,9 +63,8 @@ var presentationAdapter = (function () {
         }
         return true;
     }
-    // 演出素材风格：与「启用3D场景」解耦的独立设置，GM0 演出与横屏阅卷共用；GM1 恒 normal。
+    // 演出素材风格：与「启用3D场景」解耦的独立设置，演出与横屏阅卷共用。
     function skinFor(mode) {
-        if (mode !== 0) return 'normal';
         if (typeof galPortraitStyle !== 'undefined' && galPortraitStyle) return galPortraitStyle.resolve(mode);
         return 'normal';
     }

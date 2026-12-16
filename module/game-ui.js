@@ -281,11 +281,9 @@ const galPresentation = (() => {
     const has = v => typeof v !== 'undefined' && v !== null;
     const doc = () => (typeof document !== 'undefined') ? document : null;
     const bridge = () => (typeof window !== 'undefined' && window.GameSceneBridge) ? window.GameSceneBridge : null;
-    // 演出素材风格（场景图 + 立绘 + 像素形体）：与「启用3D场景」解耦的独立设置，GM0 演出与横屏阅卷共用。
-    // pixel = 3D.ver 场景截图 + 像素立绘；normal = 2D 场景图 + 正常比例立绘（默认）。GM1 战斗演出恒 normal。
+    // 演出素材风格（场景图 + 立绘 + 像素形体）：与「启用3D场景」解耦的独立设置，演出与横屏阅卷共用。
     // 设置模块缺失（沙箱/旧入口）时回落 normal，不再跟随 3D 是否启用或可见。
     function skinFor(mode) {
-        if (mode !== 0) return 'normal';
         if (typeof galPortraitStyle !== 'undefined' && galPortraitStyle) return galPortraitStyle.resolve(mode);
         return 'normal';
     }
@@ -481,6 +479,7 @@ const galPresentation = (() => {
             const urls = galSceneResources.portraitCandidates(m, { skin: ctx.skin, assetUrl, basePortrait: base });
             if (m === members[0] && opts.recordLastValid) { try { window.__lastValidNpcEmotionUrl = urls[0]; } catch (e) {} }
             return { id: m.id, npc: m.npc, emotion: m.emotion, special, className,
+                skin: ctx.skin, portraitUrl: urls[0],
                 left: anchored && !hasPortraitOrder ? m.anchor + '%' : '',
                 urls: candidatesOf(urls, missing), alt: `${m.npc}-${m.emotion}`, removeOnFail: !!missing };
         });

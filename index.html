@@ -107,7 +107,7 @@
     <link rel="stylesheet" href="module/side-quest-panel.css?v=4">
     <link rel="stylesheet" href="ui/profile-folio.css">
     <link rel="stylesheet" href="ui/stage-story.css?v=20261212-corner-uniform">
-    <link rel="stylesheet" href="ui/gal-portrait-effects.css?v=portrait-motion-20261210">
+    <link rel="stylesheet" href="ui/gal-portrait-effects.css?v=20261215-marks">
     <link rel="stylesheet" href="ui/speech/playback.css?v=portrait-replay-20261129">
     <link rel="stylesheet" href="ui/speech/settings.css?v=restore-defaults-20261129">
     <!-- 全局滚动条皮肤与古风覆层；复用现有场景布局与交互 -->
@@ -620,8 +620,9 @@
                             <div class="gs-switch-row">
                                 <span class="gs-switch-label">演出立绘风格</span>
                                 <select id="gs-gal-portrait-style" class="gs-select" onchange="gsOnGalPortraitStyle(this)">
-                                    <option value="normal">正常比例立绘</option>
-                                    <option value="pixel">像素立绘</option>
+                                    <option value="pixel">像素</option>
+                                    <option value="normal" selected>经典立绘</option>
+                                    <option value="modern">全新立绘</option>
                                 </select>
                             </div>
                             <div class="gs-switch-row">
@@ -1277,13 +1278,14 @@
     <script src="module/game-utils.js"></script>
     <script src="module/game-state.js"></script>
     <!-- 舞台素材规则（场景图/立绘/CG/地点匾）唯一来源：galPresentation.renderLayers 与横屏阅卷共用 -->
-    <script src="module/gal-scene-resources.js?v=stage-unify-20261118c"></script>
+    <script src="module/gal-scene-resources.js?v=20261215-portraits"></script>
     <!-- 演出立绘风格（与「启用3D场景」解耦的独立显示偏好）：须先于 game-ui.js / presentation-adapter.js -->
-    <script src="module/gal-portrait-style.js?v=20261213-gal-style"></script>
+    <script src="module/gal-portrait-style.js?v=20261215-portraits"></script>
     <!-- 演出动效强度（关/标准/强）：须先于 gal-portrait-effects.js -->
     <script src="module/gal-portrait-motion.js?v=20261213-gal-motion"></script>
-    <script src="module/gal-portrait-effects.js?v=20261213-motion-levels"></script>
-    <script src="module/game-ui.js?v=20261211-portrait-replay2"></script>
+    <script src="module/gal-portrait-marks.js?v=20261216-rays"></script>
+    <script src="module/gal-portrait-effects.js?v=20261215-marks"></script>
+    <script src="module/game-ui.js?v=20261215-marks"></script>
     <script src="module/profile-folio.js"></script>
     <script src="module/game-helpers.js?v=portrait-motion-20261210"></script>
     <script src="module/game-events.js?v=bounty-return-1"></script>
@@ -1343,7 +1345,7 @@
     <script src="module/speech/runtime.js?v=scene-only-1210"></script>
     <script src="module/speech/service.js?v=speaker-gain-1210"></script>
 
-    <script src="module/presentation-adapter.js?v=stage-story-p4"></script>
+    <script src="module/presentation-adapter.js?v=20261215-portraits"></script>
     <script src="module/presentation-plan.js?v=import-commit-1203"></script>
 
     <script src="ui/speech/settings.js?v=scene-only-1210"></script>
@@ -5130,7 +5132,7 @@ function buildSaveName() {
         function gsScene3dBridge() {
             return (typeof GameSceneBridge !== 'undefined' && GameSceneBridge) ? GameSceneBridge : null;
         }
-        // 演出立绘风格：像素立绘包（3D.ver 场景 + 像素立绘 + 像素形体）与正常比例立绘二选一，与 3D 开关无关。
+        // 演出立绘风格：像素、经典立绘、全新立绘，与 3D 开关无关。
         function gsOnGalPortraitStyle(el) {
             if (typeof galPortraitStyle === 'undefined') return;
             galPortraitStyle.write(el.value);
