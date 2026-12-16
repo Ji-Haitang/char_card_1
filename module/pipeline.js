@@ -750,6 +750,7 @@ var pipeline = (function() {
                     }
                     if (mainText && typeof updateStoryText === 'function') {
                         updateStoryText(mainText);
+                        if (_stageTurnTicket) stageStory.updateWaitPreview(_stageTurnTicket, mainText);
                         _uiDiag.renders++;
                         if (_uiDiag.firstRender == null) _uiDiag.firstRender = Date.now() - _uiDiag.t0;
                     }
@@ -1246,7 +1247,7 @@ var pipeline = (function() {
         return _isStreaming || _externalBusyOverlay || (_sceneOperationActive && !_speechPreparing);
     }
 
-    // 配音合成期：撤掉中央 GIF 与转圈，只在视窗右下角报进度；横屏立即从第 1 句进入舞台模式。
+    // 配音合成期：撤掉中央 GIF 与转圈，只在视窗右下角报进度；横屏沿用流式阅读位置，无预览时从第 1 句开始。
     function _beginSpeechReading() {
         if (_speechPreparing) return;
         _speechPreparing = true;

@@ -162,18 +162,54 @@ const stageStory = (() => {
         }
         const text=document.createElement('div');text.className='stage-wait-prose';
         const full=display ? isStoryExpanded : book?.full;
-        let prose=text;
-        if (page && !full) {
-            // Browse a private text cursor; keep the pre-send artwork, save cursor and actions frozen.
-            const {plan,pages}=book;let index=book.index;
-            prose=document.createElement('div');prose.className='stage-wait-pages';
-            const arrow=(delta,label,glyph)=>{const b=document.createElement('button');b.type='button';b.setAttribute('aria-label',label);b.textContent=glyph;b.onclick=()=>turn(delta);return b;};
-            const prev=arrow(-1,'上一句','‹'),next=arrow(1,'下一句','›');
-            function turn(delta){index=Math.max(0,Math.min(pages.length-1,index+delta));const p=pages[index];text.textContent=plan.frames[p.frameIndex].text.slice(p.start,p.end).replace(/<br\s*\/?\s*>/gi,'\n').trim();text.scrollTop=0;prev.disabled=index===0;next.disabled=index===pages.length-1;}
-            text.onclick=e=>{if(window.getSelection().isCollapsed){const r=text.getBoundingClientRect();turn(e.clientX<r.left+r.width/2?-1:1);}};
-            prose.append(prev,text,next);turn(0);
-        } else text.textContent=id('story-text').innerText.trim();
-        return {view,text,prose,scroll:full ? (display?.editing ? display.readScroll : wrapper().scrollTop) : 0};
+        const preview = {view,text,prose:text,full:!!full,scroll:full ? (display?.editing ? display.readScroll : wrapper().scrollTop) : 0};
+        if (page && !full) setWaitPages(preview,book.plan.frames,book.pages,book.index);
+        else text.textContent=id('story-text').innerText.trim();
+        return preview;
+    }
+    // Waiting pages never write the saved cursor or claim a voice first visit.
+    function setWaitPages(preview, frames, pages, index) {
+        const {text} = preview;
+        if (!preview.turn) {
+            const prose = document.createElement('div');
+            prose.className = 'stage-wait-pages';
+            const arrow = (delta,label,glyph) => {
+                const button = document.createElement('button');
+                button.type='button';button.setAttribute('aria-label',label);button.textContent=glyph;
+                button.onclick=()=>preview.turn(delta);
+                return button;
+            };
+            const prev=arrow(-1,'上一句','‹'), next=arrow(1,'下一句','›');
+            preview.turn = delta => {
+                preview.index=Math.max(0,Math.min(preview.pages.length-1,preview.index+delta));
+                const p=preview.pages[preview.index];
+                const line=preview.frames[p.frameIndex].text.slice(p.start,p.end).replace(/<br\s*\/?\s*>/gi,'\n').trim();
+                if (text.textContent!==line) text.textContent=line;
+                if (delta) text.scrollTop=0;
+                prev.disabled=preview.index===0;
+                next.disabled=preview.index===preview.pages.length-1;
+            };
+            text.onclick=e=>{if(window.getSelection().isCollapsed){const r=text.getBoundingClientRect();preview.turn(e.clientX<r.left+r.width/2?-1:1);}};
+            prose.append(prev,text,next);
+            preview.prose=prose;
+        }
+        Object.assign(preview,{frames,pages,index});
+        preview.turn(0);
+    }
+    function updateWaitPreview(ticket,source) {
+        if (!ticket || waiting!==ticket || !landscape() || !source || ticket.liveSource===source) return;
+        const {frames}=presentationPlan.captureCurrent(source,'initial-state','');
+        const pages=pagesFor(frames);
+        if (!pages.length) return;
+        const preview=ticket.preview ??= captureWaitView();
+        if (!ticket.liveSource) preview.text.scrollTop=preview.scroll=0;
+        if (preview.full) {
+            preview.text.textContent=frames.map(f=>f.text).join('\n').replace(/<br\s*\/?\s*>/gi,'\n');
+        } else {
+            setWaitPages(preview,frames,pages,ticket.liveSource ? preview.index : 0);
+        }
+        ticket.liveSource=source;
+        if (ticket.footer && !preview.prose.isConnected) ticket.footer.append(preview.prose);
     }
     function clearWait() {
         if (!waiting) return;
@@ -199,7 +235,23 @@ const stageStory = (() => {
         }
     }
     function endWait(ticket, receipt, options) {
-        if (waiting !== ticket) return;
+        if (waiting !== ticket) {
+            if (receipt && display && book?.source===currentStoryText && currentRecord()?.id===receipt.messageId) {
+                const saved=presentationPlan.current();
+                if (saved.status==='ready' && saved.messageId===receipt.messageId) {
+                    book.saved=saved;
+                    book.plan=saved.plan;
+                    book.pages=pagesFor(saved.plan.frames);
+                    book.index=Math.min(book.index,Math.max(0,book.pages.length-1));
+                }
+                display.media?.sync();
+            }
+            return;
+        }
+        if (ticket.liveSource && (receipt || options?.fromStart)) {
+            const {index,full,text}=ticket.preview;
+            options={index:index ?? 0,full,scroll:text.scrollTop,preparing:!!options?.fromStart};
+        }
         clearWait();
         if (!mediaContext.isCurrent(ticket.context) || !landscape()) return;
         // fromStart：配音合成期正文已生成完，不回上一轮的书，直接从本轮第 1 句开读。
@@ -246,7 +298,7 @@ const stageStory = (() => {
                 reason = restored || index > 0 ? 'restore' : 'enter';
                 const record = currentRecord();
                 const sourceKey = JSON.stringify(['stage', ++bookSequence, mediaContext.workspaceId(), saved?.messageId || (record?.content === currentStoryText ? record.id : null), plan?.sourceHash, plan?.planHash]);
-                book = {saved: fromStart ? null : saved, context:mediaContext.capture(), source:currentStoryText, mode:GameMode, plan, pages, index, sourceKey, full:!pages.length || !hasFrames(), history:0, scroll:0};
+                book = {saved: fromStart || options?.preparing ? null : saved, context:mediaContext.capture(), source:currentStoryText, mode:GameMode, plan, pages, index, sourceKey, full:!pages.length || (options?.full ?? !hasFrames()), history:0, scroll:options?.scroll ?? 0};
             }
             const a = area(), stage = id('main-viewport');
             const skin = presentationAdapter.skinFor(GameMode);
@@ -387,9 +439,10 @@ const stageStory = (() => {
     function beforeDisplay() {
         if (book && (book.mode!==GameMode || book.source!==currentStoryText)) {
             // 配音合成期入库稿与流式预览常有出入：保住句子序号，别在配音完成时把读者弹回第 1 句。
-            const keep = book.mode===GameMode && mediaContext.isBusy() && !readingBusy() ? book.index : null;
+            const keep = book.mode===GameMode && mediaContext.isBusy() && !readingBusy()
+                ? {index:book.index,full:isStoryExpanded,scroll:wrapper().scrollTop} : undefined;
             reset();
-            return open(keep === null ? undefined : {index: keep});
+            return open(keep);
         }
         return !book && open();
     }
@@ -407,5 +460,5 @@ const stageStory = (() => {
         if (book && book.pages[book.index]) draw('refresh');
         return true;
     }
-    return Object.freeze({pagesFor,open,reset,sync,fitWait,captureWaitView,sceneChanged,beginWait,endWait,isWaiting:()=>!!waiting,beforeDisplay,step,toggleFull,showEvent,toggleInput,openInput,sightsee,background,operation,refreshSkin,sentence:()=>display?book.index:null, reading:()=>!!display, engaged:()=>!!book});
+    return Object.freeze({pagesFor,open,reset,sync,fitWait,captureWaitView,sceneChanged,beginWait,updateWaitPreview,endWait,isWaiting:()=>!!waiting,beforeDisplay,step,toggleFull,showEvent,toggleInput,openInput,sightsee,background,operation,refreshSkin,sentence:()=>display?book.index:null, reading:()=>!!display, engaged:()=>!!book});
 })();
