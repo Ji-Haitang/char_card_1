@@ -44,7 +44,7 @@
     const defaultTuning = () => ({ bloom: 1, shaft: 0.85, saturation: 1.4, contrast: 1.4, gamma: 0.88, warmth: 0.38, vignette: 0.85 });
     // Native Capacitor app (APK → phone) defaults renderScale to 2.0; plain web defaults to 1.25.
     const nativeMobile = () => !!(typeof window !== 'undefined' && window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
-    const defaultPreferences = () => ({ enabled: false, quality: 'balanced', renderScale: (nativeMobile() ? 2 : 1.25), msaa: 2, shadows: true, atmosphere: true, skyEffects: true, skyBlend: false, skyAnalytic: true, tuning: defaultTuning() });
+    const defaultPreferences = () => ({ enabled: true, quality: 'balanced', renderScale: (nativeMobile() ? 2 : 1.25), msaa: 2, shadows: true, atmosphere: true, skyEffects: true, skyBlend: false, skyAnalytic: true, tuning: defaultTuning() });
     const displayed = new Map(), busy = new Set(), errors = [];
     const counters = { notifications: 0, applied: 0, rejectedIntents: 0, mounts: 0, destroys: 0 };
     const clone = value => JSON.parse(JSON.stringify(value));
@@ -786,7 +786,7 @@
         try {
             const stored = JSON.parse(localStorage.getItem(key) || 'null');
             if (stored) {
-                preferences.enabled = stored.enabled === true;
+                if (typeof stored.enabled === 'boolean') preferences.enabled = stored.enabled;
                 if (stored.schema === PREF_SCHEMA && ['low', 'balanced'].includes(stored.quality)) preferences.quality = stored.quality;
                 if ([1, 1.25, 1.5, 2].includes(stored.renderScale)) preferences.renderScale = stored.renderScale;
                 if ([2, 4].includes(stored.msaa)) preferences.msaa = stored.msaa;

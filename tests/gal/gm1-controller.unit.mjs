@@ -47,7 +47,7 @@ test('GM1 first frame renders synchronously with existing side effects and no GM
   assert.equal(box.layers()[0].dataset.galMode, '1');
   assert.equal(box.get('enamor'), 1);
   assert.equal(box.get('window.__lastValidSlgIndex'), 0);
-  assert.equal(box.get('window.__lastValidNpcEmotionUrl'), 'img/表情差分和CG/雨烛/表情差分/发情.webp');
+  assert.equal(box.get('window.__lastValidNpcEmotionUrl'), 'img/表情差分和CG/天山派人设新差分/雨烛/发情.webp');
   assert.equal(box.pres().isPlaying(), false);
   assert.equal(box.dom.body.classList.contains('gal-presenting'), false);
   assert.deepEqual(box.bridgeCalls, { busy: [], curtain: [] });

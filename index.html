@@ -114,6 +114,10 @@
     <link rel="stylesheet" href="module/scrollbar-skin.css?v=1">
     <link rel="stylesheet" href="module/game-styles-rouge.css?v=20261212-corner-uniform">
     <link rel="stylesheet" href="module/npc-selection.css?v=20261203-proportional-type">
+    <link rel="stylesheet" href="module/pixel-landscape.css?v=20261216-silver">
+    <link rel="stylesheet" href="module/pixel-icons.css?v=20261216-sect">
+    <link rel="stylesheet" href="module/pixel-dialogs.css?v=20261216-sect">
+    <script defer src="module/pixel-landscape.js?v=20261216-sect"></script>
     <script src="module/ui-theme-bridge.js?v=20261203" defer></script>
     <script src="module/panel-viewport.js?v=20261203" defer></script>
     <script src="module/inventory-panel.js?v=20261203" defer></script>
@@ -537,9 +541,9 @@
                             <div class="gs-switch-row">
                                 <span class="gs-switch-label">界面风格</span>
                                 <label class="gs-toggle-wrap">
-                                    <select id="gs-ui-style-select" class="gs-style-select" onchange="gsOnUIStyle(this)" aria-label="界面风格"><option value="0">古风</option><option value="1">扁平</option><option value="2">像素</option></select>
+                                    <select id="gs-ui-style-select" class="gs-style-select" onchange="gsOnUIStyle(this)" aria-label="界面风格"><option value="0">古风</option><option value="1">扁平</option><option value="2" selected>像素</option></select>
                                     <span class="gs-toggle-track"><span class="gs-toggle-thumb"></span></span>
-                                    <span class="gs-toggle-hint" id="gs-ui-hint">古风</span>
+                                    <span class="gs-toggle-hint" id="gs-ui-hint">像素</span>
                                 </label>
                             </div>
                             <div class="gs-switch-row">
@@ -621,8 +625,8 @@
                                 <span class="gs-switch-label">演出立绘风格</span>
                                 <select id="gs-gal-portrait-style" class="gs-select" onchange="gsOnGalPortraitStyle(this)">
                                     <option value="pixel">像素</option>
-                                    <option value="normal" selected>经典立绘</option>
-                                    <option value="modern">全新立绘</option>
+                                    <option value="normal">经典立绘</option>
+                                    <option value="modern" selected>全新立绘</option>
                                 </select>
                             </div>
                             <div class="gs-switch-row">
@@ -636,9 +640,9 @@
                             <div class="gs-switch-row">
                                 <span class="gs-switch-label">启用3D场景</span>
                                 <label class="gs-toggle-wrap">
-                                    <input type="checkbox" id="gs-scene3d-enable" onchange="gsOnScene3dEnable(this)">
+                                    <input type="checkbox" id="gs-scene3d-enable" checked onchange="gsOnScene3dEnable(this)">
                                     <span class="gs-toggle-track"><span class="gs-toggle-thumb"></span></span>
-                                    <span class="gs-toggle-hint" id="gs-scene3d-enable-hint">关</span>
+                                    <span class="gs-toggle-hint" id="gs-scene3d-enable-hint">开</span>
                                 </label>
                             </div>
                             <div class="gs-collapsible" id="gs-scene3d-detail">
@@ -1272,15 +1276,15 @@
         });
     </script> -->
     <script>window.USE_CDN = false;</script>
-    <script src="module/game-config.js"></script>
+    <script src="module/game-config.js?v=20261216-defaults"></script>
     <script src="module/item-list.js"></script>
     <script src="module/skill-list.js"></script>
     <script src="module/game-utils.js"></script>
-    <script src="module/game-state.js"></script>
+    <script src="module/game-state.js?v=20261216-defaults"></script>
     <!-- 舞台素材规则（场景图/立绘/CG/地点匾）唯一来源：galPresentation.renderLayers 与横屏阅卷共用 -->
     <script src="module/gal-scene-resources.js?v=20261215-portraits"></script>
     <!-- 演出立绘风格（与「启用3D场景」解耦的独立显示偏好）：须先于 game-ui.js / presentation-adapter.js -->
-    <script src="module/gal-portrait-style.js?v=20261215-portraits"></script>
+    <script src="module/gal-portrait-style.js?v=20261216-defaults"></script>
     <!-- 演出动效强度（关/标准/强）：须先于 gal-portrait-effects.js -->
     <script src="module/gal-portrait-motion.js?v=20261213-gal-motion"></script>
     <script src="module/gal-portrait-marks.js?v=20261216-rays"></script>
@@ -1333,7 +1337,7 @@
     <script src="ui/config-modal.js?v=ai-speech-settings-1201"></script>
     <script src="ui/prompt-manager-modal.js"></script>
     <script src="module/bgm-manager.js"></script>
-    <script src="module/scene3d-bridge.js?v=portrait-motion-20261210"></script>
+    <script src="module/scene3d-bridge.js?v=20261216-defaults"></script>
     <script src="module/media-context.js?v=stage-story-p4"></script>
     <script src="module/illustration-http.js?v=stage-unify-20261118c"></script>
     <script src="module/speech/msgpack.js?v=stage-unify-20261118c"></script>
@@ -4832,7 +4836,7 @@ function buildSaveName() {
         // 同步后台变量 → 弹窗控件
         function _syncGameSettingsModal() {
             // UI 风格
-            const style = (typeof uiStyle !== 'undefined') ? uiStyle : 0;
+            const style = (typeof uiStyle !== 'undefined') ? uiStyle : 2;
             const uiSelect = document.getElementById('gs-ui-style-select');
             const uiHint   = document.getElementById('gs-ui-hint');
             if (uiSelect) uiSelect.value = String(style === 0 || style === 1 || style === 2 ? style : 0);
@@ -4971,7 +4975,7 @@ function buildSaveName() {
         // 游戏设置弹窗内各控件的事件处理
         function gsOnUIStyle(el) {
             uiStyle = Number(el && el.value);
-            if (![0, 1, 2].includes(uiStyle)) uiStyle = 0;
+            if (![0, 1, 2].includes(uiStyle)) uiStyle = 2;
             applyUIStyle(uiStyle);
             updateUIStyleLabel();
             document.getElementById('gs-ui-hint').textContent = uiStyle === 2 ? '像素' : (uiStyle === 1 ? '扁平' : '古风');
@@ -5304,7 +5308,7 @@ function buildSaveName() {
         // 更新UI风格按钮文案
         function updateUIStyleLabel() {
             const btn = document.getElementById('toggle-ui-btn');
-            const style = (typeof uiStyle !== 'undefined') ? uiStyle : 0;
+            const style = (typeof uiStyle !== 'undefined') ? uiStyle : 2;
             if (btn) btn.textContent = `风格(${style === 2 ? '像素' : (style === 1 ? '扁平' : '古风')})`;
             applyAncientLeadWrap(); // textContent 重写会移除字牌 span，需重新包裹
         }
@@ -5330,7 +5334,7 @@ function buildSaveName() {
 
         // 切换UI风格
         function toggleUIStyle() {
-            uiStyle = (typeof uiStyle !== 'undefined') ? (Number(uiStyle) + 1) % 3 : 0;
+            uiStyle = (typeof uiStyle !== 'undefined') ? (Number(uiStyle) + 1) % 3 : 2;
             applyUIStyle(uiStyle);
             updateUIStyleLabel();
             toggleDropdown('system-dropdown');
@@ -5339,7 +5343,7 @@ function buildSaveName() {
         // 应用UI风格
         function applyUIStyle(style) {
              style = Number(style);
-             if (![0, 1, 2].includes(style)) style = 0;
+             if (![0, 1, 2].includes(style)) style = 2;
              uiStyle = style;
              const themeLink = document.getElementById('theme-css');
             if (themeLink) {
@@ -5938,7 +5942,7 @@ function buildSaveName() {
             // 初始化UI风格
             updateUIStyleLabel();
             if (typeof applyUIStyle === 'function') {
-                applyUIStyle((typeof uiStyle !== 'undefined') ? uiStyle : 0);
+                applyUIStyle((typeof uiStyle !== 'undefined') ? uiStyle : 2);
             }
             // 初始化屏幕方向（竖屏/横屏）
             if (typeof applyLayoutMode === 'function') {

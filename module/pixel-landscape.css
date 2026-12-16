@@ -1,0 +1,164 @@
+/* 雪岭 · 灰墨底，纸白字，旧银丝纹。 */
+body.ui-style-pixel {
+    --rouge-bg:#070708; --rouge-panel:#0c0c0e; --rouge-raised:#19191a;
+    --rouge-text:#ece9df; --rouge-line:#9b968a; --rouge-rule:#444340; --rouge-muted:#aca99f;
+    --rouge-gold:#e3d6b6; --rouge-red:#292621; --rouge-selected:#272621;
+    --px-clouds:none; --px-btn-clouds:none;
+    /* 以雪莲尖瓣为中轴，两侧细茎向外卷。 */
+    --px-lotus:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 24' fill='none' stroke='%23b7ac91' stroke-width='1'%3E%3Cg id='a'%3E%3Cpath d='M0 13Q35 13 49 10C66 6 61 19 54 15C51 13 54 11 56 12M40 13Q50 12 46 16M54 9Q62 8 68 15Q74 21 80 19M62 6Q66 12 73 12L80 19Q68 17 62 6ZM69 3Q76 6 80 17Q72 12 69 3Z'/%3E%3Cpath d='M30 13L36 11L40 13L36 14Z' fill='%23b7ac91'/%3E%3C/g%3E%3Cuse href='%23a' transform='translate(160 0) scale(-1 1)'/%3E%3Cpath d='M80 1Q74 9 80 16Q86 9 80 1ZM80 19L82 21L80 23L78 21Z' fill='%23ece6d4'/%3E%3C/svg%3E");
+}
+body.ui-style-pixel .container {background:var(--rouge-bg)}
+body.ui-style-pixel #main-viewport.viewport {
+    border-color:#474643 !important;
+    box-shadow:none !important;
+    --stage-paper:#08080aea;
+}
+body.ui-style-pixel .story-area {
+    isolation:isolate;
+    border-color:#484641 !important;
+    box-shadow:none !important;
+}
+body.ui-style-pixel.layout-portrait .story-area {
+    background:var(--px-lotus) center 5px / clamp(122px,33%,176px) auto no-repeat,var(--rouge-panel) !important;
+}
+body.ui-style-pixel .story-area > .px-river {
+    pointer-events:none; user-select:none;
+    position:absolute; z-index:-1; bottom:0; right:0;
+    width:auto; height:min(18%, 30vw, 102px); aspect-ratio:3/1;
+    image-rendering:pixelated;
+}
+body.ui-style-pixel.layout-portrait .story-area > .px-covered {visibility:hidden}
+body.ui-style-pixel .story-area .story-text {
+    background:transparent !important;
+    text-shadow:none !important;
+}
+body.ui-style-pixel .story-area > .free-action-container {
+    background:var(--rouge-panel) !important;
+    border-color:transparent !important;box-shadow:0 -1px #4d4941;
+}
+body.ui-style-pixel .story-area :is(.free-action-row,.story-expand-bar) {background:transparent !important;border-color:transparent !important}
+body.ui-style-pixel .story-area .free-action-row .free-action-input {
+    background:#080809 !important;border-color:#55534d !important;
+    border-width:1px !important;box-shadow:none !important;
+    outline-offset:-2px;
+}
+body.ui-style-pixel .story-area .free-action-input::placeholder {color:#aaa69d;opacity:1}
+body.ui-style-pixel.layout-landscape #main-viewport > .story-area.stage-bubble {
+    border-color:#a7a196 transparent transparent !important;
+    box-shadow:0 -6px 20px #0003 !important;
+}
+body.ui-style-pixel #main-viewport .stage-bubble .px-river {
+    height:min(calc(100% - 12px), 11vmin, 96px); width:auto; right:clamp(36px,5vmin,62px); opacity:.72;
+    margin-bottom:6px;
+}
+body.ui-style-pixel #main-viewport .stage-bubble .px-river.px-covered {opacity:.11}
+body.ui-style-pixel #main-viewport .stage-bubble:is(.stage-full,.stage-editing) .px-river {display:none}
+/* 画框单独裁角，保留父元素伸出框外的翻页和菜单区域。 */
+body.ui-style-pixel.layout-landscape #main-viewport > .stage-bubble:not(.stage-full,.stage-editing) {
+    --silk-edge:polygon(0 13px,6px 7px,13px 7px,19px 1px,calc(100% - 19px) 1px,calc(100% - 13px) 7px,calc(100% - 6px) 7px,100% 13px,100% calc(100% - 13px),calc(100% - 6px) calc(100% - 7px),calc(100% - 13px) calc(100% - 7px),calc(100% - 19px) calc(100% - 1px),19px calc(100% - 1px),13px calc(100% - 7px),6px calc(100% - 7px),0 calc(100% - 13px));
+    --silk-inset:clamp(4px,1.4vmin,18px);
+    border-color:transparent !important;
+    background:transparent !important;
+    box-shadow:none !important;
+
+}
+body.ui-style-pixel.stage-reading #main-viewport .stage-bubble:not(.stage-full,.stage-editing)::after,
+body.ui-style-pixel.stage-reading #main-viewport .stage-bubble:not(.stage-full,.stage-editing) .stage-line::before {
+    content:''; position:absolute;pointer-events:none;
+    inset:0 var(--silk-inset) 3px;
+    clip-path:var(--silk-edge);
+    background:linear-gradient(90deg,#080809c9,#09090bb8 27%,#08080987 65%,#080809bc);
+    z-index:-3;
+}
+body.ui-style-pixel.stage-reading #main-viewport .stage-bubble:not(.stage-full,.stage-editing) .stage-line::before {
+    background:#ddd0b1cb;
+    padding:1px;
+    mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+    mask-composite:exclude;
+    z-index:-2;
+}
+body.ui-style-pixel #main-viewport .stage-bubble:not(.stage-full,.stage-editing) .stage-line {
+    padding-inline:clamp(3px,1vmin,12px);
+}
+body.ui-style-pixel #main-viewport .stage-line p {
+    color:var(--rouge-text);text-shadow:0 1px 3px #000,0 0 4px #000 !important;
+    display:flex;flex-direction:column;justify-content:safe center;
+}
+body.ui-style-pixel #main-viewport .stage-line > .stage-speaker {
+    background:var(--px-lotus) center bottom / 88% 8px no-repeat !important;
+    font-size:clamp(15px,3.3vmin,26px) !important;
+    align-self:center !important;
+    border:0 !important;box-shadow:none !important;
+    color:#f3deb2 !important;padding:1px .5em 9px !important;
+}
+body.ui-style-pixel #main-viewport .stage-line > button {
+    color:transparent !important;position:relative;box-shadow:none !important;
+}
+body.ui-style-pixel #main-viewport .stage-line > button::after {
+    content:'' !important;display:block !important;position:absolute;
+    left:50%;top:50%;width:18px;height:24px;transform:translate(-50%,-50%);
+    background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 24'%3E%3Cpath fill='%23eee3c6' d='M2 1Q5 9 16 12Q5 15 2 23L8 12ZM2 9L5 12L2 15L0 12Z'/%3E%3C/svg%3E") center/contain no-repeat !important;
+    pointer-events:none;
+}
+body.ui-style-pixel #main-viewport .stage-line > button:first-child::after {transform:translate(-50%,-50%) scaleX(-1)}
+body.ui-style-pixel #main-viewport .stage-line > button:disabled {opacity:.28 !important}
+body.ui-style-pixel #main-viewport .stage-count {color:var(--rouge-text) !important;border-radius:0;box-shadow:none}
+body.ui-style-pixel #main-viewport .scene-title {
+    color:#fffbee !important;
+    text-shadow:0 2px 3px #000,0 0 8px #000 !important;
+}
+body.ui-style-pixel #main-viewport .scene-title::before {
+    background:#0b0b0ce8 !important;
+    border-radius:0;mask-image:linear-gradient(transparent 0%,black 14% 74%,transparent 100%);
+    clip-path:polygon(12% 0,89% 0,91% 74%,78% 97%,69% 85%,59% 100%,21% 92%,13% 62%);
+}
+body.ui-style-pixel #main-viewport .status-display {
+    background:#0a0a0bea !important;color:var(--rouge-text) !important;
+    border-color:#736f66 !important;box-shadow:none !important;
+}
+body.ui-style-pixel #main-viewport .status-display .date-display {color:var(--rouge-gold) !important}
+body.ui-style-pixel :is(#main-viewport.viewport,.story-area) :is(.scene-btn,.back-btn,.control-btn,.viewport-dock-gear,.viewport-task-btn,.story-expand-btn,.dropdown-item,#stage-tools>button,#stage-book,#stage-op-input,#free-action-send-btn,#regenerate-btn) {
+    background-color:#0a0a0bed !important;
+    border-color:#76746d !important;box-shadow:none !important;
+}
+body.ui-style-pixel :is(#main-viewport.viewport,.story-area) :is(#free-action-send-btn:not(:disabled),button[aria-pressed=true],button[aria-expanded=true]) {
+    color:#fff7df !important;
+    border-color:#c8bda5 !important;
+    background-color:#201f1c !important;
+}
+body.ui-style-pixel #main-viewport .dropdown-menu {background-color:var(--rouge-panel) !important;border-color:var(--rouge-rule) !important}
+/* 阅读工具沿用原命中区域，共用一条墨底。 */
+body.ui-style-pixel.stage-reading #main-viewport > .stage-bubble:not(.stage-full,.stage-editing) #stage-tools::before {
+    background:transparent;
+    box-shadow:none;
+    mask-image:linear-gradient(transparent,#000 11px);
+}
+body.ui-style-pixel.stage-reading #main-viewport > .stage-bubble:not(.stage-full,.stage-editing) #stage-tools :is(#stage-tools>button,.viewport-dock-gear,.viewport-task-btn):not(#stage-operation,#stage-event,:hover,[aria-pressed=true],[aria-expanded=true]) {
+    background-color:transparent !important;
+    border-color:transparent !important;
+}
+body.ui-style-pixel.layout-portrait .story-area .free-action-row .free-action-input {
+    padding-block:3px !important;
+}
+/* 装饰轮廓绘在原热区内部，按钮的 SVG 和弹出菜单继续独立响应。 */
+@layer scene-ink {
+    body.ui-style-pixel #main-viewport {
+        --seal-face:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40' preserveAspectRatio='none'><path d='M1 12L6 7L11 6L14 2H26L29 6L34 7L39 12V28L34 33L29 34L26 38H14L11 34L6 33L1 28Z' fill='%230a0a0b' fill-opacity='.91' stroke='%23cabda0' vector-effect='non-scaling-stroke'/><path fill='none' stroke='%23827b6c' d='M4 18V13L9 9H12M28 9H31L36 13V18M4 22V27L9 31H12M28 31H31L36 27V22'/><path fill='%23e4d4ad' d='M16 4H24L20 6ZM16 36H24L20 34Z'/></svg>");
+        --action-face:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 40' preserveAspectRatio='none'><path d='M1 20L5 14V8L12 2H108L115 8V14L119 20L115 26V32L108 38H12L5 32V26Z' fill='%230b0a0b' fill-opacity='.93' stroke='%23cfbea1' vector-effect='non-scaling-stroke'/><path d='M10 10L15 6H46M74 6H105L110 10M10 30L15 34H46M74 34H105L110 30' fill='none' stroke='%236f695e' vector-effect='non-scaling-stroke'/><path fill='%23d6c5a4' d='M52 2L60 6L68 2ZM52 38L60 34L68 38Z'/></svg>");
+        --return-face:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 84 36' preserveAspectRatio='none'><path d='M1 18L15 2H74L82 9V27L74 34H15Z' fill='%23080809' fill-opacity='.92' stroke='%23d0bf9c' vector-effect='non-scaling-stroke'/><path d='M15 9L8 18L15 27M67 6H73L78 11M67 30H73L78 25' stroke='%23a49a86' fill='none' vector-effect='non-scaling-stroke'/></svg>");
+    }
+    body.ui-style-pixel #main-viewport :is(.scene-actions .scene-btn,.back-btn,#viewport-dock-menu .control-btn) {
+        background:var(--ts-icon,none) left 8% center / clamp(0px,(var(--ts-room,0px) - 13px)*100,min(var(--ts-room,0px),1.25em,21px)) auto no-repeat,
+            var(--action-face) center / 100% 100% no-repeat !important;
+        border-color:transparent !important;box-shadow:none !important;
+        background-origin:border-box !important;
+    }
+    body.ui-style-pixel #main-viewport.viewport .back-btn {background:var(--return-face) center / 100% 100% border-box no-repeat !important}
+    body.ui-style-pixel #main-viewport :is(#viewport-dock-gear,#viewport-task-btn,#stage-tools>button,#stage-op-input,#stage-book) {
+        background:var(--seal-face) center / 100% 100% border-box no-repeat !important;
+        border-color:transparent !important;box-shadow:none !important;
+    }
+    body.ui-style-pixel #main-viewport :is(.scene-actions .scene-btn,.back-btn,#viewport-dock-gear,#viewport-task-btn,#stage-tools>button,#viewport-dock-menu .control-btn):is(:hover,:focus-visible,[aria-pressed=true],[aria-expanded=true]):not(:disabled) {
+        filter:brightness(1.25) drop-shadow(0 0 2px #e2c89e77) !important;
+    }
+}

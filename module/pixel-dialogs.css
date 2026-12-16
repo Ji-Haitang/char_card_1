@@ -1,0 +1,208 @@
+/* 天山夜卷 · 只绘制弹窗表面。尺寸、分栏、滚动和显示状态仍由各面板管理。
+   原像素主题包含 !important 的通用按钮与 hover 规则，以下层只覆盖绘制属性。 */
+@layer pixel-dialogs {
+    body.ui-style-pixel:not([data-responsive-page="start"]) :is(.game-dialog, #game-settings-modal, #inventory-modal, #equipment-modal, .dialog-panel:not(.profile-folio), .cfg-panel) {
+        --pd-gold: #dfd0ad;
+        --pd-jade: #f5edd6;
+        --pd-ink: #0d0d0e;
+        --pd-accent: #b9a681;
+        --pd-text: var(--rouge-text, #f2ebd6);
+        --pd-line: #393735;
+        /* 角上金扣、缠枝回纹与青玉。各图按整数像素绘制，背景不拦截点击。 */
+        --pd-knot: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'><path fill='%23b8aa89' d='M0 0h16v1H3v2H1v13H0zM3 3h9v2H5v7H3zM7 7h3v3H7z'/><path fill='%23f4ebd9' d='M13 3h2v2h-2zM3 13h2v2H3zM1 1h2v2H1z'/></svg>");
+        --pd-knot-se: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'><path fill='%23b8aa89' d='M16 16H0v-1h13v-2h2V0h1zM13 13H4v-2h7V4h2zM9 9H6V6h3z'/><path fill='%23f4ebd9' d='M1 11h2v2H1zM11 1h2v2h-2zM13 13h2v2h-2z'/></svg>");
+        --pd-wings: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 10' shape-rendering='crispEdges'><path fill='%238d8470' d='M0 5h33v1H0zM9 3h8V1h6v1h-5v2H9zM22 7h5v1h-5zM29 3h4v1h-4zM45 5h3v1h-3z'/><path fill='%23b8aa89' d='M37 0h2v2h2v2h2v2h-2v2h-2v2h-2V8h-2V6h-2V4h2V2h2z'/><path fill='%23101010' d='M37 2h2v2h2v2h-2v2h-2V6h-2V4h2z'/><path fill='%23f4ebd9' d='M37 4h2v2h-2z'/></svg>");
+        --pd-cloud: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 12' shape-rendering='crispEdges'><path fill='%23716b60' d='M0 9h30V7h4V5h-4V3h-6v2h4v2h-6V3h2V1h6v2h4v2h2v2h-2v2h14v1H0zM7 7h6V5h6v1h-5v2H7zM34 1h4v2h4v1h-5V2h-3z'/><path fill='%23b8aa89' d='M2 5h2v2H2zM42 6h2v2h-2z'/></svg>");
+        /* 两层雪脊、松影、星点，压低明度，留出正文对比度。 */
+        --pd-ridge: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 42' shape-rendering='crispEdges'><path fill='%23222221' d='M0 36h6v-2h5v-3h4v-3h4v-2h4v-3h3v-3h3v3h3v3h6v2h5v-4h4v-3h4v-4h3v-3h3v-4h3V7h3v4h3v2h2v4h3v3h3v2h3v3h5v-3h4v-3h4v-3h3v-3h3v4h3v3h3v4h3v3h5v3h4v2h6v10H0z'/><path fill='%23343431' d='M42 30v-2h3v-3h4v-3h3v-4h3v-3h3v-4h3V7h2v5h2v4h-3v-2h-2v3h-3v4h-3v-1h-1v4h-4v2h-2v4zM87 22v-2h4v-3h3v-4h2v5h2v3h-3v-2h-2v2h-3v1zM19 29v-2h5v-3h2v-4h3v6h-3v2z'/><path fill='%23191919' d='M3 42v-2h10v-3h6v-2h8v-3h5v-2h6v2h6v2h9v2h7v-3h5v-3h6v-2h5v-2h5v3h4v3h5v2h9v2h14v3h7v3z'/><path fill='%230d0d0e' d='M40 42v-1h16v-2h12v-2h16v-2h8v-3h6v-2h5v-2h8v-2h9v16zM100 31v-5h-4v-1h2v-2h1v-2h-1v-1h2v-4h1v4h2v1h-1v2h1v2h2v1h-4v5zM111 28v-4h-5v-2h2v-2h1v-2h-2v-1h2v-2h1v-2h-1v-1h1v-2h1V7h1v3h1v2h1v1h-1v2h1v2h2v1h-2v2h1v2h2v2h-5v4z'/><path fill='%23797468' d='M12 19h1v1h-1zM35 12h1v1h-1zM76 9h1v1h-1zM88 5h1v1h-1zM51 13h1v1h-1zM103 10h1v1h-1z'/></svg>");
+        color-scheme: dark;
+    }
+
+    /* 面板边框以内的织纹、金线和角扣。 */
+    body.ui-style-pixel:not([data-responsive-page="start"]) :is(.game-dialog > .modal-content, #inventory-modal .inventory-panel-shell, #equipment-modal .equipment-panel-shell, .dialog-panel:not(.profile-folio) .dialog-panel-shell, .cfg-panel) {
+        background: var(--pd-knot) 3px 3px / 16px 16px no-repeat,
+            var(--pd-knot-se) right 3px bottom 3px / 16px 16px no-repeat,
+            radial-gradient(ellipse at 12% 0%, #cabc9408, transparent 52%),
+            var(--pd-ink) !important;
+        border-color: #8e8675 !important;
+        box-shadow: inset 0 0 0 3px #0d0d0e, inset 0 0 0 4px #3a3833, 0 12px 44px #000b !important;
+    }
+    body.ui-style-pixel :is(#inventory-modal, #equipment-modal, .dialog-panel:not(.profile-folio)) :is(.inventory-panel-columns, .dialog-panel-columns) {
+        background: transparent !important;
+    }
+    body.ui-style-pixel :is(#inventory-modal, #equipment-modal, .dialog-panel:not(.profile-folio), .game-dialog, .cfg-panel) :is(.inventory-categories, .inventory-panel-list, .inventory-panel-detail, .equipment-panel-slot, .dialog-tabs, .dialog-list, .dialog-detail, .cheat-section, .difficulty-option, .skill-card, .bounty-card, .cfg-section) {
+        background: #101011 !important;
+        border-color: var(--pd-line) !important;
+        box-shadow: none !important;
+    }
+    body.ui-style-pixel #inventory-modal .inventory-panel-list,
+    body.ui-style-pixel .dialog-panel:not(.profile-folio) .dialog-detail,
+    body.ui-style-pixel #game-settings-modal .gs-tabs {
+        background: var(--pd-ridge) right bottom / min(100%, 360px) auto no-repeat, #101011 !important;
+        image-rendering: pixelated;
+    }
+    body.ui-style-pixel :is(.game-dialog, #inventory-modal, #equipment-modal, .dialog-panel:not(.profile-folio), .cfg-panel) :is(h2,h3,.cfg-title,.cfg-section-title) {
+        color: var(--pd-gold) !important;
+        text-shadow: 0 2px #020b14 !important;
+    }
+    body.ui-style-pixel :is(#inventory-modal, #equipment-modal, .dialog-panel:not(.profile-folio)) header h2 {
+        position: relative;
+    }
+    body.ui-style-pixel :is(#inventory-modal, #equipment-modal, .dialog-panel:not(.profile-folio)) header h2::before,
+    body.ui-style-pixel :is(#inventory-modal, #equipment-modal, .dialog-panel:not(.profile-folio)) header h2::after {
+        content: "";
+        position: absolute;
+        top: 46%;
+        right: calc(100% + 10px);
+        width: clamp(34px, 8vw, 96px);
+        aspect-ratio: 48/10;
+        background: var(--pd-wings) center / contain no-repeat;
+        transform: translateY(-50%);
+        pointer-events: none;
+    }
+    body.ui-style-pixel :is(#inventory-modal, #equipment-modal, .dialog-panel:not(.profile-folio)) header h2::after {
+        left: calc(100% + 10px);
+        right: auto;
+        transform: translateY(-50%) scaleX(-1);
+    }
+    body.ui-style-pixel :is(#inventory-modal, .dialog-panel:not(.profile-folio), .game-dialog, .cfg-panel) :is(#inventory-detail h3, .dialog-detail h3, .game-dialog-header:is(h2,h3), .gs-panel > h3, .cfg-title) {
+        background: linear-gradient(90deg, #a59679,transparent 68%) left bottom / 100% 1px no-repeat !important;
+        border-color: transparent !important;
+    }
+    body.ui-style-pixel #game-settings-modal .gs-panel > h3 {
+        background: var(--pd-wings) right center / 68px 14px no-repeat, linear-gradient(90deg, #827c6e, transparent 80%) left bottom / 100% 1px no-repeat !important;
+    }
+    body.ui-style-pixel #game-settings-modal .gs-subhead {
+        color: var(--pd-gold) !important;
+        background: var(--pd-cloud) right 6px center / 56px 14px no-repeat !important;
+        border-color: transparent !important;
+        box-shadow: none !important;
+    }
+    body.ui-style-pixel :is(.game-dialog, .cfg-panel) :is(.game-dialog-footer,.gs-footer,.cfg-footer) {
+        border-color: #393735 !important;
+        background: transparent !important;
+    }
+
+    /* 分类签、物品行和普通按钮共用一个表面，颜色变量只在按钮自身切换。 */
+    body.ui-style-pixel:not([data-responsive-page="start"]) :is(.game-dialog, #inventory-modal, #equipment-modal, .dialog-panel:not(.profile-folio), .cfg-panel) button {
+        --pd-face: #121213;
+        --pd-edge: #625e54;
+        --pd-label: var(--pd-text);
+        --pd-inlay: transparent;
+        --pd-ornament: none;
+        color: var(--pd-label) !important;
+        background: var(--pd-ornament) right 3px center / 12px 12px no-repeat, var(--pd-face) !important;
+
+        border-color: var(--pd-edge) !important;
+        border-radius: 0 !important;
+        box-shadow: inset 2px 0 var(--pd-inlay) !important;
+        text-shadow: none !important;
+    }
+    body.ui-style-pixel .game-dialog .difficulty-option .option-content strong { color: var(--pd-gold) !important; }
+    body.ui-style-pixel :is(#game-settings-modal,#difficulty-modal) .difficulty-option:has(input:checked) {
+        background: #1b1916 !important;
+        border-color: #8f8573 !important;
+        box-shadow: inset 2px 0 var(--pd-gold) !important;
+    }
+    body.ui-style-pixel .game-dialog .difficulty-option input:checked + .option-content strong { color: var(--pd-jade) !important; }
+    body.ui-style-pixel :is(.game-dialog,.cfg-panel,#inventory-modal,#equipment-modal,.dialog-panel:not(.profile-folio)) :is(.modal-btn:not(.cancel),.confirm-btn,.cfg-btn-green,.cfg-btn-blue,#inventory-actions button,.dialog-detail-actions button) {
+        --pd-face: #1a1815;
+        --pd-edge: var(--pd-accent);
+        --pd-label: #fff0cd;
+    }
+    body.ui-style-pixel :is(.game-dialog,.cfg-panel,#inventory-modal,#equipment-modal,.dialog-panel:not(.profile-folio)) :is(.inventory-panel-item,.dialog-item) {
+        --pd-face: transparent;
+        --pd-edge: #302f2d;
+    }
+    body.ui-style-pixel :is(.game-dialog,.cfg-panel,#inventory-modal,#equipment-modal,.dialog-panel:not(.profile-folio)) :is(button[aria-pressed="true"], .gs-tab.active, .pl-tab.active, .skill-filter-btn.active) {
+        --pd-face: #24221d;
+        --pd-edge: #8c826e;
+        --pd-inlay: var(--pd-jade);
+        --pd-label: #fff7de;
+    }
+    body.ui-style-pixel :is(.game-dialog,#inventory-modal,.dialog-panel:not(.profile-folio)) :is(.gs-tab.active,.pl-tab.active,.inventory-categories button[aria-pressed="true"],.dialog-tabs button[aria-pressed="true"]) {
+        --pd-face: #ffffff08;
+        --pd-edge: transparent;
+        --pd-inlay: var(--pd-gold);
+        --pd-label: #fff7df;
+    }
+    body.ui-style-pixel :is(.game-dialog,#inventory-modal,.dialog-panel:not(.profile-folio)) button:focus-visible {
+        outline: 2px solid var(--pd-gold) !important;
+        outline-offset: -3px !important;
+    }
+    @media (hover:hover) {
+        body.ui-style-pixel :is(.game-dialog,#inventory-modal,#equipment-modal,.dialog-panel:not(.profile-folio),.cfg-panel) button:hover:not(:disabled) {
+            --pd-label: #fff4ca;
+            --pd-edge: var(--pd-gold);
+            box-shadow: inset 2px 0 #b5a483 !important;
+        }
+    }
+    body.ui-style-pixel :is(.game-dialog,#inventory-modal,#equipment-modal,.dialog-panel:not(.profile-folio),.cfg-panel) button:active:not(:disabled) {
+        box-shadow: inset 0 0 0 1px #dfd0ad !important;
+    }
+    body.ui-style-pixel :is(.game-dialog,#inventory-modal,#equipment-modal,.dialog-panel:not(.profile-folio),.cfg-panel) :is(button:disabled,button.disabled) {
+        background: #111 !important;
+        color: #89867f !important;
+        border-color: #373531 !important;
+        box-shadow: none !important;
+    }
+    body.ui-style-pixel #inventory-modal :is(.inventory-panel-quantity,.inventory-panel-stats p:first-child) { color: var(--pd-jade) !important; }
+    body.ui-style-pixel #inventory-modal .inventory-panel-stats { border-color: var(--pd-line) !important; }
+    body.ui-style-pixel #inventory-modal .inventory-panel-description { color: #d3cec4 !important; }
+
+    body.ui-style-pixel #game-settings-modal .gs-tabs .gs-tab:not(.active):not(:hover) { --pd-face: transparent; --pd-edge: transparent; --pd-label: #b5b2a9; }
+    /* 机括：关为银灰，开为玉色，保留现有滑块位移、点击区及数值范围。 */
+    body.ui-style-pixel #game-settings-modal :is(.gs-switch-row,.gs-tabs) { border-color: #343330 !important; }
+    body.ui-style-pixel :is(.game-dialog,.cfg-panel) :is(input:not([type="checkbox"],[type="radio"],[type="range"]),select,textarea) {
+        color: #eeeae3 !important;
+        background: #0a0a0a !important;
+        border-color: #5a554d !important;
+        box-shadow: none !important;
+        caret-color: var(--pd-jade);
+    }
+    body.ui-style-pixel #game-settings-modal .gs-toggle-track {
+        border-color: #625f59 !important;
+        background: linear-gradient(#89867f,#89867f) right 6px center / 7px 1px no-repeat, #111 !important;
+        box-shadow: none !important;
+    }
+    body.ui-style-pixel #game-settings-modal .gs-toggle-thumb {
+        --pd-stone: #908b81;
+        background: var(--pd-stone) !important;
+        box-shadow: none !important; clip-path: polygon(50% 0,100% 50%,50% 100%,0% 50%);
+    }
+    body.ui-style-pixel #game-settings-modal input:checked + .gs-toggle-track {
+        background: linear-gradient(#dfd0ad,#dfd0ad) 8px center / 1px 8px no-repeat, #26231d !important;
+        border-color: #a29a87 !important;
+    }
+    body.ui-style-pixel #game-settings-modal input:checked + .gs-toggle-track .gs-toggle-thumb { --pd-stone: var(--pd-jade); }
+    body.ui-style-pixel #game-settings-modal :is(input:checked ~ .gs-toggle-hint,.gs-font-row span:last-child,.gs-style-select ~ .gs-toggle-hint) { color: var(--pd-jade) !important; }
+    body.ui-style-pixel #game-settings-modal .gs-range::-webkit-slider-runnable-track {
+        background: linear-gradient(#767064,#767064) center / 100% 1px no-repeat !important;
+        border-color: transparent !important;
+    }
+    body.ui-style-pixel #game-settings-modal .gs-range::-webkit-slider-thumb {
+        background: var(--pd-gold) !important;
+        border-color: transparent !important;
+        border-radius: 0 !important;
+        box-shadow: none !important; clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
+    }
+    @media (orientation:landscape) and (min-width:880px) and (min-height:520px) {
+        body.ui-style-pixel #game-settings-modal .gs-tabs {
+            background: var(--pd-ridge) center bottom 12px / 100% auto no-repeat !important;
+
+        }
+        body.ui-style-pixel #game-settings-modal .gs-tab.active {
+            --pd-ornament: var(--pd-wings);
+            background-position: right 7px center, center !important;
+            background-size: 35px 9px, 100% 100% !important;
+        }
+    }
+    @media (orientation:portrait), (max-width:600px) {
+        body.ui-style-pixel #game-settings-modal .gs-tabs { background: transparent !important; }
+        body.ui-style-pixel #game-settings-modal .gs-subhead { background-size: 48px 12px !important; }
+    }
+    @media (max-width:480px) {
+        body.ui-style-pixel :is(#equipment-modal,.dialog-panel:not(.profile-folio)) header h2::before,
+        body.ui-style-pixel :is(#equipment-modal,.dialog-panel:not(.profile-folio)) header h2::after { content: none; }
+    }
+}

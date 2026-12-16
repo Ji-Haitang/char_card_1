@@ -1,4 +1,4 @@
-// 演出立绘风格设置：默认经典立绘、下山时像素切换为全新立绘、写入后通知监听者。
+// 演出立绘风格设置：默认全新立绘、下山时像素切换为全新立绘、写入后通知监听者。
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
@@ -16,12 +16,12 @@ function load(storage) {
   return box.galPortraitStyle;
 }
 
-test('默认正常比例：未设置或写入非法值都回落 normal', () => {
+test('未设置或写入非法值都回落全新立绘', () => {
   const style = load(memoryStorage());
-  assert.equal(style.read(), 'normal');
-  assert.equal(style.resolve(0), 'normal');
-  assert.equal(style.write('weird'), 'normal');
-  assert.equal(style.read(), 'normal');
+  assert.equal(style.read(), 'modern');
+  assert.equal(style.resolve(0), 'modern');
+  assert.equal(style.write('weird'), 'modern');
+  assert.equal(style.read(), 'modern');
 });
 
 test('写入像素后 GM0 走像素、GM1 走全新立绘，并落盘与通知监听者', () => {
@@ -41,7 +41,7 @@ test('写入像素后 GM0 走像素、GM1 走全新立绘，并落盘与通知�
 
 test('localStorage 不可用时退回会话内取值，不抛错', () => {
   const style = load(null);
-  assert.equal(style.read(), 'normal');
+  assert.equal(style.read(), 'modern');
   assert.equal(style.write('pixel'), 'pixel');
   assert.equal(style.resolve(0), 'pixel');
   assert.equal(style.write('normal'), 'normal');

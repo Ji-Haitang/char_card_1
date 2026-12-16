@@ -1,0 +1,101 @@
+﻿/* 各玩法只共享材质，控件定位与图层仍由各个页面管理。 */
+@layer ink-activities {
+    body.ui-style-pixel[data-responsive-page] {
+        --mini-panel:#101012 !important; --mini-line:#696458 !important;
+        --mini-paper:#eeeade !important; --mini-gold:#e0ceaa !important;
+        --mini-muted:#b9b3a6 !important; --mini-selected:#27241f !important;
+        --mini-danger:#372520 !important;
+        --ink-frame:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 110 40' preserveAspectRatio='none'><path d='M1 9H5L13 1H97L105 9H109V31H105L97 39H13L5 31H1Z' stroke='%23b3a58a' fill='%23131315' vector-effect='non-scaling-stroke'/><path d='M7 13L15 5H35M75 35H95L103 27' stroke='%23666154' fill='none' vector-effect='non-scaling-stroke'/><path fill='%23d7c79e' d='M3 20L6 17L9 20L6 23ZM101 20L104 17L107 20L104 23Z'/></svg>");
+        --grain:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 28' fill='none' stroke='%23c6bb9e'><g id='l'><path d='M1 17H56Q79 17 90 24Q75 21 67 9Q82 11 90 24Q77 11 80 4Q88 10 90 24M22 17L42 11L37 17M47 17Q57 13 61 8Q65 14 59 17'/><path d='M18 17L24 15L30 17L24 19Z' fill='%23e6d9ba'/></g><use href='%23l' transform='translate(180 0) scale(-1 1)'/><path fill='%23f4dfb4' d='M90 1Q84 12 90 20Q96 12 90 1Z'/></svg>");
+    }
+    body.ui-style-pixel :is(button:not(.start-alchemy-btn),.command-btn) {
+        background:var(--ink-frame) center/100% 100% border-box no-repeat !important;
+        color:var(--mini-paper) !important;box-shadow:none !important;
+        border-color:transparent !important;border-radius:0 !important;text-shadow:none !important;
+    }
+    body.ui-style-pixel :is(button:not(.start-alchemy-btn),.command-btn):is(:hover,:focus-visible,.selected):not(.disabled,:disabled) {
+        color:#ffebbe !important;filter:brightness(1.32) !important;
+    }
+    body.ui-style-pixel :is(.exit-dialog,.shop,.event-popup,.shop .card,.batch-dropdown,#popup .popover,.modal,.event-modal,.herb-item,.inventory-item,.shop-item,.total-herbs,.log-dropdown,.modal-content,.item-modal-content,.bankruptcy-dialog,.item-row) {
+        background:#111113 !important;border-color:#797162 !important;
+        box-shadow:inset 0 0 0 3px #0d0d0e,inset 0 0 0 4px #36332e !important;
+    }
+    body.ui-style-pixel :is(.shop .card,.herb-item,.inventory-item,.shop-item,.item-row) {
+        background:#0d0d0e !important;border-color:#444039 !important;box-shadow:none !important;
+    }
+    body.ui-style-pixel :is(.herb-item,.shop-item,.item-row):is(:focus-within,.selected) {border-color:#dbc596 !important;background:#201d19 !important}
+    /* 菜畦、作物和进度填充沿用原图。 */
+    body.ui-style-pixel[data-responsive-page=farm] :is(.shop-header,header) {
+        background:var(--grain) center / min(30%,180px) auto no-repeat,#0b0b0de8 !important;
+        border-color:#847960 !important;
+    }
+    body.ui-style-pixel[data-responsive-page=farm] .shop .card button {white-space:nowrap;padding-inline:3px !important;font-size:clamp(12px,3vw,16px) !important}
+    body.ui-style-pixel[data-responsive-page=farm] .shop .card {padding-block:14px !important}
+    @media(max-width:580px){body.ui-style-pixel[data-responsive-page=farm] header {background-image:none !important}}
+    /* 战斗：窄屏回合牌悬在两边状态条下方。 */
+    body.ui-style-pixel[data-responsive-page=battle] :is(.player-status-area,.enemy-status-area,.turn-indicator) {
+        background:#0d0d10eb !important; border-color:#c4b89e !important;box-shadow:inset 0 0 0 3px #0b0b0c,inset 0 0 0 4px #544e43 !important;
+    }
+    body.ui-style-pixel[data-responsive-page=battle] .health-fill {background:#aa5045 !important}
+    body.ui-style-pixel[data-responsive-page=battle] .health-text {text-shadow:0 1px 2px #170708 !important}
+    body.ui-style-pixel[data-responsive-page=battle] .command-btn {
+        background:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 84' preserveAspectRatio='none'><path stroke='%23c6b699' fill='%230d0d10' fill-opacity='.92' vector-effect='non-scaling-stroke' d='M1 9L10 1H30L39 9V73L32 78H27L20 83L13 78H8L1 73Z'/><path d='M6 26H34M13 73L20 76L27 73' stroke='%238f856e' fill='none'/></svg>") center/100% 100% border-box no-repeat !important;
+    }
+    body.ui-style-pixel[data-responsive-page=battle] .command-btn .key-hint {background:transparent !important;color:#e0cda8 !important}
+    body.ui-style-pixel[data-responsive-page=battle] .escape-btn .btn-name {color:#efaf96 !important}
+    @media(max-width:580px) {body.ui-style-pixel[data-responsive-page=battle] .turn-indicator {top:68px !important}}
+    /* 牌桌的明暗对比留给手牌。 */
+    body.ui-style-pixel[data-responsive-page=blackjack] .game-area {
+        background:#0c0c0e !important;box-shadow:none !important;border-color:#766b58 !important;
+    }
+    body.ui-style-pixel[data-responsive-page=blackjack] :is(.dealer-section,.player-section,.money-info) {
+        background:#121315 !important;box-shadow:none !important;border-color:#423f38 !important;
+    }
+    body.ui-style-pixel[data-responsive-page=blackjack] #result {background:transparent !important;box-shadow:none !important;border-color:transparent !important}
+    body.ui-style-pixel[data-responsive-page=blackjack] h3 {
+        background:var(--grain) center bottom/128px 16px no-repeat !important;padding-bottom:15px !important;
+        color:var(--mini-paper) !important;letter-spacing:.12em;
+    }
+    @media (orientation:landscape) {
+        body.ui-style-pixel[data-responsive-page=blackjack] .game-area {
+            display:grid !important;grid-template-columns:repeat(2,minmax(0,1fr));align-content:center;gap:8px;padding:9px !important;
+        }
+        body.ui-style-pixel[data-responsive-page=blackjack] :is(.money-info,.buttons,#result) {grid-column:1/-1;margin:0 !important}
+        body.ui-style-pixel[data-responsive-page=blackjack] .money-info {margin:0 0 0 50px !important;display:flex !important;align-items:center;justify-content:center;gap:14px;padding:4px !important}
+        body.ui-style-pixel[data-responsive-page=blackjack] .exit-btn {position:absolute !important;top:12px !important;left:10px !important;display:grid !important;place-content:center;padding:0 !important;line-height:1 !important}
+        body.ui-style-pixel[data-responsive-page=blackjack] :is(.bet-section,.money-display,.player-section,.dealer-section,.score,h3) {margin:0 !important}
+        body.ui-style-pixel[data-responsive-page=blackjack] :is(.player-section,.dealer-section) {padding:6px !important}
+    }
+    /* 丹炉保持原图镂空，火焰和温度位于图后。孔心距下沿 266/956。 */
+    body.ui-style-pixel[data-responsive-page=alchemy] .game-container {
+        background:#0c0c0e !important;box-shadow:none !important;border-color:#706550 !important;
+    }
+    body.ui-style-pixel[data-responsive-page=alchemy] .game-container::before,
+    body.ui-style-pixel[data-responsive-page=alchemy] .game-container::after,
+    body.ui-style-pixel .furnace-image:empty::after {content:none !important}
+    body.ui-style-pixel .furnace-container {container-type:size}
+    body.ui-style-pixel .furnace-fire-wrapper {
+        bottom:min(25.04cqw,27.82cqh) !important;transform:translate(-50%,50%) !important;
+        width:min(31cqw,34cqh) !important;
+    }
+    body.ui-style-pixel .temp-display {font-size:min(8cqw,8.8cqh) !important}
+    body.ui-style-pixel #start-alchemy-btn {animation:none !important;box-shadow:inset 0 0 0 1px #dcc899,inset 0 0 0 4px #14332e !important}
+    @media(max-aspect-ratio:5/3),(min-aspect-ratio:19/10){
+        body.ui-style-pixel #start-alchemy-btn {
+            bottom:min(25.04cqw,27.82cqh) !important;width:max(40px,min(21cqw,23.33cqh)) !important;
+            min-height:0 !important;min-width:0 !important;padding:0 !important;
+            font-size:clamp(12px,min(6.3cqw,7cqh),32px) !important; transform:translate(-50%,50%) !important;
+        }
+    }
+    body.ui-style-pixel[data-responsive-page=alchemy] .game-container {
+        background:var(--grain) center 10px / min(38%,226px) auto no-repeat,#0c0c0e !important;
+    }
+    body.ui-style-pixel .info-display {
+        background:transparent !important;border-color:#645d50 transparent !important;box-shadow:none !important;
+    }
+    body.ui-style-pixel .info-label {font-size:clamp(11px,1.3vw,16px) !important}
+    body.ui-style-pixel .gauge-track {border-color:#766e60 !important;background:repeating-linear-gradient(#393632 0 1px,transparent 1px 10%) !important}
+    body.ui-style-pixel .fill-quality {background:#84b7a7 !important}
+    body.ui-style-pixel[data-responsive-page=alchemy] .control-btn:disabled {opacity:.62 !important}
+    body.ui-style-pixel[data-responsive-page=alchemy] .modal-title {background:var(--grain) bottom center / 130px 16px no-repeat;padding-bottom:18px !important}
+}

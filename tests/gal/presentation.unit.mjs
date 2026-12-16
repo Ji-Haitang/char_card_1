@@ -15,6 +15,7 @@ const imgOf = layer => layer.querySelector('img');
 
 test('single NPC frame → one .slg-emotion-layer without cast class; scene/emotion URLs match legacy _appendSlgLayers', () => {
   const box = loadPresentation({ GameMode: 1, companionNPC: companions, mapLocation: '龟兹' });
+  box.run('galPortraitStyle.write("normal")');
   const [frame] = box.run('parseSlgMainText')('甲。|雨烛|沙漠|微笑|none');
   render(box, frame, gm1Opts);
   assert.equal(box.layers().length, 1);
@@ -44,7 +45,7 @@ test('dual cast → .slg-cast-left then .slg-cast-right in cast order; focus (fi
   assert.ok(emo[1].classList.contains('slg-cast-right') && !emo[1].classList.contains('slg-cast-left'));
   assert.equal(imgOf(emo[0]).alt, '安慕-发情');
   assert.equal(imgOf(emo[1]).alt, '雨烛-微笑');
-  assert.equal(box.get('window.__lastValidNpcEmotionUrl'), 'img/表情差分和CG/安慕/表情差分/发情.webp');
+  assert.equal(box.get('window.__lastValidNpcEmotionUrl'), 'img/表情差分和CG/天山派人设新差分/安慕/发情.webp');
   const cg = box.dom.viewport.querySelector('.slg-cg-layer');
   assert.ok(cg); assert.equal(imgOf(cg).src, 'img/表情差分和CG/安慕/色图/露胸3.webp');
   assert.equal(box.get('window.__lastValidCgUrl'), 'img/表情差分和CG/安慕/色图/露胸3.webp');
@@ -96,6 +97,7 @@ test('GM1 scene URL: legacySceneOptions → img/location/{name}_{昼}; none scen
 
 test('legacy fixture frames render identically via cast mirror (npc/emotion) — Phase 0 parity', async () => {
   const box = loadPresentation({ GameMode: 1, companionNPC: companions, cgContentEnabled: true, randIdx: 1 });
+  box.run('galPortraitStyle.write("normal")');
   const frames = box.run('parseSlgMainText')(await readFixture('legacy-gm1.txt'));
   for (const frame of frames) {
     box.run('galPresentation.clearLayers(document.getElementById("main-viewport"))');
@@ -169,18 +171,18 @@ test('GM0 state machine smoke (Phase 3 acceptance): goto idempotent, exit clears
   assert.equal(box.dom.body.classList.contains('gal-presenting'), false);
 });
 
-test('演出素材风格与 3D 开关解耦：默认正常比例（2D 场景 + 表情差分目录）；选像素后走 3D.ver + 像素目录 + gal-pixel；像素下山使用全新立绘', () => {
+test('演出素材风格与 3D 开关解耦：默认全新立绘（2D 场景）；选像素后走 3D.ver + 像素目录 + gal-pixel；像素下山使用全新立绘', () => {
   const box = loadPresentation({ GameMode: 0, seasonStatus: 'autumn', dayNightStatus: 'night' });
   const diag = (enabled, visible) => ({ preferences: { enabled }, snapshot: { visible } });
   const url = (scene) => box.run('galPresentation.sceneUrlFor')({ scene }, 0);
   const [frame] = box.run('parseSlgMainText')('甲。|丹房|21:00|施延年:微笑|none');
-  // 3D 启用且可见也不再影响演出层：默认恒 normal
+  // 3D 启用且可见也不再影响演出层：默认 modern
   box.sandbox.GameSceneBridge.getDiagnostics = () => diag(true, true);
   assert.equal(url('丹房'), 'img/location/丹房_夜.webp');
   render(box, frame, gm0Opts);
   assert.ok(!box.layers()[0].classList.contains('gal-pixel'), '默认不加 gal-pixel');
   assert.equal(imgOf(box.dom.viewport.querySelector('.slg-scene-layer')).src, 'img/location/丹房_夜.webp');
-  assert.equal(imgOf(box.emotionLayers()[0]).src, 'img/表情差分和CG/施延年/表情差分/微笑.webp');
+  assert.equal(imgOf(box.emotionLayers()[0]).src, 'img/表情差分和CG/天山派人设新差分/施延年/微笑.webp');
   // 选像素立绘 → 3D.ver 场景 + 像素目录 + gal-pixel（与 3D 是否启用/可见无关）
   box.sandbox.GameSceneBridge.getDiagnostics = () => diag(false, false);
   box.run('galPortraitStyle.write("pixel")');
@@ -209,7 +211,7 @@ test('演出中切换立绘风格：refreshSkin 原地换素材，不退出演�
   box.setFrames('甲。|丹房|21:00|施延年:微笑|none');
   await box.pres().enter({ source: 'page', pageIndex: 0, curtain: false });
   const root = box.layers()[0];
-  assert.equal(imgOf(box.emotionLayers()[0]).src, 'img/表情差分和CG/施延年/表情差分/微笑.webp');
+  assert.equal(imgOf(box.emotionLayers()[0]).src, 'img/表情差分和CG/天山派人设新差分/施延年/微笑.webp');
   const curtains = box.bridgeCalls.curtain.length;
   box.run('galPortraitStyle.write("pixel")');
   assert.equal(box.pres().refreshSkin(), true);
@@ -267,7 +269,7 @@ test('GM1 直渲染翻页同样保持双人站位（焦点/CG 仍认 cast[0]）'
   assert.ok(emo[0].classList.contains('slg-cast-left') && emo[1].classList.contains('slg-cast-right'));
   // 焦点仍是 cast[0]（雨烛）→ CG 与 __lastValidNpcEmotionUrl 按雨烛取
   assert.equal(imgOf(box.dom.viewport.querySelector('.slg-cg-layer')).src, 'img/表情差分和CG/雨烛/色图/露胸2.webp');
-  assert.equal(box.get('window.__lastValidNpcEmotionUrl'), 'img/表情差分和CG/雨烛/表情差分/发情.webp');
+  assert.equal(box.get('window.__lastValidNpcEmotionUrl'), 'img/表情差分和CG/天山派人设新差分/雨烛/发情.webp');
 });
 
 test('逐页昼夜：本帧 time → 逆序最近前序帧 time → 全局 dayNightStatus（GM0/GM1 同口径）', () => {

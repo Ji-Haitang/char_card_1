@@ -1,0 +1,124 @@
+﻿/* 独立开局。只裁装饰层，保留菜单、选项与键盘焦点的完整命中区域。 */
+@layer start-ink {
+    body.start-screen-no-st.ui-style-pixel {
+        --rouge-text: #ece8de;
+        --rouge-gold: #dbccab;
+        --rouge-line: #928a7b;
+        --rouge-rule: #46433f;
+        --rouge-red: #22201d;
+        --rouge-selected: #24211d;
+        --seal-edge: polygon(0 50%, 7px calc(50% - 7px), 7px 7px, 14px 0, calc(100% - 14px) 0, calc(100% - 7px) 7px, calc(100% - 7px) calc(50% - 7px), 100% 50%, calc(100% - 7px) calc(50% + 7px), calc(100% - 7px) calc(100% - 7px), calc(100% - 14px) 100%, 14px 100%, 7px calc(100% - 7px), 7px calc(50% + 7px));
+        --cut-edge: polygon(0 10px, 5px 5px, 9px 5px, 14px 0, calc(100% - 14px) 0, calc(100% - 9px) 5px, calc(100% - 5px) 5px, 100% 10px, 100% calc(100% - 10px), calc(100% - 5px) calc(100% - 5px), calc(100% - 9px) calc(100% - 5px), calc(100% - 14px) 100%, 14px 100%, 9px calc(100% - 5px), 5px calc(100% - 5px), 0 calc(100% - 10px));
+        --lotus: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 220 26' fill='none' stroke='%23e0d3b4'><g id='s'><path d='M0 14H60C76 14 86 1 90 10C92 15 83 14 86 10M58 14C77 14 82 20 78 20C75 20 78 16 83 16C95 16 97 24 110 21M86 6Q102 10 110 21Q95 19 86 6ZM97 3Q106 5 110 19Q100 12 97 3Z'/><path fill='%23e2d5b9' d='M21 14L29 12L36 14L29 16ZM72 13L76 10L79 13L76 15Z'/></g><use href='%23s' transform='translate(220 0) scale(-1 1)'/><path d='M110 1Q104 10 110 17Q116 10 110 1ZM110 20L112 23L110 25L108 23Z' fill='%23fff4d8'/></svg>");
+        --petals: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 44' preserveAspectRatio='none' fill='none' stroke='%23c6b89c'><g id='leaf'><path d='M8 22H60M20 21Q28 15 28 10Q34 18 23 21M20 23Q28 29 28 34Q34 26 23 23M31 20Q41 19 51 12Q48 22 31 20ZM31 24Q41 25 51 32Q48 22 31 24Z'/><path fill='%23e8dbba' d='M10 22L15 19L19 22L15 25ZM54 22L58 20L62 22L58 24Z'/></g><use href='%23leaf' transform='translate(240 0) scale(-1 1)'/></svg>");
+    }
+    body.start-screen-no-st.ui-style-pixel .start-rule {
+        background: var(--lotus) center / contain no-repeat !important;
+        height: clamp(20px, 2vw, 34px);
+        margin-top: 3px;
+        filter: drop-shadow(0 1px 2px #000);
+    }
+    body.start-screen-no-st.ui-style-pixel .start-rule > i { display: none !important; }
+    body.start-screen-no-st.ui-style-pixel #start-menu .menu-btn,
+    body.start-screen-no-st.ui-style-pixel #new-journey-modal button,
+    body.start-screen-no-st.ui-style-pixel .cfg-panel button:not(.cfg-close) {
+        --plate: #111113;
+        --rim: #6f6a61;
+        --detail: linear-gradient(transparent,transparent);
+        --shape: var(--cut-edge);
+        --label: var(--rouge-text);
+        position: relative !important;
+        isolation: isolate !important;
+        background: none !important;
+        border-color: transparent !important;
+        border-image: none !important;
+        color: var(--label) !important;
+        box-shadow: none !important;
+        text-shadow: none !important;
+        transform: none !important;
+        filter: none !important;
+    }
+    body.start-screen-no-st.ui-style-pixel #start-menu .menu-btn {
+        --shape: var(--seal-edge);
+        --plate: #0c0c0e;
+        --rim: #a7a296;
+        border: none !important;
+        letter-spacing: .2em;
+        text-indent: .2em;
+    }
+    body.start-screen-no-st.ui-style-pixel :is(#start-menu, #new-journey-modal, .cfg-panel) button:not(.cfg-close)::before,
+    body.start-screen-no-st.ui-style-pixel :is(#start-menu, #new-journey-modal, .cfg-panel) button:not(.cfg-close)::after {
+        content: '' !important;
+        display: block !important;
+        position: absolute !important;
+        pointer-events: none;
+        clip-path: var(--shape);
+        inset: 0 !important;
+        width:auto !important; height:auto !important; transform:none !important;
+        mask:none !important; z-index: -2 !important;
+        opacity: 1 !important; visibility:visible !important;
+        border: none !important;
+        border-image: none !important;
+        background: var(--rim) !important;
+        transition: background-color .16s ease;
+    }
+    body.start-screen-no-st.ui-style-pixel :is(#start-menu, #new-journey-modal, .cfg-panel) button:not(.cfg-close)::after {
+        inset: 1px !important;
+        z-index: -1 !important;
+        background: var(--detail) center / 100% 100% no-repeat, var(--plate) !important;
+    }
+    body.start-screen-no-st.ui-style-pixel :is(#start-menu, #new-journey-modal, .cfg-panel) button:is(.primary,.selected,[aria-selected=true],.cfg-btn-green,.cfg-btn-blue) {
+        --rim: #decc9c;
+        --plate: #24211d;
+        --label: #f9e6be;
+    }
+    body.start-screen-no-st.ui-style-pixel #start-menu .menu-btn:is([aria-selected=true],:focus-visible,:hover) { --detail: var(--petals); }
+    body.start-screen-no-st.ui-style-pixel :is(#start-menu, #new-journey-modal, .cfg-panel) button:is(:hover,:focus-visible):not(:disabled) {
+        --rim: #fff4d5;
+        --plate: #2c2822;
+        --label: #fff8e7;
+    }
+    body.start-screen-no-st.ui-style-pixel :is(#start-menu, #new-journey-modal, .cfg-panel) button:focus-visible {
+        outline: 1px dashed #f9e6be !important;
+        outline-offset: 1px !important;
+    }
+    body.start-screen-no-st.ui-style-pixel :is(#start-menu, #new-journey-modal, .cfg-panel) button:active:not(:disabled) { --plate: #423c30; }
+    body.start-screen-no-st.ui-style-pixel :is(#new-journey-modal, .cfg-panel) button:disabled {
+        --label: #8f8a81;
+        --rim: #433f39;
+        --plate: #111112;
+    }
+    body.start-screen-no-st.ui-style-pixel :is(#new-journey-modal,.cfg-panel) {
+        background: #0b0b0df7 !important;
+        border-color: #807968 !important;
+        border-width: 1px !important;
+        box-shadow: inset 0 0 0 3px #0b0b0d, inset 0 0 0 4px #35342f, 0 8px 40px #0009 !important;
+    }
+    body.start-screen-no-st.ui-style-pixel #new-journey-modal .modal-header {
+        text-align: center;
+        letter-spacing: .15em;
+        border-color: transparent;
+        background: var(--lotus) center bottom / 152px 18px no-repeat !important;
+        padding-bottom: 20px;
+    }
+    body.start-screen-no-st.ui-style-pixel #new-journey-modal .modal-footer {
+        border-color: transparent;
+        background: linear-gradient(90deg,transparent,#807968,transparent) center top / 100% 1px no-repeat !important;
+    }
+    body.start-screen-no-st.ui-style-pixel #new-journey-modal .modal-body:has(.name-wrap,.diff-list,.grid-select,.alloc-wrap) {
+        align-content: safe center;
+    }
+    body.start-screen-no-st.ui-style-pixel #new-journey-modal .name-wrap {max-width: 440px; margin-inline: auto;}
+    body.start-screen-no-st.ui-style-pixel #new-journey-modal .choice-btn {padding: 13px 18px;}
+    body.start-screen-no-st.ui-style-pixel #new-journey-modal .choice-btn.selected .choice-title::after {content: '  ◇'; color:#f4e3ba;}
+    body.start-screen-no-st.ui-style-pixel #new-journey-modal .alloc-row {border-width: 0 0 1px; background: transparent;}
+    body.start-screen-no-st.ui-style-pixel #new-journey-modal .alloc-ops button {--shape: var(--seal-edge);}
+    body.start-screen-no-st.ui-style-pixel :is(#new-journey-modal,.cfg-panel) :is(input,textarea,select) {border-color:#686255 !important;box-shadow:none !important;}
+    @media (max-width: 360px), (max-height: 440px) {
+        body.start-screen-no-st.ui-style-pixel #new-journey-modal .btn {padding-inline: 13px;}
+        body.start-screen-no-st.ui-style-pixel #new-journey-modal .choice-btn {padding:10px 14px;}
+    }
+    @media (prefers-reduced-motion:reduce) {
+        body.start-screen-no-st.ui-style-pixel button::before, body.start-screen-no-st.ui-style-pixel button::after {transition: none !important;}
+    }
+}
