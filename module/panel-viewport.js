@@ -111,7 +111,14 @@
         styleSet(modal, 'left', -left + 'px');
         styleSet(modal, 'top', -top + 'px');
         styleSet(modal, 'width', 'calc(100% + ' + (left + right) + 'px)');
-        styleSet(modal, 'height', 'calc(100% + ' + (top + bottom) + 'px)');
+        const vpRect = viewport.getBoundingClientRect();
+        const vvRect = visualRect();
+        const availH = vvRect.top + vvRect.height - Math.max(vvRect.top, vpRect.top);
+        if (availH > 0 && vpRect.height > availH + 1) {
+            styleSet(modal, 'height', Math.max(240, Math.floor(availH)) + 'px');
+        } else {
+            styleSet(modal, 'height', 'calc(100% + ' + (top + bottom) + 'px)');
+        }
         const fontSize = Math.max(11, Math.min(22, viewport.clientWidth / 42));
         styleSet(modal, instance.fontProperty, fontSize + 'px');
     }
