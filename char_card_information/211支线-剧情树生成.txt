@@ -124,9 +124,10 @@
 - 节点总数 <%= sqNodeMin %>~<%= sqNodeMax %> 个：stage 阶段节点 <%= sqStageMin %>~<%= sqStageMax %> 个、ending 终点节点 <%= sqEndingMin %>~<%= sqEndingMax %> 个且至少 1 个 success
 - 恰好 1 个 choice 抉择节点（2~3 个选项）；<%_ if (sqBattleRequired) { _%>恰好 1 个 battle 战斗节点<%_ } else { _%>0~1 个 battle 战斗节点<%_ } _%>
 - 节点 id 用 "n1"~"n<%= sqNodeMax %>"，rootNodeId 固定 "n1"，n1 必须是 stage 节点
-- 每个 stage 节点的 hiddenGoal 按白描五要素「谁/在哪/对谁/做什么/结果」写得具体可观察，严禁"收集线索""提升好感""打听消息"式抽象目标；successCriteria、failCriteria 各一句话，须能被第三方从剧情正文中判定
+- 每个 stage 节点的 hiddenGoal 按白描五要素「谁/在哪/对谁/做什么/结果」写得具体可观察，严禁"收集线索""提升好感""打听消息"式抽象目标；前中段 stage 只聚焦局部进展（如发现破绽、查清一处疑点、遭遇阻拦），不得提前解决核心矛盾或捉拿终局目标；successCriteria、failCriteria 各一句话，须能被第三方从剧情正文中判定
 - 全部节点从开端到结局都发生在上述唯一相关地点内，不得安排跨地点旅行或转场；节点不设置 hardGates，阶段判定不设置关键词门槛
-- guideHint 一句话，给主笔 AI 的铺垫建议
+- guideHint 一句话，给主笔 AI 的本阶段局部铺垫建议（只聚焦当前线索、阻碍或气氛，不得提前引出终局反派与最终真相，不得引导 NPC 在段尾向主角发问）
+- playerHint 一句话（15~30 字），专供玩家在任务面板查看的当前阶段方向提示：用江湖手记或第二人称口吻，只点明眼下可查探的方向、地点细节或留意对象，严禁使用“让NPC…/安排…/引出…”等导演口吻，严禁剧透未发生的伏击、反转或真相
 - choice 节点：选项必须是道德或利益上的两难，各选项通向不同后续；label 8 字内；narrative 用第二人称古风白描写出抉择处境（30~60 字），停在决断前一刻
 - battle 节点：必须生成 enemyCategory（仅可从 正派弟子/反派弟子/游侠/军士/匪徒/平民/蒙面人/野兽 中选一个，必须与敌人的身份及情节吻合）；必须生成 enemyAppearance（20~45字，描写可见的脸部/发式/衣着/兵器等外观）；introText 停在兵刃相向一刻（50 字内，第二人称）；enemyName 须有江湖气且避开黑名单；level 固定为 <%= sqEnemyLevel %>，rewardGold 固定为 <%= sqBattleRewardGold %>（均已按主角当前武学、支线难度与悬赏公式预掷，禁止自行更改）；败不应即死——loseNext 尽量指向「败中求生」的替代 stage 支路而非直接失败结局
 - ending 节点：endingType 为 success 或 bittersweet；epilogue 为 40~80 字结局摘要；rewards 按以下已计算上限生成，{"add":数值} 形式：
@@ -145,10 +146,10 @@
 {
   "rootNodeId": "n1",
   "nodes": {
-    "n1": {"type":"stage","interaction":"none","title":"阶段名(完成后向玩家揭示)","hiddenGoal":"...","successCriteria":"...","failCriteria":"...","maxTurns":0,"guideHint":"...","onSuccess":"n2"},
-    "n2": {"type":"stage","interaction":"choice","title":"...","hiddenGoal":"...","successCriteria":"...","failCriteria":"...","maxTurns":0,"guideHint":"...","options":[{"id":"b1","label":"...","narrative":"...","next":"n3"},{"id":"b2","label":"...","narrative":"...","next":"n4"}]},
-    "n3": {"type":"stage","interaction":"battle","title":"...","hiddenGoal":"...","successCriteria":"...","failCriteria":"...","maxTurns":0,"guideHint":"...","battle":{"enemyName":"...","enemyCategory":"游侠","enemyAppearance":"衣袍颜色与兵器特征","level":<%= sqEnemyLevel %>,"introText":"...","rewardGold":<%= sqBattleRewardGold %>,"winNext":"n5","loseNext":"n4"}},
-    "n4": {"type":"stage","interaction":"none","title":"...","hiddenGoal":"...","successCriteria":"...","failCriteria":"...","maxTurns":0,"guideHint":"...","onSuccess":"n6"},
+    "n1": {"type":"stage","interaction":"none","title":"阶段名(完成后向玩家揭示)","hiddenGoal":"...","successCriteria":"...","failCriteria":"...","maxTurns":0,"guideHint":"...","playerHint":"...","onSuccess":"n2"},
+    "n2": {"type":"stage","interaction":"choice","title":"...","hiddenGoal":"...","successCriteria":"...","failCriteria":"...","maxTurns":0,"guideHint":"...","playerHint":"...","options":[{"id":"b1","label":"...","narrative":"...","next":"n3"},{"id":"b2","label":"...","narrative":"...","next":"n4"}]},
+    "n3": {"type":"stage","interaction":"battle","title":"...","hiddenGoal":"...","successCriteria":"...","failCriteria":"...","maxTurns":0,"guideHint":"...","playerHint":"...","battle":{"enemyName":"...","enemyCategory":"游侠","enemyAppearance":"衣袍颜色与兵器特征","level":<%= sqEnemyLevel %>,"introText":"...","rewardGold":<%= sqBattleRewardGold %>,"winNext":"n5","loseNext":"n4"}},
+    "n4": {"type":"stage","interaction":"none","title":"...","hiddenGoal":"...","successCriteria":"...","failCriteria":"...","maxTurns":0,"guideHint":"...","playerHint":"...","onSuccess":"n6"},
     "n5": {"type":"ending","interaction":"none","title":"结局名","endingType":"success","epilogue":"...","rewards":{"playerStats.声望":{"add":1},"npcFavorability.E":{"add":1}}},
     "n6": {"type":"ending","interaction":"none","title":"结局名","endingType":"bittersweet","epilogue":"...","rewards":{"playerStats.金钱":{"add":1}}}
   }

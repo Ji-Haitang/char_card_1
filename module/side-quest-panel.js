@@ -317,8 +317,12 @@ function _renderActiveTab(list, detail, actions) {
     if (Array.isArray(active.relatedNpcs) && active.relatedNpcs.length) {
         meta.append(sqNode('p', '相关人物：' + active.relatedNpcs.map(_sqNpcName).join('、')));
     }
+    if (active.playerGoal) meta.append(sqNode('p', '目标：' + active.playerGoal, 'sq-goal'));
+    const curNode = (!active.pendingEpilogue && active.nodes && active.currentNodeId)
+        ? active.nodes[active.currentNodeId] : null;
+    const playerHint = curNode && typeof curNode.playerHint === 'string' ? curNode.playerHint.trim() : '';
+    if (playerHint) meta.append(sqNode('p', '当前线索：' + playerHint, 'sq-goal'));
     detail.append(meta);
-    if (active.playerGoal) detail.append(sqNode('p', '目标：' + active.playerGoal, 'sq-goal'));
     if (active.background) detail.append(sqNode('p', active.background));
 
     // 已知进展：仅显示已揭示的 revealedTitle（hiddenGoal/未揭示标题绝不外显）

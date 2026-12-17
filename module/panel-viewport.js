@@ -41,7 +41,7 @@
 
     function isCompactTheme(viewport) {
         const body = document.body;
-        if (!body || (!body.classList.contains('ui-style-ancient') && !body.classList.contains('ui-style-pixel'))) return false;
+        if (!body || (!body.classList.contains('ui-style-ancient') && !body.classList.contains('ui-style-pixel') && !body.classList.contains('ui-style-flat'))) return false;
         let visualWidth = 0;
         try {
             visualWidth = window.visualViewport && finite(window.visualViewport.width, 0);

@@ -993,6 +993,8 @@ var sideQuestService = (function() {
                 ctx.sqNodeTitle = node.title || '';
                 ctx.sqHiddenGoal = node.hiddenGoal || '';
                 ctx.sqGuideHint = node.guideHint || '顺其自然，不做刻意铺垫';
+                var nextNode = node.onSuccess && active.nodes[node.onSuccess];
+                ctx.sqIsFinalStage = !!(nextNode && nextNode.type === 'ending');
             }
         }
         if (!checkStageGates(active)) return '';
