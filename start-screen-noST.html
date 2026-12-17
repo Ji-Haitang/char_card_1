@@ -1109,29 +1109,13 @@
 
                 // === 独立模式：写入数据并跳转 index.html ===
                 if (typeof getRenderFunction === 'function' && !getRenderFunction()) {
-                    // 清空旧数据（防止残留）——仍写 localStorage 作为非 file:// 环境的备份
+                    // 清空旧数据（防止残留）；开场白正文与实时语音编排交给 index.html 进入后统一提交
                     if (typeof storageService !== 'undefined') {
                         storageService.clearUIConversation();
                         if (typeof summaryHistoryService !== 'undefined') {
                             summaryHistoryService.clear();
                         }
                         storageService.saveAppState({ gameData: window.gameData });
-                        if (typeof responseParser !== 'undefined') {
-                            var finalName = state.playerName.trim() || '主角';
-                            var finalOutPut = outPut.replace(/\{\{user\}\}/g, finalName);
-                            var parsed = responseParser.run(finalOutPut);
-                            storageService.appendUIConversation({
-                                id: 'opening_' + Date.now(),
-                                role: 'assistant',
-                                content: parsed.mainText,
-                                kind: 'opening',
-                                createdAt: Date.now()
-                            });
-                            if (parsed.summaries && Array.isArray(parsed.summaries) && parsed.summaries.length > 0 && typeof summaryHistoryService !== 'undefined') {
-                                // 开场白摘要标记为 special_event，保护其不被重生成回滚
-                                summaryHistoryService.append(parsed.summaries, 'special_event');
-                            }
-                        }
                     }
                     // 通过 URL 参数传递意图和创建数据（file:// 下 localStorage 跨页不可用）
                     var creationPayload = {

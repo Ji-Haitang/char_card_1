@@ -692,20 +692,46 @@ var pipeline = (function() {
         }
 
         // === 提交阶段（有副作用，按顺序可控）===
+        return await _finishWithSpeech(preprocessed, rawText, isRegenerate);
+    }
+
+    /**
+     * 正文就绪后的统一提交与语音编排（供普通回合、固定剧情事件与开场白共用）
+     */
+    async function _finishWithSpeech(preprocessed, rawText, isRegenerate, previewMainText) {
+        if (previewMainText && typeof updateStoryText === 'function') {
+            try {
+                var _cleanPreview = typeof stripInlineSpeechMarkers === 'function'
+                    ? stripInlineSpeechMarkers(previewMainText)
+                    : previewMainText;
+                var _previewOpts = previewMainText !== _cleanPreview ? { rawSource: previewMainText } : undefined;
+                updateStoryText(_cleanPreview, _previewOpts);
+                if (_stageTurnTicket && typeof stageStory !== 'undefined') {
+                    stageStory.updateWaitPreview(_stageTurnTicket, _cleanPreview);
+                }
+            } catch (e) {}
+        }
         if (typeof speechService !== 'undefined') {
             var _uiCountBefore = storageService.loadUIConversation().length;
-            // 配音待办被暂停、取消或准备失败时本轮没有入库：流式预览不得留在正文区冒充已提交内容。
+            // 配音待办被暂停、取消或准备失败时本轮没有入库：流式/预设预览不得留在正文区冒充已提交内容。
             var _restorePreview = function () {
                 if (!_speechRequest) return;
                 var _history = storageService.loadUIConversation();
                 if (_history.length !== _uiCountBefore) return;
                 if (typeof renderMainText === 'function') renderMainText(_getLastAssistantContent(_history));
             };
-            // 整轮配音要等合成：正文已生成完，先放开阅读，只在视窗右下角报进度。
+            // 整轮配音要等合成：正文已就绪，先放开阅读，只在视窗右下角报进度。
             var _reading = !!(_speechRequest && _speechRequest.kind === 'round');
             if (_reading) _beginSpeechReading();
             try {
-                var _committed = await speechService.finishTurn(_speechRequest, preprocessed, rawText, isRegenerate, _commitResponse, function (text) { _setStreamLog(text); });
+                var _committed = await speechService.finishTurn(
+                    _speechRequest,
+                    preprocessed,
+                    rawText,
+                    isRegenerate,
+                    _commitResponse,
+                    function (text) { _setStreamLog(text); }
+                );
                 if (_committed === false) _restorePreview();
                 return _committed;
             } catch (err) {
@@ -884,6 +910,9 @@ var pipeline = (function() {
      * 提交阶段（阶段 B）
      */
     async function _commitResponse(preprocessed, rawText, isRegenerate, media) {
+        if (preprocessed === '__OPENING__') {
+            return await _commitOpening(rawText, media);
+        }
         try {
             // 1. 写入用户消息到 UI 历史
             // 重生成时快照已还原（本轮 user 消息尚未追加），直接 append 即可，无需替换
@@ -973,9 +1002,10 @@ var pipeline = (function() {
             // 若在 <SUMMARY> 之前截断，parsed.summaries 为空，跳过此块，
             // UIConversation 保留上一轮的正确内容，重生成时 LatestReply 不会被污染。
             if (parsed.summaries && parsed.summaries.length > 0) {
-                // 特殊事件由 handleSpecialEvent 调用 _commitResponse，通过 rawText 来源区分
+                // 特殊事件由 handleSpecialEvent 调用 _commitResponse，通过 _currentSummarySource 或用户消息特征区分
                 var _summarySource = (typeof _currentSummarySource !== 'undefined' && _currentSummarySource)
-                    ? _currentSummarySource : 'llm';
+                    ? _currentSummarySource
+                    : (typeof preprocessed === 'string' && preprocessed.indexOf('触发特殊剧情——') !== -1 ? 'special_event' : 'llm');
                 // newWeek===1 时，本轮摘要进入 weekHistory（周摘要），不进入 summaryHistory，不量化不召回
                 if (newWeek === 1 && typeof weekHistoryService !== 'undefined') {
                     var _targetMarkWeek = typeof markWeek !== 'undefined' ? markWeek : currentWeek;
@@ -1527,6 +1557,156 @@ var pipeline = (function() {
     }
 
     /**
+     * 开场白提交阶段（对齐普通回合语音编排，但不写入 user 消息、不触发支线/周总结）
+     */
+    async function _commitOpening(rawText, media) {
+        try {
+            var parsed = responseParser.run(rawText);
+            var _rawMainText = parsed.mainText;
+            if (media && typeof media.mainText === 'string') parsed.mainText = media.mainText;
+            else if (parsed.mainText && typeof stripInlineSpeechMarkers === 'function') parsed.mainText = stripInlineSpeechMarkers(parsed.mainText);
+            var _speakerRawSource = (media && media.roundSpeech && media.roundSpeech.rawSource)
+                || (media && media.singleSpeech && media.singleSpeech.rawSource)
+                || (_rawMainText && _rawMainText !== parsed.mainText ? _rawMainText : null);
+
+            // 1. 应用 SUMMARY（防重，与 applyParsedInit 保持一致）
+            if (parsed.summaries && parsed.summaries.length > 0) {
+                var sumContent = parsed.summaries.join('\n');
+                var year = Math.floor((currentWeek - 1) / 48) + 1;
+                var remW = (currentWeek - 1) % 48;
+                var month = Math.floor(remW / 4) + 1;
+                var week = remW % 4 + 1;
+                var ts = '[第' + year + '年第' + month + '月第' + week + '周]';
+                var exists = (summary_Small && summary_Small.indexOf(sumContent) !== -1) ||
+                             (summary_Week && summary_Week.indexOf(sumContent) !== -1) ||
+                             (summary_Backup && summary_Backup.indexOf(sumContent) !== -1);
+                if (!exists) {
+                    if (newWeek === 1) {
+                        summary_Week = summary_Week ? summary_Week + '\n\n' + sumContent : sumContent;
+                        markWeek = currentWeek;
+                        if (summary_Small) { summary_Backup = summary_Backup ? summary_Backup + '\n\n' + summary_Small : summary_Small; }
+                        summary_Small = '';
+                    } else {
+                        summary_Small = summary_Small ? summary_Small + '\n\n' + ts + '\n' + sumContent : ts + '\n' + sumContent;
+                    }
+                }
+            }
+
+            // 2. 应用 SIDE_NOTE
+            if (parsed.sideNote && typeof parseLLMResponse === 'function') {
+                try {
+                    parseLLMResponse(parsed.sideNote, parsed.mainText);
+                } catch (e) {
+                    console.error('[Pipeline][_commitOpening] parseLLMResponse 异常:', e);
+                }
+            }
+
+            // 3. 同步 gameData 与场景环境
+            if (typeof syncGameDataFromVariables === 'function') syncGameDataFromVariables();
+            if (typeof hydrateVariableSystemFromGameData === 'function') hydrateVariableSystemFromGameData(gameData);
+            if (typeof checkAllValueRanges === 'function') checkAllValueRanges();
+            if (typeof updateSceneBackgrounds === 'function') updateSceneBackgrounds();
+            if (typeof displayNpcs === 'function') {
+                var activeScene = document.querySelector('.scene.active');
+                if (activeScene && activeScene.id !== 'map-scene') {
+                    displayNpcs(activeScene.id.replace('-scene', ''));
+                }
+            }
+            if (typeof updateLocationHeadcountLabels === 'function') updateLocationHeadcountLabels();
+
+            // 4. 构造最终阅读计划并写入 uiConversation / summaryHistory（仅写入 assistant，不插 user）
+            var _openingMsgId = 'opening_' + Date.now();
+            var _readingPlan = null;
+            if (parsed.mainText && typeof presentationPlan !== 'undefined') {
+                try {
+                    _readingPlan = media && media.readingPlan
+                        ? presentationPlan.withCurrentWorld(parsed.mainText, media.readingPlan)
+                        : presentationPlan.captureCurrent(parsed.mainText, 'committed', '');
+                } catch (e) {
+                    console.warn('[Presentation] 开场白计划未保存:', e.message);
+                }
+            }
+            if (parsed.mainText) {
+                var _speakerSource = (!media || !media.roundSpeech) && _speakerRawSource && _speakerRawSource !== parsed.mainText
+                    ? {
+                        version: 'script-v1',
+                        rawSource: _speakerRawSource,
+                        sourceHash: _readingPlan && _readingPlan.sourceHash
+                            ? _readingPlan.sourceHash
+                            : (typeof presentationPlan !== 'undefined' && presentationPlan.hash ? presentationPlan.hash(parsed.mainText) : '')
+                    }
+                    : null;
+                storageService.appendUIConversation({
+                    id: _openingMsgId,
+                    role: 'assistant',
+                    kind: 'opening',
+                    content: parsed.mainText,
+                    week: typeof currentWeek !== 'undefined' ? currentWeek : 1,
+                    createdAt: Date.now(),
+                    ...(_readingPlan ? { presentationPlan: _readingPlan } : {}),
+                    ...(_speakerSource ? { speakerSource: _speakerSource } : {}),
+                    ...(media && media.singleSpeech ? { singleSpeech: media.singleSpeech } : {}),
+                    ...(media && media.roundSpeech ? { roundSpeech: media.roundSpeech } : {})
+                });
+                if (parsed.summaries && parsed.summaries.length > 0 && typeof summaryHistoryService !== 'undefined') {
+                    summaryHistoryService.append(parsed.summaries, 'special_event', _openingMsgId);
+                }
+            }
+            storageService.saveAppState({ gameData: gameData });
+
+            // 5. 渲染最终正文与操作层立绘/显示（在 appendUIConversation 之后，便于竖屏 speechPlaybackUI 立即绑定录音）
+            if (parsed.mainText && typeof renderMainText === 'function') {
+                renderMainText(parsed.mainText, _speakerRawSource ? { rawSource: _speakerRawSource } : undefined);
+            }
+            if (typeof updateNpcTurnEmotions === 'function' && typeof refreshNpcEmotionPortraits === 'function') {
+                try {
+                    updateNpcTurnEmotions(typeof slgModeData !== 'undefined' ? slgModeData : []);
+                    refreshNpcEmotionPortraits();
+                } catch (e) {}
+            }
+            if (typeof updateAllDisplays === 'function') updateAllDisplays();
+            if (typeof updateFreeActionInputState === 'function') updateFreeActionInputState();
+            if (typeof updateSLGReturnButton === 'function') updateSLGReturnButton();
+            if (typeof refreshStoryHistoryPageLabel === 'function') refreshStoryHistoryPageLabel();
+
+            if (!(typeof stageStory !== 'undefined' && document.body.classList.contains('layout-landscape')) && typeof galPresentation !== 'undefined' && galPresentation && typeof galPresentation.onCommit === 'function') {
+                try { galPresentation.onCommit({ commitId: 'commit-' + (++_galCommitSequence) }); } catch (e) { console.warn('[Gal] onCommit 失败', e); }
+            }
+            if (_openingMsgId && _readingPlan && typeof mediaContext !== 'undefined') {
+                _lastPresentationReceipt = {
+                    workspaceId: mediaContext.workspaceId(),
+                    messageId: _openingMsgId,
+                    sourceHash: _readingPlan.sourceHash
+                };
+            }
+            console.log('[Pipeline] 开场白提交完成, UIid=' + _openingMsgId);
+            return true;
+        } catch (err) {
+            console.error('[Pipeline] 开场白提交阶段错误:', err && err.message || err);
+            throw err;
+        }
+    }
+
+    /**
+     * 处理开场白（独立前端专用）：加载预设开场白文本后，若启用 TTS 则当场走整轮/单句语音编排
+     * @param {string} rawOpeningText - 已替换 {{user}} 的完整开场白文本
+     */
+    async function handleOpening(rawOpeningText) {
+        if (!rawOpeningText) {
+            console.error('[Pipeline] 开场白文本为空');
+            return false;
+        }
+        console.log('[Pipeline] 处理开场白（含实时语音编排）');
+        _setStreamLog('施延年题尾落款');
+        if (typeof speechService !== 'undefined') {
+            speechService.setTurnCompletion(_speechRequest, { finishReason: 'stop' });
+        }
+        var previewMain = '';
+        try { previewMain = responseParser.extractMainText(rawOpeningText); } catch (e) {}
+        return await _finishWithSpeech('__OPENING__', rawOpeningText, false, previewMain);
+    }
+
+    /**
      * 处理特殊事件（独立前端专用）
      * @param {object} event - 特殊事件对象（包含 text、name、id 等）
      * @param {string} userMessage - 用户消息（用于UI历史记录）
@@ -1579,10 +1759,14 @@ var pipeline = (function() {
                 resolvedUserMessage = _prefix + resolvedUserMessage;
             }
             
-            // 走完整的提交流程（解析SUMMARY、SIDE_NOTE、渲染、保存）
-            // 标记本次摘要来源为特殊剧情事件
+            // 走与普通回合一致的 TTS 编排与提交流程（预设文本加载完毕即视同 LLM 正常结束）
+            if (typeof speechService !== 'undefined') {
+                speechService.setTurnCompletion(_speechRequest, { finishReason: 'stop' });
+            }
+            var previewMain = '';
+            try { previewMain = responseParser.extractMainText(eventText); } catch (e) {}
             _currentSummarySource = 'special_event';
-            await _commitResponse(resolvedUserMessage, eventText);
+            await _finishWithSpeech(resolvedUserMessage, eventText, false, previewMain);
             _currentSummarySource = null;
 
             // 确保 inputEnable 状态同步到 UI
@@ -1633,7 +1817,7 @@ var pipeline = (function() {
             _stageTurnTicket = stageTurn;
             _setStreamLog('施延年整理书案');
             if (bridge) bridge.setBusy(token, true);
-            if(operation===runTurn&&typeof speechService!=='undefined')_speechRequest=await speechService.beginTurn();
+            if((operation===runTurn||operation===handleSpecialEvent||operation===handleOpening)&&typeof speechService!=='undefined')_speechRequest=await speechService.beginTurn();
             if(_speechRequest&&_speechRequest.kind==='round')return await speechService.withRoundLease(_speechRequest.workspaceId,function(){return operation.apply(null,args);});
             return await operation.apply(null, args);
         } finally {
@@ -1663,6 +1847,7 @@ var pipeline = (function() {
         isReadingLocked: isReadingLocked,
         showBusyOverlay: showBusyOverlay,
         hideBusyOverlay: hideBusyOverlay,
-        handleSpecialEvent: function() { return withSceneGuard(handleSpecialEvent, arguments); }
+        handleSpecialEvent: function() { return withSceneGuard(handleSpecialEvent, arguments); },
+        handleOpening: function() { return withSceneGuard(handleOpening, arguments); }
     };
 })();
