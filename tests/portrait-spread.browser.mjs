@@ -6,7 +6,7 @@ import { startTestServer } from '../scene3d/scripts/test-server.mjs';
 const portrait = { width: 390, height: 844, isMobile: true, hasTouch: true };
 const landscape = { ...portrait, width: 844, height: 390 };
 const pageDots = '#page-indicator .page-dot';
-const expectedParagraphs = Array.from({ length: 18 }, (_, index) => index + 1);
+const expectedParagraphs = Array.from({ length: 36 }, (_, index) => index + 1);
 const story = expectedParagraphs.map(number => {
     const minute = String(number - 1).padStart(2, '0');
     const cast = number % 2 ? '萧白瑚:平静' : '钱塘君:平静';

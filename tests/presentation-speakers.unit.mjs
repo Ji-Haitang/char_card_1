@@ -173,3 +173,73 @@ test('late projection updates only the current visible sentence and never a rese
         stale.api.reset();
     }
 });
+
+test('includeUser and allowScriptSource project USER and script-v1 records without altering default contract', async () => {
+    const box = projectionBox();
+    const raw = [
+        line('旁白开场。', 'NARRATOR'),
+        line('「你好啊。」', 'A'),
+        line('「我也来了。」', 'USER'),
+    ].join('\n');
+    const pub = await published(box, raw, false);
+    const defaultRanges = await box.presentationSpeakers.project(pub.record, pub.plan, roster);
+    assert.equal(box.presentationSpeakers.speakerFor(defaultRanges, pub.plan.frames[2], { frameIndex: 2, start: 0, end: 6 }), null);
+
+    const withUser = await box.presentationSpeakers.project(pub.record, pub.plan, roster, { includeUser: true });
+    assert.equal(box.presentationSpeakers.speakerFor(withUser, pub.plan.frames[0], { frameIndex: 0, start: 0, end: 5 }), null);
+    assert.equal(box.presentationSpeakers.speakerFor(withUser, pub.plan.frames[1], { frameIndex: 1, start: 0, end: 6 }), 'A');
+    assert.equal(box.presentationSpeakers.speakerFor(withUser, pub.plan.frames[2], { frameIndex: 2, start: 0, end: 6 }), 'USER');
+
+    const scriptOnlyRecord = {
+        id: 'script-only',
+        content: pub.record.content,
+        speakerSource: { version: 'script-v1', rawSource: raw, sourceHash: pub.plan.sourceHash },
+    };
+    assert.deepEqual(plain(await box.presentationSpeakers.project(scriptOnlyRecord, pub.plan, roster)), []);
+    const fromScript = await box.presentationSpeakers.project(scriptOnlyRecord, pub.plan, roster, { includeUser: true, allowScriptSource: true });
+    assert.equal(box.presentationSpeakers.speakerFor(fromScript, pub.plan.frames[1], { frameIndex: 1, start: 0, end: 6 }), 'A');
+    assert.equal(box.presentationSpeakers.speakerFor(fromScript, pub.plan.frames[2], { frameIndex: 2, start: 0, end: 6 }), 'USER');
+
+    const syncSpeakers = box.presentationSpeakers.speakersForFrames(pub.record.content, raw, pub.plan.frames, { roster });
+    assert.deepEqual(plain(syncSpeakers), [null, 'A', 'USER']);
+    const mismatch = box.presentationSpeakers.speakersForFrames(pub.record.content + '篡改', raw, pub.plan.frames, { roster });
+    assert.deepEqual(plain(mismatch), [null, null, null]);
+});
+
+test('stage displays USER playerName in .stage-speaker on landscape without dimming portraits, including script-only records', async () => {
+    const h = stageBox();
+    const speakerNode = h.dom.document.createElement('span');
+    speakerNode.className = 'stage-speaker';
+    speakerNode.hidden = true;
+    const line = h.dom.document.getElementById('line');
+    line.insertBefore(speakerNode, line.children[1]);
+    h.box.gameData.playerName = '云无衣';
+    h.setRecord({
+        id: 'record-script-only',
+        content: 'source',
+        speakerSource: { version: 'script-v1', rawSource: 'raw-script', sourceHash: 'source-1' },
+    });
+    h.api.open();
+    h.pending.resolve([
+        { frameIndex: 0, start: 0, end: 2, speakerId: 'A' },
+        { frameIndex: 0, start: 2, end: 4, speakerId: 'USER' },
+        { frameIndex: 1, start: 0, end: 3, speakerId: 'USER' },
+    ]);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(speakerNode.hidden, false);
+    assert.equal(speakerNode.textContent, '甲');
+    assert.equal(speakerNode.dataset.speaker, 'A');
+    assert.equal(h.art().at(-1).opts.presentation.speakerId, 'A');
+
+    h.api.step(1);
+    assert.equal(speakerNode.hidden, false);
+    assert.equal(speakerNode.textContent, '云无衣');
+    assert.equal(speakerNode.dataset.speaker, 'USER');
+    assert.equal(h.art().at(-1).opts.presentation.speakerId, null, 'USER dialogue keeps onstage portraits neutral');
+
+    h.api.step(1);
+    assert.equal(speakerNode.hidden, false);
+    assert.equal(speakerNode.textContent, '云无衣');
+    assert.equal(speakerNode.dataset.speaker, 'USER');
+    h.api.reset();
+});

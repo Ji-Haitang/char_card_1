@@ -179,12 +179,18 @@ var speechInlinePlayer = (function () {
                     domOffset + expected.children.length,
                 );
             domOffset += expected.children.length;
-            if (p === pages[target])
-                elements = p.wrapped
-                    ? dom.length === 1
-                        ? Array.from(dom[0].children)
-                        : null
-                    : dom;
+            if (p === pages[target]) {
+                if (p.dialogue) {
+                    var dialogueBody = dom.length === 1 ? dom[0].querySelector('.story-dialogue-body') : null;
+                    elements = dialogueBody ? Array.from(dialogueBody.children) : null;
+                } else {
+                    elements = p.wrapped
+                        ? dom.length === 1
+                            ? Array.from(dom[0].children)
+                            : null
+                        : dom;
+                }
+            }
         });
         if (!elements) return null;
         var page = pages[target],
@@ -204,9 +210,12 @@ var speechInlinePlayer = (function () {
                 return md.render(b.text);
             });
         var expectedPage = template(page.html).content,
-            expectedInner = page.wrapped
-                ? expectedPage.firstElementChild.innerHTML
-                : canonical(page.html);
+            expectedDialogueBody = page.dialogue ? expectedPage.querySelector('.story-dialogue-body') : null,
+            expectedInner = page.dialogue
+                ? (expectedDialogueBody ? expectedDialogueBody.innerHTML : '')
+                : page.wrapped
+                    ? expectedPage.firstElementChild.innerHTML
+                    : canonical(page.html);
         if (canonical(html.join('')) !== expectedInner) return null;
         var offset = 0,
             result = null;

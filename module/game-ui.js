@@ -826,6 +826,7 @@ function updateMoodDisplay() {
     const base = Math.max(0, Math.min(100, playerMood));
     const overcap = over ? playerMood - 100 : 0;
     const fillWidth = base;
+    container.style.setProperty('--energy-opacity', String(0.65 + 0.35 * base / 100));
 
     container.innerHTML = `
         <span class="mood-text">体力 ${playerMood}</span>
@@ -1035,8 +1036,10 @@ function stripInlineSpeechMarkers(text) {
 
 // 把一回合 assistant 原文渲染为与当时观看体验一致的分页 HTML（不含事件描述页/图层逻辑）：
 // 复刻 updateStoryText 核心——帧解析 + markdownit；有标记帧→页=帧；无标记→自然段分页并剥离“|”段尾
-function _buildHistoryPages(text) {
+function _buildHistoryPages(text, record) {
+    const rawInput = text;
     text = stripInlineSpeechMarkers(text);
+    const rawSource = _resolveStoryRawSource(text, rawInput !== text ? rawInput : null, record);
     const md = window.markdownit({
         html: true,
         breaks: true,
@@ -1047,7 +1050,8 @@ function _buildHistoryPages(text) {
     const hasFrames = Array.isArray(parsed) && parsed.some(f => !f.tail);
     if (GameMode === 1) {
         if (parsed && parsed.length > 0) {
-            return parsed.map(data => md.render(data.text || ''));
+            const speakers = _extractStoryFrameSpeakers(text, rawSource, parsed);
+            return parsed.map((data, i) => _renderStoryBlockHtml(md.render(data.text || ''), speakers[i], false));
         }
         let gm1Text = text.replace(/\n+/g, '\n');
         gm1Text = gm1Text.replace(/(\r\n)+/g, '\n');
@@ -1055,7 +1059,8 @@ function _buildHistoryPages(text) {
         return [md.render(gm1Text)];
     }
     if (hasFrames) {
-        return parsed.map(data => `<div class="story-paragraph">${md.render(data.text || '')}</div>`);
+        const speakers = _extractStoryFrameSpeakers(text, rawSource, parsed);
+        return parsed.map((data, i) => _renderStoryBlockHtml(md.render(data.text || ''), speakers[i], true));
     }
     let processedText = text.replace(/\n+/g, '\n');
     processedText = processedText.replace(/(\r\n)+/g, '\n');
@@ -1063,10 +1068,81 @@ function _buildHistoryPages(text) {
     const rawParagraphs = processedText.split('\n').filter(part => part.trim());
     const cleanedParagraphs = rawParagraphs.map(part => part.split('|')[0].trim()).filter(p => p.length > 0);
     if (cleanedParagraphs.length > 0) {
-        return cleanedParagraphs.map(p => `<div class="story-paragraph">${md.render(p)}</div>`);
+        const speakers = _extractStoryFrameSpeakers(text, rawSource, cleanedParagraphs);
+        return cleanedParagraphs.map((p, i) => _renderStoryBlockHtml(md.render(p), speakers[i], true));
     }
     const stripped = processedText.split('\n').map(line => line.split('|')[0].trim()).join('\n');
     return [md.render(stripped)];
+}
+
+let currentStoryRawSource = null;
+
+function _escapeStoryHtml(str) {
+    return String(str || '').replace(/[&<>"']/g, ch => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+    }[ch]));
+}
+
+function _storySpeakerLabel(speakerId) {
+    if (!speakerId) return '';
+    if (typeof presentationSpeakers !== 'undefined' && typeof presentationSpeakers.speakerLabel === 'function') {
+        return presentationSpeakers.speakerLabel(speakerId);
+    }
+    if (speakerId === 'USER') {
+        const name = typeof gameData !== 'undefined' && gameData && typeof gameData.playerName === 'string'
+            ? gameData.playerName.trim() : '';
+        return name || '主角';
+    }
+    if (typeof npcs !== 'undefined' && npcs && Object.hasOwn(npcs, speakerId)) {
+        return npcs[speakerId]?.name || '';
+    }
+    return '';
+}
+
+function _resolveStoryRawSource(cleanText, explicitRawSource, record) {
+    if (typeof explicitRawSource === 'string' && explicitRawSource) return explicitRawSource;
+    const fromRecord = record?.roundSpeech?.rawSource || record?.speakerSource?.rawSource;
+    if (typeof fromRecord === 'string' && fromRecord) return fromRecord;
+    const turns = _getAssistantTurns();
+    for (let i = turns.length - 1; i >= 0; i--) {
+        const item = turns[i];
+        if (item && item.content === cleanText) {
+            const candidate = item.roundSpeech?.rawSource || item.speakerSource?.rawSource;
+            if (typeof candidate === 'string' && candidate) return candidate;
+        }
+    }
+    return null;
+}
+
+function _extractStoryFrameSpeakers(cleanText, rawSource, frames) {
+    if (!Array.isArray(frames) || !frames.length) return [];
+    if (typeof rawSource === 'string' && rawSource && typeof presentationSpeakers !== 'undefined' &&
+        typeof presentationSpeakers.speakersForFrames === 'function') {
+        return presentationSpeakers.speakersForFrames(cleanText, rawSource, frames);
+    }
+    return frames.map(() => null);
+}
+
+// img/dialogue-faces.webp 每行四格，最后一格是主角。无对应立绘的角色保留名签。
+const storyFaceNames = ['呼延显','唐沐梨','姬姒','安慕','施延年','洛潜幽','洞庭君','玄天青',
+    '破阵子','神秘杂役','苓雪妃','萧白瑚','钱塘君','雨烛','鹿椿若'];
+function _renderStoryBlockHtml(renderedHtml, speakerId, wrapPlain) {
+    const label = _storySpeakerLabel(speakerId);
+    if (speakerId === 'UNKNOWN' || (speakerId && label)) {
+        const roleClass = speakerId === 'USER' ? 'story-dialogue-user' : 'story-dialogue-npc';
+        const face = speakerId === 'USER' ? 15 : storyFaceNames.indexOf(label);
+        const avatar = face < 0 ? '' : ` style="--face-x:${(face % 4) * 100 / 3}%;--face-y:${Math.floor(face / 4) * 100 / 3}%"`;
+        return `<div class="story-paragraph story-dialogue-row ${roleClass}" data-speaker="${_escapeStoryHtml(speakerId)}">`
+            + `<div class="story-dialogue-bubble">`
+            + (label ? `<div class="story-dialogue-speaker${face < 0 ? '' : ' story-face'}"${avatar} title="${_escapeStoryHtml(label)}">${_escapeStoryHtml(label)}</div>` : '')
+            + `<div class="story-dialogue-body">${renderedHtml}</div>`
+            + `</div></div>`;
+    }
+    return wrapPlain ? `<div class="story-paragraph">${renderedHtml}</div>` : renderedHtml;
 }
 
 // 跳回最新回合原文：runTurn 发起 / 收起 / 再展开时调用（幂等）
@@ -1106,14 +1182,17 @@ function jumpToStoryHistoryPage() {
 }
 
 // 渲染主要故事文本（供 pipeline / 开场白调用）
-function renderMainText(text) {
+function renderMainText(text, options) {
     if (!text) return;
-    updateStoryText(text);
+    updateStoryText(text, options);
 }
 
 // 更新故事文本（支持分页）
-function updateStoryText(text) {
+function updateStoryText(text, options) {
+    const rawInput = text;
     text = stripInlineSpeechMarkers(text);
+    const rawSource = _resolveStoryRawSource(text, options?.rawSource || (rawInput !== text ? rawInput : null), null);
+    currentStoryRawSource = rawSource || null;
     if (typeof speechService !== 'undefined' && text !== currentStoryText) speechService.stop();
     if (typeof speechPlaybackUI !== 'undefined' && text !== currentStoryText) speechPlaybackUI.invalidate();
     storySpeechPages = [];
@@ -1138,9 +1217,13 @@ function updateStoryText(text) {
     if (GameMode === 1) {
         if (parsed && parsed.length > 0) {
             slgModeData = parsed;
-            storyPages = slgModeData.map(data => {
-                const text = data.text || '', html = md.render(text);
-                storySpeechPages.push({text, html, wrapped:false, htmlEnabled:true, event:false});
+            const speakers = _extractStoryFrameSpeakers(text, rawSource, slgModeData);
+            storyPages = slgModeData.map((data, i) => {
+                const segText = data.text || '';
+                const speakerId = speakers[i] || null;
+                const isDialogue = speakerId === 'UNKNOWN' || !!(speakerId && _storySpeakerLabel(speakerId));
+                const html = _renderStoryBlockHtml(md.render(segText), speakerId, false);
+                storySpeechPages.push({text: segText, html, wrapped: isDialogue, dialogue: isDialogue, speakerId: isDialogue ? speakerId : null, htmlEnabled: true, event: false});
                 return html;
             });
         } else {
@@ -1150,13 +1233,17 @@ function updateStoryText(text) {
             processedText = processedText.replace(/(\r\n)+/g, '\n');
             processedText = processedText.replace(/\r+/g, '\n');
             storyPages = [md.render(processedText)];
-            storySpeechPages.push({text:processedText, html:storyPages[0], wrapped:false, htmlEnabled:true, event:false});
+            storySpeechPages.push({text:processedText, html:storyPages[0], wrapped:false, dialogue:false, speakerId:null, htmlEnabled:true, event:false});
         }
     } else if (hasFrames) {
         slgModeData = parsed;
-        storyPages = slgModeData.map(data => {
-            const text = data.text || '', html = `<div class="story-paragraph">${md.render(text)}</div>`;
-            storySpeechPages.push({text, html, wrapped:true, htmlEnabled:true, event:false});
+        const speakers = _extractStoryFrameSpeakers(text, rawSource, slgModeData);
+        storyPages = slgModeData.map((data, i) => {
+            const segText = data.text || '';
+            const speakerId = speakers[i] || null;
+            const isDialogue = speakerId === 'UNKNOWN' || !!(speakerId && _storySpeakerLabel(speakerId));
+            const html = _renderStoryBlockHtml(md.render(segText), speakerId, true);
+            storySpeechPages.push({text: segText, html, wrapped: true, dialogue: isDialogue, speakerId: isDialogue ? speakerId : null, htmlEnabled: true, event: false});
             return html;
         });
     } else {
@@ -1170,17 +1257,20 @@ function updateStoryText(text) {
         const cleanedParagraphs = rawParagraphs.map(part => part.split('|')[0].trim()).filter(p => p.length > 0);
         
         if (cleanedParagraphs.length > 0) {
-            storyPages = cleanedParagraphs.map(p => {
+            const speakers = _extractStoryFrameSpeakers(text, rawSource, cleanedParagraphs);
+            storyPages = cleanedParagraphs.map((p, i) => {
                 const rendered = md.render(p);
-                const html = `<div class="story-paragraph">${rendered}</div>`;
-                storySpeechPages.push({text:p, html, wrapped:true, htmlEnabled:true, event:false});
+                const speakerId = speakers[i] || null;
+                const isDialogue = speakerId === 'UNKNOWN' || !!(speakerId && _storySpeakerLabel(speakerId));
+                const html = _renderStoryBlockHtml(rendered, speakerId, true);
+                storySpeechPages.push({text: p, html, wrapped: true, dialogue: isDialogue, speakerId: isDialogue ? speakerId : null, htmlEnabled: true, event: false});
                 return html;
             });
         } else {
             const stripped = processedText.split('\n').map(line => line.split('|')[0].trim()).join('\n');
             const rendered = md.render(stripped);
             storyPages = [rendered];
-            storySpeechPages.push({text:stripped, html:rendered, wrapped:false, htmlEnabled:true, event:false});
+            storySpeechPages.push({text:stripped, html:rendered, wrapped:false, dialogue:false, speakerId:null, htmlEnabled:true, event:false});
         }
     }
 
@@ -1349,7 +1439,9 @@ function layoutPortraitSpread(element, wrapper) {
     const paper = getComputedStyle(wrapper);
     const height = wrapper.clientHeight - parseFloat(paper.paddingTop) - parseFloat(paper.paddingBottom);
     if (!(width > 0 && height > 0)) return null;
-    const geometry = [GameMode, cgContentEnabled, portraitFontEpoch, width, height, style.fontFamily, style.fontSize,
+    const uiStyleClass = Array.from(document.body.classList).find(c => c.startsWith('ui-style-')) || '';
+    const geometry = [GameMode, cgContentEnabled, portraitFontEpoch, uiStyleClass, _storySpeakerLabel('USER'),
+        width, height, style.fontFamily, style.fontSize,
         style.lineHeight, style.letterSpacing, style.fontWeight, style.textIndent].join('|');
     if (portraitSpread?.source === storyPages && portraitSpread.frames === slgModeData &&
         portraitSpread.speech === storySpeechPages && portraitSpread.geometry === geometry) return portraitSpread.pages;
@@ -1360,6 +1452,7 @@ function layoutPortraitSpread(element, wrapper) {
         position: 'absolute',
         visibility: 'hidden',
         pointerEvents: 'none',
+        display: 'flow-root',
         width: width + 'px',
         fontFamily: style.fontFamily,
         fontSize: style.fontSize,
@@ -1378,9 +1471,16 @@ function layoutPortraitSpread(element, wrapper) {
     try {
         for (const [index, entry] of storySpeechPages.entries()) {
             const frame = slgModeData[index];
-            probe.textContent = entry.text.replace(/<br\s*\/?\s*>/gi, '\n');
+            const plainText = entry.text.replace(/<br\s*\/?\s*>/gi, '\n');
+            // 与正文共用气泡和名签（含印章、头像），只注入已转义的文本。
+            if (entry.dialogue && entry.speakerId) {
+                const body = _escapeStoryHtml(plainText).replace(/\n/g, '<br>');
+                probe.innerHTML = _renderStoryBlockHtml(`<p>${body}</p>`, entry.speakerId, true);
+            } else {
+                probe.textContent = plainText;
+            }
             rows.push({
-                height: probe.offsetHeight,
+                height: probe.getBoundingClientRect().height,
                 event: entry.event,
                 scene: frame?.scene,
                 cg: galPresentation.cgKeyOf(frame),
@@ -1477,7 +1577,7 @@ function updateStoryDisplay() {
         if (storyHistoryOffset > maxHistoryOffset) storyHistoryOffset = Math.max(0, maxHistoryOffset);
         if (storyHistoryOffset > 0 && maxHistoryOffset >= 0) {
             const turnIndex = historyTurns.length - 1 - storyHistoryOffset;
-            storyElement.innerHTML = _buildHistoryPages(historyTurns[turnIndex].content).join('');
+            storyElement.innerHTML = _buildHistoryPages(historyTurns[turnIndex].content, historyTurns[turnIndex]).join('');
         } else {
             storyElement.innerHTML = (stageReading ? storyPages.filter((_,i) => !storySpeechPages[i]?.event) : storyPages).join('');
         }

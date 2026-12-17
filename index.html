@@ -106,7 +106,7 @@
     <link rel="stylesheet" href="module/dialog-panel.css?v=1">
     <link rel="stylesheet" href="module/side-quest-panel.css?v=4">
     <link rel="stylesheet" href="ui/profile-folio.css">
-    <link rel="stylesheet" href="ui/stage-story.css?v=20261212-corner-uniform">
+    <link rel="stylesheet" href="ui/stage-story.css?v=20261217-folio3">
     <link rel="stylesheet" href="ui/gal-portrait-effects.css?v=20261215-marks">
     <link rel="stylesheet" href="ui/speech/playback.css?v=portrait-replay-20261129">
     <link rel="stylesheet" href="ui/speech/settings.css?v=restore-defaults-20261129">
@@ -114,10 +114,10 @@
     <link rel="stylesheet" href="module/scrollbar-skin.css?v=1">
     <link rel="stylesheet" href="module/game-styles-rouge.css?v=20261212-corner-uniform">
     <link rel="stylesheet" href="module/npc-selection.css?v=20261203-proportional-type">
-    <link rel="stylesheet" href="module/pixel-landscape.css?v=20261216-silver">
+    <link rel="stylesheet" href="module/pixel-landscape.css?v=20261217-diamond-fade">
     <link rel="stylesheet" href="module/pixel-icons.css?v=20261216-sect">
     <link rel="stylesheet" href="module/pixel-dialogs.css?v=20261216-sect">
-    <script defer src="module/pixel-landscape.js?v=20261216-sect"></script>
+    <script defer src="module/pixel-landscape.js?v=20261217-prose"></script>
     <script src="module/ui-theme-bridge.js?v=20261203" defer></script>
     <script src="module/panel-viewport.js?v=20261203" defer></script>
     <script src="module/inventory-panel.js?v=20261203" defer></script>
@@ -1289,7 +1289,7 @@
     <script src="module/gal-portrait-motion.js?v=20261213-gal-motion"></script>
     <script src="module/gal-portrait-marks.js?v=20261216-rays"></script>
     <script src="module/gal-portrait-effects.js?v=20261215-marks"></script>
-    <script src="module/game-ui.js?v=20261215-marks"></script>
+    <script src="module/game-ui.js?v=20261217-hud2"></script>
     <script src="module/profile-folio.js"></script>
     <script src="module/game-helpers.js?v=portrait-motion-20261210"></script>
     <script src="module/game-events.js?v=bounty-return-1"></script>
@@ -1331,7 +1331,7 @@
     <script src="module/side-quest-service.js?v=stage-unify-20261118c"></script>
     <script src="module/side-quest-runner.js?v=stage-unify-20261118c"></script>
     <script src="module/side-quest-panel.js?v=task-info-1"></script>
-    <script src="module/pipeline.js?v=import-commit-1203"></script>
+    <script src="module/pipeline.js?v=20261217-folio3"></script>
     
     <!-- UI 模块 -->
     <script src="ui/config-modal.js?v=ai-speech-settings-1201"></script>
@@ -1353,10 +1353,10 @@
     <script src="module/presentation-plan.js?v=import-commit-1203"></script>
 
     <script src="ui/speech/settings.js?v=scene-only-1210"></script>
-    <script src="ui/speech/playback.js?v=portrait-replay-20261129"></script>
+    <script src="ui/speech/playback.js?v=20261217-folio3"></script>
     <script src="module/stage-story-media.js?v=combine-1204"></script>
-    <script src="module/presentation-speakers.js?v=portrait-motion-20261210"></script>
-    <script src="module/stage-story.js?v=20261212-op-input"></script>
+    <script src="module/presentation-speakers.js?v=20261217-folio3"></script>
+    <script src="module/stage-story.js?v=20261217-folio3"></script>
 
     <script>
         // 记录原始渲染环境状态
@@ -1842,8 +1842,13 @@ const outPut = `
          * 渲染正文 + 应用 SUMMARY + 应用 SIDE_NOTE
          */
         function applyParsedInit(parsed) {
+            var _rawMainText = parsed.mainText;
+            if (parsed.mainText && typeof stripInlineSpeechMarkers === 'function') {
+                parsed.mainText = stripInlineSpeechMarkers(parsed.mainText);
+            }
+            var _speakerRawSource = (_rawMainText && _rawMainText !== parsed.mainText) ? _rawMainText : null;
             if (parsed.mainText) {
-                updateStoryText(parsed.mainText);
+                updateStoryText(parsed.mainText, _speakerRawSource ? { rawSource: _speakerRawSource } : undefined);
             }
             if (parsed.summaries && parsed.summaries.length > 0) {
                 var sumContent = parsed.summaries.join('\n');
@@ -1890,12 +1895,28 @@ const outPut = `
                         var _uiConvForOpening = storageService.loadUIConversation();
                         if (_uiConvForOpening.length === 0 && parsed.mainText) {
                             var _openingMsgId = 'a' + Date.now();
+                            var _openingPlan = null;
+                            if (typeof presentationPlan !== 'undefined') {
+                                try { _openingPlan = presentationPlan.captureCurrent(parsed.mainText, 'committed', ''); } catch (_) {}
+                            }
+                            var _openingSpeakerSource = _speakerRawSource
+                                ? {
+                                    version: 'script-v1',
+                                    rawSource: _speakerRawSource,
+                                    sourceHash: _openingPlan && _openingPlan.sourceHash
+                                        ? _openingPlan.sourceHash
+                                        : (typeof presentationPlan !== 'undefined' && presentationPlan.hash ? presentationPlan.hash(parsed.mainText) : '')
+                                }
+                                : null;
                             storageService.appendUIConversation({
                                 id: _openingMsgId,
                                 role: 'assistant',
+                                kind: 'opening',
                                 content: parsed.mainText,
                                 week: typeof currentWeek !== 'undefined' ? currentWeek : 1,
-                                createdAt: Date.now()
+                                createdAt: Date.now(),
+                                ...(_openingPlan ? { presentationPlan: _openingPlan } : {}),
+                                ...(_openingSpeakerSource ? { speakerSource: _openingSpeakerSource } : {})
                             });
                             if (parsed.summaries && parsed.summaries.length > 0 && typeof summaryHistoryService !== 'undefined') {
                                 summaryHistoryService.append(parsed.summaries, 'special_event', _openingMsgId);
@@ -4286,6 +4307,7 @@ function buildSaveName() {
         async function saveCheatValues() {
             if(typeof speechService!=='undefined'&&!speechService.guardProgress())return;
             // 更新角色名称
+            var _prevPlayerName = gameData.playerName;
             var newName = document.getElementById('cheat-playername').value.trim();
             gameData.playerName = newName || '主角';
             // 更新天赋属性
@@ -4331,6 +4353,9 @@ function buildSaveName() {
             
             // 更新所有显示
             updateAllDisplays();
+            if (gameData.playerName !== _prevPlayerName && currentStoryText && typeof updateStoryText === 'function') {
+                updateStoryText(currentStoryText, typeof currentStoryRawSource === 'string' && currentStoryRawSource ? { rawSource: currentStoryRawSource } : undefined);
+            }
             
             // 如果在关系界面，更新关系显示
             if (document.getElementById('relationships-scene').__dp?.isOpen()) {
@@ -5408,6 +5433,10 @@ function buildSaveName() {
             document.body.classList.remove('ui-style-ancient', 'ui-style-flat', 'ui-style-pixel');
             document.body.classList.add(style === 2 ? 'ui-style-pixel' : (style === 1 ? 'ui-style-flat' : 'ui-style-ancient'));
             applyAncientLeadWrap(); // 风格切换后确保字牌包裹（扁平下无样式，包裹无害）
+            if (typeof updateStoryDisplay === 'function' && typeof currentStoryText === 'string' && currentStoryText &&
+                !(typeof presentationAdapter !== 'undefined' && presentationAdapter.blocksOriginal())) {
+                updateStoryDisplay();
+            }
         }
         // 首次加载即执行一次（脚本位于 body 尾部，DOM 已就绪）
         applyAncientLeadWrap();

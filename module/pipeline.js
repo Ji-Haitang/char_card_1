@@ -897,8 +897,12 @@ var pipeline = (function() {
 
             // 2. 解析 AI 回复
             var parsed = responseParser.run(rawText);
+            var _rawMainText = parsed.mainText;
             if(media&&typeof media.mainText==='string')parsed.mainText=media.mainText;
             else if(parsed.mainText&&typeof stripInlineSpeechMarkers==='function')parsed.mainText=stripInlineSpeechMarkers(parsed.mainText);
+            var _speakerRawSource = (media && media.roundSpeech && media.roundSpeech.rawSource)
+                || (media && media.singleSpeech && media.singleSpeech.rawSource)
+                || (_rawMainText && _rawMainText !== parsed.mainText ? _rawMainText : null);
 
             // 3. 应用 SIDE_NOTE 和摘要到全局变量
             _applyParsedSideNote(parsed);
@@ -948,7 +952,7 @@ var pipeline = (function() {
 
             // 5. 最终渲染（完整解析后的 mainText）
             if (typeof renderMainText === 'function') {
-                renderMainText(parsed.mainText);
+                renderMainText(parsed.mainText, _speakerRawSource ? { rawSource: _speakerRawSource } : undefined);
             }
             // 5.1 操作层表情立绘统一切换（仅 GameMode 0；取本次回复各 NPC 末次表情，仅 commit 路径应用一次）
             if (typeof updateNpcTurnEmotions === 'function' && typeof refreshNpcEmotionPortraits === 'function') {
@@ -1058,6 +1062,15 @@ var pipeline = (function() {
                 if(typeof presentationPlan!=='undefined')try{
                     _readingPlan=media&&media.readingPlan?presentationPlan.withCurrentWorld(parsed.mainText,media.readingPlan):presentationPlan.captureCurrent(parsed.mainText,'committed','');
                 }catch(e){console.warn('[Presentation] 计划未保存:',e.message);}
+                var _speakerSource = (!media || !media.roundSpeech) && _speakerRawSource && _speakerRawSource !== parsed.mainText
+                    ? {
+                        version: 'script-v1',
+                        rawSource: _speakerRawSource,
+                        sourceHash: _readingPlan && _readingPlan.sourceHash
+                            ? _readingPlan.sourceHash
+                            : (typeof presentationPlan !== 'undefined' && presentationPlan.hash ? presentationPlan.hash(parsed.mainText) : '')
+                    }
+                    : null;
                 storageService.appendUIConversation({
                     id: _publishedId,
                     role: 'assistant',
@@ -1065,6 +1078,7 @@ var pipeline = (function() {
                     week: currentWeek,
                     createdAt: Date.now(),
                     ...(_readingPlan?{presentationPlan:_readingPlan}:{}),
+                    ...(_speakerSource?{speakerSource:_speakerSource}:{}),
                     ...(media&&media.singleSpeech?{singleSpeech:media.singleSpeech}:{}),
                     ...(media&&media.roundSpeech?{roundSpeech:media.roundSpeech}:{})
                 });

@@ -54,18 +54,51 @@ const stageStory = (() => {
         // 配音合成期只等声音：立绘照常活动，不跟着整轮 busy 一起冻住。
         galPresentation.pauseLayers(display.layer, document.hidden || readingBusy() || ((display.editing || isStoryExpanded) && !sight));
     }
-    const recordKey = record => JSON.stringify([record?.id, record?.createdAt, record?.content, record?.roundSpeech?.version, record?.roundSpeech?.rawSource, record?.roundSpeech?.sourceHash]);
+    const recordKey = record => JSON.stringify([
+        record?.id, record?.createdAt, record?.content,
+        record?.roundSpeech?.version, record?.roundSpeech?.rawSource, record?.roundSpeech?.sourceHash,
+        record?.speakerSource?.version, record?.speakerSource?.rawSource, record?.speakerSource?.sourceHash,
+    ]);
     const currentRecord = () => _getAssistantTurns().at(-1);
-    function speakerFor(frame, page) {
+    function speakerLabel(speakerId) {
+        if (!speakerId) return '';
+        if (typeof presentationSpeakers !== 'undefined' && typeof presentationSpeakers.speakerLabel === 'function') {
+            return presentationSpeakers.speakerLabel(speakerId);
+        }
+        if (speakerId === 'USER') {
+            const name = typeof gameData !== 'undefined' && gameData && typeof gameData.playerName === 'string'
+                ? gameData.playerName.trim() : '';
+            return name || '主角';
+        }
+        return npcs[speakerId]?.name || '';
+    }
+    function speakerRecordForBook() {
         const record = currentRecord();
-        if (record?.content !== book.source || !record.roundSpeech?.rawSource) return null;
-        const identity = recordKey(record);
+        if (record?.content === book.source && (record.roundSpeech?.rawSource || record.speakerSource?.rawSource)) {
+            return { record, identity: recordKey(record) };
+        }
+        if (typeof currentStoryRawSource === 'string' && currentStoryRawSource && book.plan?.sourceHash) {
+            const synthetic = {
+                id: null,
+                createdAt: null,
+                content: book.source,
+                speakerSource: { version: 'script-v1', rawSource: currentStoryRawSource, sourceHash: book.plan.sourceHash },
+            };
+            return { record: synthetic, identity: recordKey(synthetic) };
+        }
+        return null;
+    }
+    function speakerInfoFor(frame, page) {
+        const empty = { labelSpeakerId: null, portraitSpeakerId: null };
+        const source = speakerRecordForBook();
+        if (!source) return empty;
+        const { record, identity } = source;
         if (book.speakers?.identity !== identity) {
             const targetBook = book, projection = {identity, ranges:null};
             book.speakers = projection;
             const roster = Object.entries(npcs).filter(([id]) => id !== 'USER').map(([id, npc]) => ({id, name:npc.name}));
-            presentationSpeakers.project(record, book.plan, roster).then(ranges => {
-                if (book !== targetBook || book.speakers !== projection || !mediaContext.isCurrent(book.context) || recordKey(currentRecord()) !== identity) return;
+            presentationSpeakers.project(record, book.plan, roster, { includeUser: true, allowScriptSource: true }).then(ranges => {
+                if (book !== targetBook || book.speakers !== projection || !mediaContext.isCurrent(book.context) || speakerRecordForBook()?.identity !== identity) return;
                 projection.ranges = ranges;
                 // Resolve the visible page now; the projection itself never retains a sentence or root.
                 if (display && book.pages[book.index]) draw('refresh');
@@ -75,23 +108,26 @@ const stageStory = (() => {
             });
         }
         const projection = book.speakers;
-        if (!projection.ranges || isStoryExpanded || display.editing || storyHistoryOffset) return null;
+        if (!projection.ranges || isStoryExpanded || display.editing || storyHistoryOffset) return empty;
         const speakerId = presentationSpeakers.speakerFor(projection.ranges, frame, page);
-        return frame.cast?.some(actor => actor.id === speakerId) ? speakerId : null;
+        if (!speakerId) return empty;
+        if (speakerId === 'USER') return { labelSpeakerId: 'USER', portraitSpeakerId: null };
+        return frame.cast?.some(actor => actor.id === speakerId)
+            ? { labelSpeakerId: speakerId, portraitSpeakerId: speakerId }
+            : empty;
     }
     function draw(reason = 'refresh') {
         const {plan,pages,index} = book, page = pages[index];
         if (!page) return;
         const frame = plan.frames[page.frameIndex];
-        let speakerId = null;
+        const { labelSpeakerId, portraitSpeakerId } = speakerInfoFor(frame, page);
         if (frame.scene === 'none' && !frame.cast?.length && frame.cg === 'none') {
             releaseLayer(display.layer); display.layer?.remove(); display.layer = null;
         } else {
-            speakerId = speakerFor(frame, page);
             const opts = {mode:GameMode, missing:display.missing, portraitFallback:true, layerClass:'stage-story-layers',
                 context:{...plan.world, frames:plan.frames, frameIndex:page.frameIndex, skin:display.skin, cgEnabled:cgContentEnabled},
                 presentation:{sourceKey:book.sourceKey, positionKey:`${page.frameIndex}:${page.start}:${page.end}`, frameKey:String(page.frameIndex),
-                    reason, covered:false, speakerId}};
+                    reason, covered:false, speakerId:portraitSpeakerId}};
             if (display.layer && !display.layer.isConnected) {releaseLayer(display.layer); display.layer = null;}
             display.layer = display.layer ? galPresentation.updateLayers(display.layer, frame, opts)
                 : galPresentation.renderLayers(id('main-viewport'), frame, opts);
@@ -99,11 +135,11 @@ const stageStory = (() => {
         }
         const line = area().querySelector('.stage-line');
         line.querySelector('p').textContent = frame.text.slice(page.start,page.end).replace(/<br\s*\/?\s*>/gi,'\n').trim();
-        // 说话人名签与立绘明暗用同一份投影结果；不在场或非配音回合时整块隐藏。
+        // 说话人名签显示在场 NPC 与主角（USER）；无归属或旁白时整块隐藏。
         const name = line.querySelector('.stage-speaker');
         if (name) {
-            const label = speakerId ? (npcs[speakerId]?.name || '') : '';
-            name.textContent = label; name.hidden = !label; name.dataset.speaker = speakerId || '';
+            const label = speakerLabel(labelSpeakerId);
+            name.textContent = label; name.hidden = !label; name.dataset.speaker = labelSpeakerId || '';
         }
         const last=index===pages.length-1, next=line.lastElementChild;
         line.firstElementChild.disabled=index===0; next.disabled=last && !canReturn();
@@ -244,6 +280,7 @@ const stageStory = (() => {
                     book.pages=pagesFor(saved.plan.frames);
                     book.index=Math.min(book.index,Math.max(0,book.pages.length-1));
                 }
+                if (book.pages[book.index]) draw('refresh');
                 display.media?.sync();
             }
             return;
