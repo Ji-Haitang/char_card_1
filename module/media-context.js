@@ -14,6 +14,7 @@ var mediaContext = (function () {
     }
     function invalidate(){
         epoch++;
+        if(typeof speechService!=='undefined')speechService.cancelBackground?.();
         if(typeof stageStory!=='undefined')stageStory.reset();
         if(typeof speechService!=='undefined')speechService.cancelTurn();
         if(typeof speechService!=='undefined')speechService.stop();

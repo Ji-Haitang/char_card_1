@@ -1,15 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { harness, FAKE_KEY } from './media-speech-fixture.mjs';
+import { harness, FAKE_KEY, mp3 } from './media-speech-fixture.mjs';
 
 const root = new URL('../', import.meta.url);
-test('speech has eight core files, a single ordered HTML load and one game-facing entry', () => {
-    const names = ['config.js', 'msgpack.js', 'plan.js', 'playback.js', 'provider.js', 'runtime.js', 'service.js', 'store.js'];
+test('speech has eleven core files, a single ordered HTML load and one game-facing entry', () => {
+    const names = ['background.js', 'config.js', 'fish-auth.js', 'fish-mcp.js', 'msgpack.js', 'plan.js', 'playback.js', 'provider.js', 'runtime.js', 'service.js', 'store.js'];
     assert.deepEqual(fs.readdirSync(new URL('module/speech/', root)).sort(), names);
     const html = fs.readFileSync(new URL('index.html', root), 'utf8');
     const scripts = [...html.matchAll(/src="(module\/speech\/[^"?]+)\?/g)].map(m => m[1]);
-    assert.deepEqual(scripts, ['msgpack', 'provider', 'plan', 'config', 'store', 'playback', 'runtime', 'service'].map(n => 'module/speech/' + n + '.js'));
+    assert.deepEqual(scripts, ['msgpack', 'fish-auth', 'fish-mcp', 'provider', 'plan', 'config', 'store', 'playback', 'runtime', 'service', 'background'].map(n => 'module/speech/' + n + '.js'));
     for (const name of ['pipeline', 'game-ui', 'stage-story', 'media-context']) {
         const source = fs.readFileSync(new URL('module/' + name + '.js', root), 'utf8');
         assert.doesNotMatch(source, /\bspeech(?:Turn|Round|Plan|InlinePlayer|SingleTest|RoundPlayback)\b/);
@@ -46,4 +46,31 @@ test('unsupported provider records are rejected without migration, network or da
     assert.equal(h.writes.length, 0);
     assert.equal(h.requests.length, 0);
     assert.deepEqual(h.settings.get('config:main'), saved);
+});
+
+test('MCP persists without a key and routes only validated MP3 through the speech service', async () => {
+    const h = harness(), config = h.get('speechConfig'), calls = [];
+    await h.configure();
+    assert.equal((await config.get()).provider.channel, 'api');
+    await config.save({ provider: { kind: 'fish-drama3', channel: 'mcp', apiKey: '' } });
+    assert.equal((await config.get()).provider.channel, 'mcp');
+    const plan = await h.plan();
+    const prepare = () => h.get('speechService').prepare(h.turnFor(plan), plan);
+    h.sandbox.fishMcp = { connected: () => false };
+    await assert.rejects(prepare(), { code: 'mcp' });
+    h.sandbox.fishMcp = { connected: () => true, synthesize: async () => new Blob(['invalid'], { type: 'audio/mpeg' }) };
+    await assert.rejects(prepare(), { code: 'content_type' });
+    h.sandbox.fishMcp.synthesize = async request => {
+        calls.push(request);
+        return new Blob([mp3], { type: 'audio/mpeg' });
+    };
+    h.route.useProxy = false;
+    h.route.proxyUrl = '';
+    await h.get('speechRound').savePreferences({ enabled: true, mode: 'round' });
+    assert.ok(await h.get('speechRound').context('main'));
+    await prepare();
+    assert.equal(calls.length, 2);
+    assert.equal(calls[0].reference_id, 'public-fixture-a');
+    assert.deepEqual(Object.keys(calls[0]).sort(), ['model', 'reference_id', 'signal', 'text']);
+    assert.equal(h.requests.length, 0);
 });

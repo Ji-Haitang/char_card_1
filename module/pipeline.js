@@ -712,6 +712,10 @@ var pipeline = (function() {
             } catch (e) {}
         }
         if (typeof speechService !== 'undefined') {
+            // 正文提交与存档只等待游戏逻辑。已提交消息的录音由后台队列独立维护。
+            if (_speechRequest?.background) {
+                return speechService.finishTurn(_speechRequest, preprocessed, rawText, isRegenerate, _commitResponse);
+            }
             var _uiCountBefore = storageService.loadUIConversation().length;
             // 配音待办被暂停、取消或准备失败时本轮没有入库：流式/预设预览不得留在正文区冒充已提交内容。
             var _restorePreview = function () {
@@ -1704,7 +1708,7 @@ var pipeline = (function() {
         }
         var previewMain = '';
         try { previewMain = responseParser.extractMainText(rawOpeningText); } catch (e) {}
-        return await _finishWithSpeech('__OPENING__', rawOpeningText, false, previewMain);
+        return _finishWithSpeech('__OPENING__', rawOpeningText, false, previewMain);
     }
 
     /**
@@ -1818,8 +1822,8 @@ var pipeline = (function() {
             _stageTurnTicket = stageTurn;
             _setStreamLog('施延年整理书案');
             if (bridge) bridge.setBusy(token, true);
-            if((operation===runTurn||operation===handleSpecialEvent||operation===handleOpening)&&typeof speechService!=='undefined')_speechRequest=await speechService.beginTurn();
-            if(_speechRequest&&_speechRequest.kind==='round')return await speechService.withRoundLease(_speechRequest.workspaceId,function(){return operation.apply(null,args);});
+            if((operation===runTurn||operation===handleSpecialEvent||operation===handleOpening)&&typeof speechService!=='undefined')_speechRequest=await speechService.beginTurn({background:true});
+            if(_speechRequest&&_speechRequest.kind==='round'&&!_speechRequest.background)return await speechService.withRoundLease(_speechRequest.workspaceId,function(){return operation.apply(null,args);});
             return await operation.apply(null, args);
         } finally {
             if(typeof speechService!=='undefined')speechService.releaseTurn(_speechRequest);

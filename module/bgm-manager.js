@@ -160,31 +160,17 @@
         var isSameActiveMood = isValidMood && mood === _activeMood;
         var shouldUseMoodBgm = isValidMood && (conf > 0.75 || isSameActiveMood);
 
-        if (shouldUseMoodBgm) {
-            // ── 情绪BGM模式 ──
-            if (isSameActiveMood) return; // 同一情绪延续时，不重播也不回退到平淡BGM
-            var files = manifest[mood];
-            var picked = _pickRandom(files);
-            if (!picked) return;
-            _activeMood = mood;
-            _activeLocation = null;
-            play(picked);
-            var gd = _gameData();
-            if (gd) gd.bgmName = picked;
-        } else {
-            // ── 平淡BGM模式 ──
-            var gd = _gameData();
-            var loc = mapLoc || (gd && gd.mapLocation) || '天山派';
-            var normalizedLoc = pingdan[loc] ? loc : '天山派';
-            if (normalizedLoc === _activeLocation && _activeMood === null) return; // 位置未变，不重新播放
-            var files = pingdan[normalizedLoc];
-            var picked = _pickRandom(files);
-            if (!picked) return;
-            _activeMood = null;
-            _activeLocation = normalizedLoc;
-            play(picked);
-            if (gd) gd.bgmName = picked;
-        }
+        var gd = _gameData();
+        var loc = mapLoc || (gd && gd.mapLocation) || '天山派';
+        var normalizedLoc = pingdan[loc] ? loc : '天山派';
+        var files = shouldUseMoodBgm ? manifest[mood] : pingdan[normalizedLoc];
+        if (shouldUseMoodBgm ? isSameActiveMood : normalizedLoc === _activeLocation && _activeMood === null) return;
+        var picked = _pickRandom(files);
+        if (!picked) return;
+        _activeMood = shouldUseMoodBgm ? mood : null;
+        _activeLocation = shouldUseMoodBgm ? null : normalizedLoc;
+        play(picked);
+        if (gd) gd.bgmName = picked;
     }
 
     /**

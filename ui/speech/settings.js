@@ -4,7 +4,66 @@ var speechRoundUI = (function () {
     function owner() {
         return mediaContext.workspaceId();
     }
-    async function mount(root, workspaceId, current, showAdvanced) {
+    function mountBackground(root, inGame, current) {
+        if (typeof speechTurn === 'undefined' || !speechTurn.backgroundPolicy) return;
+        const controls = document.createElement('div');
+        controls.innerHTML = '<label>进入下一回合时<select id="sr-background-policy">' +
+            '<option value="stop">停止旧轮未提交的配音</option>' +
+            '<option value="continue">继续完成旧轮配音</option>' +
+            '<option value="priority">新回合优先，再补旧轮</option></select></label>' +
+            '<p>整轮配音在后台进行，不影响剧情和存档。停止后已提交的请求仍可能扣费。</p>' +
+            '<div id="sr-history" hidden><label>本次会话 · 历史补配<select id="sr-history-select"></select></label>' +
+            '<button type="button" class="modal-btn" id="sr-history-retry">补齐所选回合（可能扣费）</button></div>' +
+            '<p role="status" id="sr-background-status"></p>';
+        root.querySelector('#sr-status').after(controls);
+        const policy = controls.querySelector('#sr-background-policy');
+        const status = controls.querySelector('#sr-background-status');
+        policy.value = speechTurn.backgroundPolicy();
+        policy.onchange = () => {
+            try {
+                current();
+                speechTurn.setBackgroundPolicy(policy.value);
+                status.textContent = '已更新跨回合配音策略。';
+            } catch (error) {
+                policy.value = speechTurn.backgroundPolicy();
+                status.textContent = error.message;
+            }
+        };
+        if (!inGame || !speechTurn.retryBackground) return;
+        const history = () => storageService.loadUIConversation().filter(m =>
+            m?.role === 'assistant' && m.roundSpeech?.background === true && m.roundSpeech.draftId);
+        const recent = history().reverse();
+        if (!recent.length) return;
+        const select = controls.querySelector('#sr-history-select');
+        const retry = controls.querySelector('#sr-history-retry');
+        controls.querySelector('#sr-history').hidden = false;
+        recent.forEach((record, index) => {
+            const excerpt = String(record.content || '').replace(/\s+/g, ' ').trim().slice(0, 36);
+            select.add(new Option(`${index ? `往前 ${index} 轮` : '最近'} · ${excerpt}`, record.roundSpeech.draftId));
+        });
+        retry.onclick = async () => {
+            if (retry.disabled) return;
+            try {
+                current();
+                const id = select.value;
+                const record = recent[select.selectedIndex];
+                const matches = history().filter(m => m.roundSpeech.draftId === id);
+                if (!record || matches.length !== 1 || matches[0].content !== record.content)
+                    throw new Error('会话记录已变化，请重新打开语音设置。');
+                if (!confirm(`补齐「${select.selectedOptions[0].textContent}」的缺失录音？\n缓存缺失或重试可能再次扣费。确认即同意按 Fish 实际合成量支付本批费用。`)) return;
+                retry.disabled = select.disabled = true;
+                status.textContent = '正在检查本轮缓存并补配…';
+                await speechTurn.retryBackground(id);
+                current();
+                status.textContent = '已处理本轮补配请求，请查看后台配音提示。';
+            } catch (error) {
+                status.textContent = error.message || '补配请求失败，请稍后再试。';
+            } finally {
+                retry.disabled = select.disabled = false;
+            }
+        };
+    }
+    async function mount(root, workspaceId, current, showAdvanced, prepareChannel) {
         if (!root) return;
         root.textContent = '读取整轮朗读…';
         try {
@@ -34,6 +93,7 @@ var speechRoundUI = (function () {
                 showAdvanced(prefs.enabled);
             }
             displayPreferences();
+            mountBackground(root, inGame, current);
             const lastRound=inGame && storageService.loadUIConversation().filter(m=>m.role==='assistant').at(-1)?.roundSpeech;
             if(lastRound?.voiceFailures?.length){
                 const failed=lastRound.voiceFailures[0];
@@ -41,11 +101,11 @@ var speechRoundUI = (function () {
                     ? `上轮部分对白无录音：${npcs[failed.speakerId]?.name||'该角色'}的声线找不到，请检查绑定。`
                     : '上轮语音服务暂不可用，已保留正文和准备成功的录音。';
             }
-            function available() {
+            function available(allowDisable = false) {
                 current();
                 if (!root.isConnected || owner() !== workspaceId)
                     throw new Error('工作区或设置页已经切换');
-                if (mediaContext.isBusy()) throw new Error('请先完成或停止当前准备');
+                if (!allowDisable && mediaContext.isBusy()) throw new Error('当前剧情正在处理，请稍后再试。');
             }
             async function changePreferences() {
                 const toggle = $('sr-enabled');
@@ -55,9 +115,18 @@ var speechRoundUI = (function () {
                 mode.disabled = true;
                 target.disabled = true;
                 try {
-                    available();
+                    available(!toggle.checked);
+                    const saveChannel = toggle.checked && prepareChannel ? prepareChannel() : null;
                     if (toggle.checked && mode.value === 'round' && (!prefs.enabled || prefs.mode !== 'round')) {
-                        if (!confirm('开启整轮配音后，后续正文会使用已保存的 Fish 配置生成角色语音，并按发送字节计费。确认开启？')) return;
+                        const prompt = saveChannel ? '将保存当前网页积分配置并启用整轮配音。后续正文会消耗 Fish 积分，积分不足时可能扣除 API 余额。确认开启？' : '开启整轮配音后，后续正文会使用已保存的 Fish 配置生成角色语音，并按发送字节计费。确认开启？';
+                        if (!confirm(prompt)) {
+                            $('sr-status').textContent = '已取消开启整轮配音。';
+                            return;
+                        }
+                    }
+                    if (saveChannel) {
+                        await saveChannel();
+                        available();
                     }
                     prefs = await speechRound.savePreferences({
                         enabled: toggle.checked,
@@ -65,7 +134,9 @@ var speechRoundUI = (function () {
                         targetNpcId: target.value,
                     }, workspaceId);
                     current();
-                    $('sr-status').textContent = '已保存，下次生成正文时生效。';
+                    $('sr-status').textContent = prefs.enabled
+                        ? '已保存，下次生成正文时生效。'
+                        : '已停用自动配音，已缓存的声音仍可回放。已提交的请求仍可能扣费。';
                 } catch (error) {
                     if (root.isConnected) $('sr-status').textContent = error.message;
                 } finally {
@@ -433,7 +504,8 @@ var speechSingleTest = (function () {
             const savedConfig = await speechService.getConfig(workspaceId);
             current(true);
             const model = speechDrama3.modelForScene(savedConfig.provider, saved.nsfwScene);
-            selection = { plan, unit, model, turnId: speechReplay.singleTurnId(record.id, model) };
+            const channel = savedConfig.provider.channel || 'api';
+            selection = { plan, unit, model, channel, turnId: speechReplay.singleTurnId(record.id, model) };
             $('sst-line').textContent = `${npcs[unit.speakerId].name}（${model}）：${unit.text}`;
             var cost = speechDrama3.estimate(unit.text, unit.emotion || '', Date.now(), model);
             $('sst-emotion').textContent =
@@ -444,15 +516,23 @@ var speechSingleTest = (function () {
                 ' UTF-8字节，官网估价 $' +
                 cost.estimatedUsd.toFixed(5) +
                 '（非账单保证）。';
-            $('sst-generate').disabled = !speechTransport.describe().configured;
+            if (channel === 'mcp') $('sst-emotion').textContent = '表现描述：' + unit.emotion +
+                '；预计 ' + cost.billableBytes + '～' + (cost.billableBytes * 2) + ' 积分，可能后备扣除 API 余额。';
+            const route = describeChannel(channel);
+            $('sst-generate').disabled = !route.configured;
             var cached = await cachedSelection();
             current(true);
             $('sst-play').disabled = !cached;
-            status.textContent = !speechTransport.describe().configured
-                ? speechTransport.describe().message
+            status.textContent = !route.configured
+                ? route.message
                 : cached
                   ? '本机已有录音。'
                   : '尚无本机录音。合成按钮会使用已保存的 Fish 模型与声线，按字节计费。';
+        }
+        function describeChannel(channel) {
+            return channel === 'mcp'
+                ? { configured: !!globalThis.fishMcp?.connected(), message: '请先登录 Fish 网页积分账号。' }
+                : speechTransport.describe();
         }
         async function cachedSelection() {
             var hit = await speechReplay.resolve({
@@ -509,6 +589,7 @@ var speechSingleTest = (function () {
                 if (!preferences.enabled) throw new Error('配音已关闭，可回听本机录音。');
                 var settings = await speechService.getConfig(workspaceId);
                 current(true);
+                if ((settings.provider.channel || 'api') !== selection.channel) throw new Error('配音渠道已更改，请重新打开单句测试。');
                 if (speechDrama3.modelForScene(settings.provider, record.singleSpeech.nsfwScene) !== selection.model) {
                     throw new Error('配音模型已更改，请重新打开单句测试再试听。');
                 }
@@ -535,7 +616,7 @@ var speechSingleTest = (function () {
                 if (active === controller) active = null;
                 if (node.isConnected && ticket === generation)
                     $('sst-generate').disabled =
-                        !selection || !speechTransport.describe().configured;
+                        !selection || !describeChannel(selection.channel).configured;
             }
         };
         try {
@@ -560,6 +641,16 @@ var speechSingleTest = (function () {
 var speechUI = (function () {
     'use strict';
     var serial = 0;
+    function refreshAccount() {
+        const panel = document.getElementById('speech-mcp');
+        if (!panel) return;
+        const connected = !!globalThis.fishMcp?.connected();
+        panel.querySelector('[data-account]').textContent = connected ? '已登录' : '未登录';
+        panel.querySelector('[data-action="login"]').hidden = connected;
+        panel.querySelector('[data-action="logout"]').hidden = !connected;
+        panel.querySelector('[data-action="balance"]').hidden = !connected;
+    }
+    window.addEventListener('fish-auth-change', refreshAccount);
     async function render(root, onDirtyChange) {
         if (!root) return;
         var ticket = ++serial,
@@ -583,12 +674,19 @@ var speechUI = (function () {
             root.innerHTML =
                 '<style>#speech-panel-root form label{display:block;margin-bottom:6px}#speech-panel-root input:not([type=checkbox]),#speech-panel-root select,#speech-panel-root textarea{box-sizing:border-box;max-width:100%;width:100%}#speech-panel-root fieldset{min-width:0;margin:10px 0}#speech-panel-root .speech-voice-row{display:grid;grid-template-columns:minmax(0,1fr) 55px;gap:8px}#speech-panel-root p{overflow-wrap:anywhere}</style>' +
                 '<p class="gs-section-desc">Fish 配音：主回复同次提供台词归属与简短表现描述。整轮朗读默认关闭；连接与参考保存于本机，声音按相应按钮或开关生成。</p>' +
-                '<div id="speech-round-controls"></div><form id="speech-config-form" autocomplete="off"><label>Fish API Key <input name="apiKey" type="password" autocomplete="new-password"></label>' +
-                '<label>语速（0.5～2，默认1）<input name="speed" type="number" min="0.5" max="2" step="0.05"></label>' +
-                '<label>并发合成路数（1～8，留空自动：网页4路 / APK 2路）<input name="concurrency" type="number" min="1" max="8" step="1" placeholder="自动"></label>' +
+                '<div id="speech-round-controls"></div><form id="speech-config-form" autocomplete="off">' +
+                '<label>配音渠道<select name="channel"><option value="api">Fish API</option><option value="mcp">Fish 网页积分（MCP）</option></select></label>' +
+                '<div id="speech-mcp" hidden><p>网页积分不足时，Fish 可能后备扣除 API 余额。生成音频持链接即可访问，链接长期有效。</p>' +
+                '<label><input type="checkbox" name="acceptMcp">我已了解并同意上述扣费和音频访问方式</label>' +
+                '<p data-account role="status"></p><button class="modal-btn" type="button" data-action="login">登录 Fish</button> ' +
+                '<button class="modal-btn" type="button" data-action="balance">查询积分</button> <button class="modal-btn" type="button" data-action="logout">退出登录</button>' +
+                '<p>登录后勾选扣费确认，再启用配音即可保存新渠道。仅支持 Fish 声线 ID，使用默认语速和音量。按双倍费率预留在途积分，实际扣费以 Fish 为准。整轮遇限流后降至 1 路，等待冷却后仅对确认未提交的限流片段重试一次。若工具不支持选择模型，将使用 Fish 默认模型。</p></div>' +
+                '<div id="speech-api"><label>Fish API Key <input name="apiKey" type="password" autocomplete="new-password"></label>' +
+                '<label>语速（0.5～2，默认1）<input name="speed" type="number" min="0.5" max="2" step="0.05"></label></div>' +
+                '<label>并发合成路数（1～8，留空默认 <span id="speech-default-concurrency"></span>）<input name="concurrency" type="number" min="1" max="8" step="1" placeholder="自动"></label>' +
                 `<label>配音模型<select name="model">${modelOptions}</select></label>` +
                 '<div id="speech-route-option"><label><input id="speech-scene-d3" name="sceneD3" type="checkbox">亲密指导开启时整轮使用 Drama 3（含暧昧 BGM 触发）；其余回合一律使用 S3 Pro。按实际模型计费。</label></div>' +
-                '<p>音频：MP3 / 44.1kHz。Fish Key保存在本机，合成使用当前玩家的账户。</p><p id="speech-connection-status" role="status"></p><p id="speech-price"></p>' +
+                '<p id="speech-api-note">音频：MP3 / 44.1kHz。Fish Key保存在本机，合成使用当前玩家的账户。</p><p id="speech-connection-status" role="status"></p><p id="speech-price"></p>' +
                 '<p><button type="submit" class="modal-btn">保存语音配置</button></p><p id="speech-status" role="status"></p>' +
                 '<div data-speech-advanced hidden><header class="speech-voice-heading"><h4>角色声线</h4><button id="speech-restore" type="button" class="modal-btn">恢复默认声线</button></header>' +
                 '<dialog id="speech-restore-dialog" aria-labelledby="speech-restore-title" aria-describedby="speech-restore-note"><strong id="speech-restore-title">恢复默认声线？</strong><p id="speech-restore-note">将本工作区的 14 个预设角色恢复为默认声线并立即保存。其他角色、配音设置和已有录音保持不变。</p><div class="speech-restore-actions"><button type="button" class="modal-btn" data-cancel autofocus>取消</button><button type="button" class="modal-btn" data-restore>确认恢复</button></div></dialog>' +
@@ -600,6 +698,10 @@ var speechUI = (function () {
                 '<hr><p id="speech-cache-status"></p><button type="button" id="speech-clear" class="modal-btn">清除本机语音</button> <button type="button" class="modal-btn" id="speech-single-open">单句试听</button></div>';
             function showPrice() {
                 root.querySelector('#speech-route-option').hidden = field('model').value !== 's3-pro';
+                if (field('channel').value === 'mcp') {
+                    root.querySelector('#speech-price').textContent = '每 UTF-8 字节 1 积分，部分认证声线双倍计费。';
+                    return;
+                }
                 const quote = speechDrama3.estimate('示例', '', Date.now(), field('model').value);
                 root.querySelector('#speech-price').textContent = `台词及语气提示按 UTF-8 字节估算：$${quote.usdPerMillionBytes}/百万字节。` +
                     (quote.promotional ? `活动至2026-12-01 08:00 UTC，之后标准价 $${quote.standardUsdPerMillionBytes}。` : '');
@@ -608,6 +710,8 @@ var speechUI = (function () {
                 field = function (name) {
                     return form.elements.namedItem(name);
                 };
+            field('channel').value = settings.provider.channel || 'api';
+            field('acceptMcp').checked = settings.provider.channel === 'mcp';
             field('model').value = settings.provider.model ?? speechDrama3.model;
             field('sceneD3').checked = settings.provider.sceneD3 === true;
             field('model').onchange = showPrice;
@@ -615,9 +719,47 @@ var speechUI = (function () {
             field('apiKey').value = settings.provider.apiKey || '';
             field('speed').value = String(settings.provider.speed || 1);
             field('concurrency').value = settings.provider.concurrency ? String(settings.provider.concurrency) : '';
-            var connection = speechTransport.describe();
-            root.querySelector('#speech-connection-status').textContent = connection.message;
-            root.querySelector('details').hidden = connection.mode === 'android-native';
+            const panel = root.querySelector('#speech-mcp');
+            function displayChannel() {
+                const mcp = field('channel').value === 'mcp';
+                const connection = mcp ? null : speechTransport.describe();
+                panel.hidden = !mcp;
+                root.querySelector('#speech-api').hidden = mcp;
+                root.querySelector('#speech-api-note').hidden = mcp;
+                root.querySelector('#speech-connection-status').textContent = connection?.message || '';
+                root.querySelector('details').hidden = mcp || connection.mode === 'android-native';
+                field('speed').disabled = mcp;
+                root.querySelector('#speech-default-concurrency').textContent = !mcp && connection.mode === 'android-native' ? '2 路' : '4 路';
+                refreshAccount();
+                showPrice();
+            }
+            field('channel').onchange = () => {
+                field('acceptMcp').checked = false;
+                displayChannel();
+            };
+            displayChannel();
+            const actions = panel.querySelectorAll('[data-action]');
+            actions.forEach(button => {
+                button.onclick = async () => {
+                    const account = panel.querySelector('[data-account]');
+                    actions.forEach(item => item.disabled = true);
+                    account.textContent = '处理中…';
+                    try {
+                        current();
+                        if (!globalThis.fishMcp) throw new Error('Fish 网页积分模块未加载');
+                        const action = button.dataset.action;
+                        const result = await fishMcp[action]();
+                        current();
+                        refreshAccount();
+                        if (action === 'balance' && fishMcp.connected()) account.textContent = '已登录，剩余 ' + result + ' 积分';
+                    } catch (e) {
+                        refreshAccount();
+                        account.textContent = e.message;
+                    } finally {
+                        actions.forEach(item => item.disabled = false);
+                    }
+                };
+            });
             var voicesRoot = root.querySelector('#speech-voices'),
                 referenceSelect = root.querySelector('#speech-reference-npc'),
                 voiceInputs = [];
@@ -680,10 +822,13 @@ var speechUI = (function () {
             };
             function values() {
                 current();
+                if (field('channel').value === 'mcp' && !field('acceptMcp').checked)
+                    throw new Error('请先确认网页积分扣费和音频链接访问方式。');
                 var concurrency = field('concurrency').value.trim();
                 var next = {
                     provider: {
                         kind: 'fish-drama3',
+                        channel: field('channel').value,
                         apiKey: field('apiKey').value.trim(),
                         speed: Number(field('speed').value),
                         model: field('model').value,
@@ -710,13 +855,30 @@ var speechUI = (function () {
             form.oninput = function () {
                 if (onDirtyChange) onDirtyChange(true);
             };
+            async function saveForm(next) {
+                settings = await speechService.saveConfig(next, workspaceId);
+                current();
+                if (onDirtyChange) onDirtyChange(false);
+                status.textContent = '配音模型和声线配置已保存到本机。';
+            }
+            function prepareChannel() {
+                if (field('channel').value !== 'mcp') {
+                    if (settings.provider.channel === 'mcp') throw new Error('请先保存 Fish API 配置，再启用配音。');
+                    return null;
+                }
+                if (!globalThis.fishMcp?.connected()) throw new Error('请先登录 Fish 网页积分账号。');
+                if (!field('acceptMcp').checked) {
+                    field('acceptMcp').focus();
+                    throw new Error('请先勾选下方「我已了解并同意上述扣费和音频访问方式」，再启用配音。');
+                }
+                if (settings.provider.channel === 'mcp') return null;
+                const next = values();
+                return () => saveForm(next);
+            }
             form.onsubmit = async function (event) {
                 event.preventDefault();
                 try {
-                    settings = await speechService.saveConfig(values(), workspaceId);
-                    current();
-                    if (onDirtyChange) onDirtyChange(false);
-                    status.textContent = '配音模型和声线配置已保存到本机。';
+                    await saveForm(values());
                 } catch (e) {
                     if (ticket === serial) status.textContent = e.message;
                 }
@@ -735,7 +897,9 @@ var speechUI = (function () {
                         var complete = Object.assign({}, latest.voices[entry[0]] || {}, entry[1]);
                         var voice = await speechConfig.resolveVoice(complete, workspaceId);
                         current();
-                        speechTransport.checkVoice(voice);
+                        if (next.provider.channel === 'mcp') {
+                            if (!voice.referenceId) throw new Error('网页积分渠道仅支持 Fish 声线 ID。');
+                        } else speechTransport.checkVoice(voice);
                         await speechDrama3.voiceIdentity(voice);
                         current();
                     }
@@ -782,8 +946,10 @@ var speechUI = (function () {
             root.querySelector('#speech-clear').onclick = async function () {
                 try {
                     current();
-                    if (!confirm('只清除本机语音文件，不删除正文、参考音频、声线或API配置。继续？'))
+                    if (!confirm('停止后台配音并清除本机语音文件？已提交的请求仍可能扣费。不会删除正文、参考音频或 API 配置。'))
                         return;
+                    if (typeof speechTurn !== 'undefined') await speechTurn.cancelBackground?.();
+                    current();
                     speechService.stop();
                     await speechStore.clearWorkspace(workspaceId);
                     current();
@@ -807,6 +973,7 @@ var speechUI = (function () {
                     workspaceId,
                     current,
                     showAdvanced,
+                    prepareChannel,
                 );
         } catch (error) {
             if (ticket === serial) root.textContent = '语音设置读取失败：' + error.message;

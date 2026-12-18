@@ -10,20 +10,15 @@ const stageStoryMedia = (() => {
         const origin = blocks.slice(0,blocks.indexOf(block)).reduce((n,b) => n+b.text.trim().length+2,0) - (block.text.length-block.text.trimStart().length);
         return origin+unit.start >= base+page.start && origin+unit.end <= base+page.end;
     }
-    // 只记本轮在当前游戏页面看过的分句；退出舞台再进时保留，换回合时释放。
-    let readingTurn;
-    const visitedPages = new Set();
-
-    function takeFirstVisit(record, page) {
-        const turn = JSON.stringify([mediaContext.workspaceId(), record.id, record.createdAt]);
+    // 同一回合退出舞台再进保留已播放片段；只访问页面不消耗首播机会。
+    let readingTurn, played;
+    function playedFor(record, draftId) {
+        const turn = JSON.stringify([mediaContext.workspaceId(), draftId || record.roundSpeech?.draftId || [record.id, record.createdAt]]);
         if (turn !== readingTurn) {
             readingTurn = turn;
-            visitedPages.clear();
+            played = new Set();
         }
-        const position = `${page.frameIndex}:${page.start}:${page.end}`;
-        if (visitedPages.has(position)) return false;
-        visitedPages.add(position);
-        return true;
+        return played;
     }
 
     function attach({signal,read}) {
@@ -34,32 +29,55 @@ const stageStoryMedia = (() => {
             epoch++; active=false; button.setAttribute('aria-pressed','false');button.setAttribute('aria-label',button.title=button.dataset.label);status.textContent='';
             if (speechPlayer.getState().view==='stage-reading') speechPlayer.stop();
         }
+        let progressive=null, pageUnits=[];
         function sync() {
-            const v=read(), key=JSON.stringify([v.record?.id,v.source,v.page,v.enabled,v.record?.roundSpeech?.status,v.record?.singleSpeech?.unitId]);
-            if (key !== identity) {
+            const v=read();
+            const candidate=typeof speechRound!=='undefined' && speechRound.preview?.(v.source);
+            const live=candidate?.published ? (candidate.id===v.record?.roundSpeech?.draftId && candidate) : !v.history && candidate;
+            const draftId=live?.id || v.record?.roundSpeech?.draftId;
+            const key=JSON.stringify([draftId || v.record?.id,v.source,v.page,v.enabled,draftId?'round':v.record?.roundSpeech?.status,draftId?null:v.record?.singleSpeech?.unitId]);
+            const changed=key!==identity;
+            if (changed) {
                 stop();
-                identity = key;
-                button.hidden = true;
+                identity=key;
+                button.hidden=true;
                 available=[];
-                // 进句时只查本机录音，全文和编辑界面不自动开口。
-                const hasRecording = v.record?.roundSpeech || v.record?.singleSpeech;
-                // 只认本轮回合的录音：配音合成期记录还是上一轮，既不消耗首访配额，也不提示无录音。
-                const ownRecord = !!v.record && v.record.content === v.source;
-                if (v.page && v.enabled && !document.hidden && hasRecording && ownRecord) {
-                    // 重读时也核对缓存，但不重复自动播放。
-                    void resolvePage(v, takeFirstVisit(v.record, v.page));
-                }
             }
             button.disabled=!v.enabled;
+            const handoff=progressive && !live;
+            const newPreview=live && progressive!==live;
+            progressive=live || null;
+            if (!v.page || !v.enabled || document.hidden) return;
+            if (live) {
+                if (changed || newPreview) {
+                    const blocks=speechPlan.documentFor(v.source).blocks;
+                    pageUnits=live.units.filter(u=>contains(blocks,v.plan?.frames||[],v.page,u));
+                }
+                const clips=pageUnits.filter(u=>live.ready.has(u.id+'/0'))
+                    .map(u=>({turnId:live.turnId,unitId:u.id+'/0',load:()=>speechRound.clip(live,u)}));
+                if (!changed && clips.length===available.length) return;
+                offer(clips,playedFor(null,live.id));
+            } else if ((changed || handoff) && v.record?.content===v.source && (v.record.roundSpeech || v.record.singleSpeech)) {
+                // The same draft becomes durable without interrupting a playing clip.
+                if (!changed && active) return;
+                void resolvePage(v,playedFor(v.record));
+            }
         }
         let available=[];
-        async function resolvePage(v, automatic) {
+        function offer(clips,heard) {
+            available=clips.map(c=>({...c,heard,key:JSON.stringify([c.turnId,c.unitId])}));
+            button.hidden=!available.length;
+            if (active) return;
+            const unheard=available.filter(c=>!heard.has(c.key));
+            if (unheard.length) play(unheard,true);
+        }
+        async function resolvePage(v, heard) {
             const m=v.record,n=++epoch,ctx=mediaContext.capture();
             if (!m.id || storageService.loadUIConversation().filter(x=>x.id===m.id).length!==1) return;
             try {
                 const fits=u=>contains(speechPlan.documentFor(m.content).blocks,v.plan?.frames||[],v.page,u);
                 let clips=[];
-                if (m.roundSpeech?.status==='ready' && m.presentationPlan) {
+                if (['ready','background'].includes(m.roundSpeech?.status) && m.presentationPlan) {
                     const plan=presentationPlan.validate(m.content,m.presentationPlan);
                     const binding=await speechRound.replay(m,plan,null);
                     clips=(binding?.units||[]).filter(fits).map(u=>({turnId:binding.turnId,unitId:u.id+'/0',load:()=>speechRound.clip(binding,u)}));
@@ -69,24 +87,32 @@ const stageStoryMedia = (() => {
                     if (hit && fits(hit.unit)) clips=[{turnId:hit.turnId,unitId:hit.unitId,load:()=>hit.clip.blob}];
                 }
                 if (epoch!==n || signal.aborted || !mediaContext.isCurrent(ctx) || !clips.length) return;
-                available=clips;
-                button.hidden=false;
-                if (automatic) play();
+                offer(clips,heard);
             } catch (err) {
                 if (epoch===n && !signal.aborted) status.textContent=err.message;
             }
         }
-        function play() {
+        function play(clips=available,automatic=false) {
             if (active) {stop();return;}
-            if (button.hidden || !read().enabled || document.hidden) return;
-            const clips=available,n=++epoch,ctx=mediaContext.capture();
+            if (!clips.length || button.hidden || !read().enabled || document.hidden) return;
+            const n=++epoch,ctx=mediaContext.capture();
             const valid=()=>epoch===n && !signal.aborted && !document.hidden && mediaContext.isCurrent(ctx);
             active=true;button.setAttribute('aria-pressed','true');button.setAttribute('aria-label',button.title='停止播放');
             async function piece(i) {
                 if (!valid()) return;
-                if (!clips[i]) {stop();return;}
+                if (!clips[i]) {
+                    const next=automatic && available.filter(c=>!c.heard.has(c.key) && !clips.some(old=>old.key===c.key));
+                    stop();
+                    if (next?.length) play(next,true);
+                    return;
+                }
                 const c=clips[i];
-                try {await speechPlayer.play(c.load,{workspaceId:mediaContext.workspaceId(),view:'stage-reading',turnId:c.turnId,unitId:c.unitId},{onEnded:()=>piece(i+1)});}
+                try {
+                    const started=await speechPlayer.play(c.load,{workspaceId:mediaContext.workspaceId(),view:'stage-reading',turnId:c.turnId,unitId:c.unitId},{onEnded:()=>piece(i+1)});
+                    if (!valid()) return;
+                    if (started) c.heard.add(c.key);
+                    else stop();
+                }
                 catch(err) {if(valid()){stop();status.textContent=err.message;}}
             }
             void piece(0);
@@ -94,9 +120,15 @@ const stageStoryMedia = (() => {
         function reset() {
             stop();identity='';available=[];button.hidden=true;
         }
-        button.addEventListener('click', play, {signal});
+        button.addEventListener('click', ()=>play(), {signal});
         document.addEventListener('visibilitychange',()=>{if(document.hidden)reset();else sync();},{signal});
-        window.addEventListener('speech-cache-change',()=>{reset();sync();},{signal});
+        window.addEventListener('speech-round-progress',sync,{signal});
+        window.addEventListener('speech-cache-change',e=>{
+            if (e.detail?.workspaceId && e.detail.workspaceId!==mediaContext.workspaceId()) return;
+            // A write is followed by a checked onClipReady signal. Do not stop the current line.
+            if (e.detail?.turnId && (progressive || e.detail.turnId!==read().record?.roundSpeech?.audioTurnId && read().record?.roundSpeech)) return;
+            reset();sync();
+        },{signal});
         signal.addEventListener('abort',reset,{once:true});
         return {sync,stop};
     }

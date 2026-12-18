@@ -1441,7 +1441,7 @@ function layoutPortraitSpread(element, wrapper) {
     if (!(width > 0 && height > 0)) return null;
     const uiStyleClass = Array.from(document.body.classList).find(c => c.startsWith('ui-style-')) || '';
     const latestTurn = _getAssistantTurns().at(-1);
-    const hasVoice = latestTurn?.roundSpeech?.status === 'ready' && latestTurn.content === currentStoryText;
+    const hasVoice = ['ready','background'].includes(latestTurn?.roundSpeech?.status) && latestTurn.content === currentStoryText;
     const geometry = [GameMode, cgContentEnabled, hasVoice, portraitFontEpoch, uiStyleClass, _storySpeakerLabel('USER'),
         width, height, style.fontFamily, style.fontSize,
         style.lineHeight, style.letterSpacing, style.fontWeight, style.textIndent].join('|');

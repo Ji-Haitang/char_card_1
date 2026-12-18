@@ -3,6 +3,11 @@ var speechService = (function () {
     'use strict';
     var active = null,
         generation = 0,
+        backgroundGeneration = 0,
+        backgroundJob = null,
+        // 串行取得整轮派发权；轮内才开 worker，后台补配与下一轮不会叠加并发。
+        backgroundTail = Promise.resolve(),
+        backgroundUnsaved = new Map(),
         UNSAVED_LIMIT = 8,
         // 已合成但尚未落盘的片段按 pendingKey 暂存：暂停后继续时不再为同一句重复付费。
         unsaved = new Map();
@@ -25,6 +30,12 @@ var speechService = (function () {
     }
     function renderHash(units, model) {
         return speechPlan.renderHash(units, model);
+    }
+    // 硬停止仅供切档、清缓存等失效场景；正常换轮用 stopQueued 保留在途录音。
+    function stopBackground() {
+        backgroundGeneration++;
+        backgroundUnsaved.clear();
+        backgroundJob?.controller.abort();
     }
     function stop() {
         generation++;
@@ -69,7 +80,8 @@ var speechService = (function () {
     }
     async function prepare(turn, plan, options) {
         options = options || {};
-        var requestGeneration = generation,
+        const background = options.background === true;
+        var requestGeneration = background ? backgroundGeneration : generation,
             context = mediaContext.capture();
         turn = structuredClone(turn);
         plan = structuredClone(plan);
@@ -78,27 +90,40 @@ var speechService = (function () {
             throw new DOMException('游戏上下文已变更', 'AbortError');
         if (turn.workspaceId !== owner()) throw new Error('语音正文不属于当前Workspace');
         if (!settings.enabled && !options.manual) return { disabled: true, clips: [] };
-        options = Object.assign({}, options, { settings: settings, context: context });
+        options = Object.assign({}, options, { settings, context, background });
         var locks = options.locks || (typeof navigator !== 'undefined' && navigator.locks);
         if (!locks) throw new Error('当前环境不支持跨页面语音锁，未发送付费请求');
-        return locks.request(
-            'jxz-speech:' + JSON.stringify([turn.workspaceId, turn.turnId]),
-            { mode: 'exclusive', ifAvailable: true },
-            function (lock) {
-                if (
-                    requestGeneration !== generation ||
-                    !mediaContext.isCurrent(context) ||
-                    options.signal?.aborted
-                )
-                    throw new DOMException('已取消语音准备', 'AbortError');
-                if (!lock) throw new Error('另一页面正在准备此正文语音，请等待后重试');
-                return prepareLocked(turn, plan, options);
-            },
-        );
+        function requestLock() {
+            return locks.request(
+                'jxz-speech:' + JSON.stringify([turn.workspaceId, turn.turnId]),
+                { mode: 'exclusive', ifAvailable: true },
+                function (lock) {
+                    if (
+                        requestGeneration !== (background ? backgroundGeneration : generation) ||
+                        !mediaContext.isCurrent(context) ||
+                        options.signal?.aborted
+                    )
+                        throw new DOMException('已取消语音准备', 'AbortError');
+                    if (!lock) throw new Error('另一页面正在准备此正文语音，请等待后重试');
+                    return prepareLocked(turn, plan, options);
+                },
+            );
+        }
+        if (!background) return requestLock();
+        const result = backgroundTail.then(requestLock);
+        backgroundTail = result.then(() => {}, () => {});
+        return result;
     }
     async function prepareLocked(turn, plan, options) {
         options = options || {};
-        if (active) throw new Error('上一轮语音仍在处理');
+        const background = options.background;
+        const pendingAudio = background ? backgroundUnsaved : unsaved;
+        if (!background && active) throw new Error('上一轮语音仍在处理');
+        let stopped = false;
+        function stopQueued() {
+            if (!stopped && options.stopQueued?.()) stopped = true;
+            return stopped;
+        }
         turn = structuredClone(turn);
         plan = structuredClone(plan);
         if (turn.workspaceId !== owner()) throw new Error('语音正文不属于当前Workspace');
@@ -112,11 +137,12 @@ var speechService = (function () {
             throw new Error('正文缺少稳定ID、来源或创建时间，未发送合成请求');
         var controller = new AbortController(),
             job = { controller: controller },
-            ticket = ++generation;
-        active = job;
+            ticket = background ? backgroundGeneration : ++generation;
+        if (background) backgroundJob = job;
+        else active = job;
         function check() {
             if (
-                ticket !== generation ||
+                ticket !== (background ? backgroundGeneration : generation) ||
                 !mediaContext.isCurrent(options.context) ||
                 controller.signal.aborted ||
                 turn.workspaceId !== owner()
@@ -162,7 +188,14 @@ var speechService = (function () {
             });
             if (!units.length) return { disabled: false, clips: [] };
             var provider = speechDrama3.normalizeConfig(settings.provider);
-            var route = options.fetch
+            var route = provider.channel === 'mcp'
+                ? {
+                      endpoint: 'https://api.fish.audio/mcp',
+                      checkVoice(voice) {
+                          if (!voice.referenceId) throw new Error('网页积分渠道仅支持 Fish 声线 ID，不支持本地参考音频。');
+                      },
+                  }
+                : options.fetch
                 ? {
                       endpoint: speechDrama3.endpoint,
                       fetch: options.fetch,
@@ -225,8 +258,8 @@ var speechService = (function () {
             turn.units = units;
             var results = new Array(units.length);
             var unavailable = [], badVoices = new Set(), halted = false, failures = [], done = 0, failure = null;
-            // 整轮配音并发合成：网页代理 4 路；Android 原生桥并发能力未验证，保守取 2 路。
-            // 试听等非整轮调用保持串行，付费与失败语义不变。
+            // 整轮默认 MCP 4 路、API 网页 4 路 / Android 2 路。试听等非整轮调用保持串行。
+            const mcp = provider.channel === 'mcp';
             var wanted = 1;
             if (options.partialRound && units.length > 1) {
                 var configured = Number(settings.provider && settings.provider.concurrency);
@@ -234,21 +267,20 @@ var speechService = (function () {
                     ? Math.floor(options.concurrency)
                     : Number.isInteger(configured) && configured >= 1
                       ? Math.min(configured, 8)
-                      : route.mode === 'android-native' ? 2 : 4;
+                      : !mcp && route.mode === 'android-native' ? 2 : 4;
             }
-            var limit = Math.max(1, Math.min(wanted, units.length));
-            var inFlight = 0, cursor = 0, queue = [], retried = new Set();
-            function sleep(ms) {
-                return new Promise(function (resolve) {
-                    setTimeout(resolve, ms);
+            var limit = Math.max(1, Math.min(wanted, units.length, 8));
+            var inFlight = 0, cursor = 0, queue = [], retried = new Set(), cooldownUntil = 0;
+            function waitForCooldown(ms) {
+                return new Promise(resolve => {
+                    const timer = setTimeout(finish, Math.min(ms, 2147483647));
+                    function finish() {
+                        clearTimeout(timer);
+                        controller.signal.removeEventListener('abort', finish);
+                        resolve();
+                    }
+                    controller.signal.addEventListener('abort', finish, { once: true });
                 });
-            }
-            // 并发闸门：limit 可在运行中下调（限流后降为串行），已在飞的请求不受影响。
-            async function gate() {
-                while (!failure && inFlight >= limit) await sleep(30);
-                if (failure) return false;
-                inFlight++;
-                return true;
             }
             async function runUnit(index) {
                 var unit = units[index];
@@ -274,7 +306,14 @@ var speechService = (function () {
                 check();
                 var cached = await speechStore.getClip(turn.workspaceId, turn.turnId, unit.id);
                 check();
-                if (!cached || cached.cacheKey !== cacheKey) {
+                // 补配只补空缺：完整轮身份已核对，不能因服务密钥、声线版本等变化覆盖旧录音。
+                const retained = options.skipCached === true && prior && cached &&
+                    cached.unitId === unit.id && cached.speakerId === unit.speakerId &&
+                    cached.blob instanceof Blob && cached.blob.type === 'audio/mpeg' &&
+                    cached.blob.size > 0 && cached.blob.size <= 16 * 1024 * 1024;
+                if (options.skipCached === true && cached && !retained)
+                    throw new Error('已有录音片段身份或音频异常，未重新合成');
+                if (!retained && (!cached || cached.cacheKey !== cacheKey)) {
                     // 已停止或该声线不存在时不再发起新的付费请求；已缓存片段照常计入结果。
                     if (halted || badVoices.has(identities.get(unit.speakerId))) return;
                     var pendingKey = JSON.stringify([
@@ -283,8 +322,23 @@ var speechService = (function () {
                         unit.id,
                         cacheKey,
                     ]);
-                    var pending = unsaved.get(pendingKey);
+                    var pending = pendingAudio.get(pendingKey);
                     if (!pending) {
+                        // 读缓存时其他请求也可能刚收到 429。尚未发送的片段退回队列，
+                        // 让已在飞的片段先完成，不能绕过新上限和整个批次的冷却期。
+                        if (failure) return;
+                        if (inFlight > limit) {
+                            queue.push(index);
+                            return;
+                        }
+                        while (cooldownUntil > Date.now()) {
+                            if (stopQueued()) return;
+                            // 软停没有 abort 事件；限流中的旧轮应及时让出队列。
+                            const remaining = cooldownUntil - Date.now();
+                            await waitForCooldown(options.stopQueued ? Math.min(remaining, 100) : remaining);
+                            check();
+                        }
+                        if (stopQueued() || failure || halted) return;
                         var audio = await speechDrama3.synthesize(
                             { ...settings.provider, model },
                             {
@@ -293,15 +347,16 @@ var speechService = (function () {
                                 direction: unit.emotion || '',
                                 voice: resolved.get(unit.speakerId),
                             },
-                            { signal: controller.signal, fetch: transport },
+                            { signal: controller.signal, fetch: transport, stopQueued: options.stopQueued ? stopQueued : undefined },
                         ).catch(error => {
                             if(error.status)error.message=`片段 ${index+1}/${units.length}（${/^[A-Z]{1,2}$/.test(unit.speakerId)?unit.speakerId:'NPC'}）：${error.message}`;
-                            if(!options.partialRound || !(error.status || ['network','timeout','stream'].includes(error.code)))throw error;
-                            // 429 限流不是这一句的问题：降为串行并让它排到队尾重试一次，避免整轮被中止。
-                            // 503 等其余状态可能是全局故障或伪装的声线诊断，按原语义停止其余片段，不重试。
+                            if(!options.partialRound || !(error.status || ['network','timeout','stream','mcp'].includes(error.code)))throw error;
+                            // MCP 仅在确认未提交计费调用时暴露 429；其他失败（包括下载）绝不重发。
                             if (error.status === 429 && !retried.has(index)) {
                                 retried.add(index);
                                 limit = 1;
+                                if (mcp && Number.isFinite(error.retryAfterMs) && error.retryAfterMs > 0)
+                                    cooldownUntil = Math.max(cooldownUntil, Date.now() + error.retryAfterMs);
                                 queue.push(index);
                                 return null;
                             }
@@ -316,8 +371,8 @@ var speechService = (function () {
                         await (options.validateAudio || validateAudio)(audio.blob);
                         check();
                         // 暂存有上限：落盘持续失败时不再无限占用内存，最早的一条让位重新合成。
-                        while (unsaved.size >= UNSAVED_LIMIT) unsaved.delete(unsaved.keys().next().value);
-                        unsaved.set(pendingKey, audio);
+                        while (pendingAudio.size >= UNSAVED_LIMIT) pendingAudio.delete(pendingAudio.keys().next().value);
+                        pendingAudio.set(pendingKey, audio);
                         pending = audio;
                     }
                     var saved = await speechStore.putClip(turn, {
@@ -328,18 +383,21 @@ var speechService = (function () {
                     });
                     check();
                     if (!saved.retained) throw new Error('本轮已超出语音保留范围，未发布声音');
-                    unsaved.delete(pendingKey);
+                    pendingAudio.delete(pendingKey);
                 }
                 results[index] = { unitId: unit.id, speakerId: unit.speakerId };
+                // Only committed IndexedDB writes and validated cache hits are visible to the stage.
+                if (options.onClipReady) options.onClipReady(unit.id, turn);
                 if (options.onProgress) options.onProgress(++done, units.length);
             }
             async function worker() {
                 // 首个未预期错误后不再领取新片段；在飞请求自然收尾，不留半成品记录。
-                while (!failure) {
+                // 限流后多余 worker 完成在飞任务就退出，最后一个负责清空队列。
+                while (!failure && inFlight < limit && !stopQueued()) {
                     // 限流重排的片段排在原文顺序之后，避免反复抢占。
                     var index = cursor < units.length ? cursor++ : queue.length ? queue.shift() : -1;
                     if (index < 0) break;
-                    if (!(await gate())) break;
+                    inFlight++;
                     try {
                         await runUnit(index);
                     } catch (error) {
@@ -367,9 +425,10 @@ var speechService = (function () {
                 : null;
             // 最后一次进度回调也可能停止本轮；取消后不再显示部分失败汇总。
             check();
+            if (stopQueued()) return { disabled: false, clips: result, unavailable, stopped: true };
             if (options.partialRound && !result.length && unavailable.length && firstError)
-                throw firstError; // 全部失败由整轮既有的重试／无声继续决策弹窗处理。
-            if (options.partialRound && unavailable.length) {
+                throw firstError; // 后台任务由调度方记录错误，不进入前台弹窗。
+            if (!background && options.partialRound && unavailable.length) {
                 // 按本次准备汇总一次，不能逐片弹窗，也不能把部分就绪当作完全成功。
                 var notice = '本轮配音未全部完成（已准备 ' + result.length + '/' + units.length + ' 个片段）。';
                 if (badVoices.size)
@@ -386,6 +445,7 @@ var speechService = (function () {
         } finally {
             if (options.signal) options.signal.removeEventListener('abort', abort);
             if (active === job) active = null;
+            if (backgroundJob === job) backgroundJob = null;
         }
     }
     async function play(workspaceId, turnId, unitId) {
@@ -410,6 +470,7 @@ var speechService = (function () {
         prepare: prepare,
         play: play,
         stop: stop,
+        stopBackground: stopBackground,
         stopPlayback: stopPlayback,
         isBusy: function () {
             return !!active;
@@ -425,6 +486,7 @@ var speechService = (function () {
         setTurnCompletion: speechTurn.setCompletion,
         turnInstruction: speechTurn.instruction,
         hasActiveTurn: speechTurn.active,
+        cancelBackground: speechTurn.cancelBackground,
         cancelTurn: speechTurn.cancel,
         guardProgress: speechTurn.guardProgress,
         progressReason: speechTurn.progressReason,

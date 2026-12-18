@@ -78,6 +78,12 @@ var speechRound = (function () {
             maxClips: MAX_CLIPS,
         };
     }
+    function requireConnection(provider) {
+        speechDrama3.normalizeConfig(provider);
+        if (provider.channel !== 'mcp') return speechTransport.endpoint();
+        if (!globalThis.fishMcp?.connected()) throw new Error('请先登录 Fish 网页积分账号。');
+        return 'https://api.fish.audio/mcp';
+    }
     async function savePreferences(value, workspaceId) {
         workspaceId = workspaceId || owner();
         check(workspaceId);
@@ -88,8 +94,7 @@ var speechRound = (function () {
         if (value.enabled && mode === 'round') {
             // 玩家先保存连接，再开启收费整轮；无声线时仍能进入配置，补齐角色绑定。
             const config = await speechService.getConfig(workspaceId);
-            speechDrama3.normalizeConfig(config.provider);
-            speechTransport.endpoint();
+            requireConnection(config.provider);
         }
         if (value.enabled && mode === 'single' && (!npcs[targetNpcId] || targetNpcId === 'USER')) {
             throw new Error('请选择已注册的单句测试角色');
@@ -102,13 +107,13 @@ var speechRound = (function () {
             provider: 'fish-drama3',
             enabled: value.enabled === true,
         });
+        if (!value.enabled || mode !== 'round') speechTurn.stopBackground();
         return preferences(workspaceId);
     }
     async function settings(workspaceId) {
         var config = structuredClone(await speechService.getConfig(workspaceId));
         check(workspaceId);
-        speechDrama3.normalizeConfig(config.provider);
-        var endpoint = speechTransport.endpoint();
+        var endpoint = requireConnection(config.provider);
         if (
             !characters().some(function (c) {
                 return (
@@ -123,6 +128,10 @@ var speechRound = (function () {
         // 并发路数只影响合成节奏，不改变片段身份：排除在指纹外，改它不必重新确认待办。
         var fingerprintProvider = Object.assign({}, config.provider);
         delete fingerprintProvider.concurrency;
+        if (fingerprintProvider.channel === 'mcp') {
+            delete fingerprintProvider.apiKey;
+            delete fingerprintProvider.speed;
+        } else delete fingerprintProvider.channel; // 保留旧 API 待办指纹。
         var fingerprint = await speechPlan.hash(
             JSON.stringify(
                 sorted({ provider: fingerprintProvider, voices: config.voices, endpoint: endpoint }),
@@ -307,6 +316,39 @@ var speechRound = (function () {
         if (baseline !== draft.baseFingerprint)
             throw new Error('游戏进度已变化，不能将旧配音待办发布到当前状态');
     }
+    // Transient stage view only. Never commit a partial assistant message to the save.
+    let live = null;
+    function notifyStage() {
+        if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function')
+            window.dispatchEvent(new CustomEvent('speech-round-progress'));
+    }
+    function endPreview(id) {
+        if (!live || live.id !== id) return;
+        live.signal.removeEventListener('abort', live.cancel);
+        live = null;
+        notifyStage();
+    }
+    function preview(source) {
+        if (!live || live.source !== source || live.signal.aborted || live.workspaceId !== owner() || !mediaContext.isCurrent(live.context)) return null;
+        return live;
+    }
+    function beginPreview(draft, plan, signal) {
+        const view = live = {
+            id:draft.id, published:!!draft.saved, source:plan.source, workspaceId:draft.workspaceId, context:mediaContext.capture(),
+            turnId:audioTurnId(draft.id,plan.audioModel), sourceHash:plan.sourceHash, planHash:plan.planHash,
+            signal, cancel:()=>endPreview(draft.id), units:plan.units, ready:new Set(), readingPlan:draft.readingPlan,
+        };
+        signal.addEventListener('abort',view.cancel,{once:true});
+        const byId = new Map(plan.units.map(unit=>[unit.id+'/0',unit]));
+        notifyStage();
+        return (id,turn)=>{
+            if (preview(view.source)!==view || turn.turnId!==view.turnId || !byId.has(id)) return;
+            view.renderHash=turn.renderHash;
+            view.renderVersion=turn.renderVersion;
+            view.ready.add(id);
+            notifyStage();
+        };
+    }
     async function prepare(draft, options) {
         options = options || {};
         await assertCurrent(draft, options.signal);
@@ -392,6 +434,7 @@ var speechRound = (function () {
                     partialRound: true,
                     signal: options.signal,
                     onProgress: options.onProgress,
+                    onClipReady: options.preview ? beginPreview(draft, plan, options.signal) : undefined,
                 },
             );
             if(prepared.unavailable?.length){
@@ -439,7 +482,7 @@ var speechRound = (function () {
             !saved ||
             saved.version !== 'round-v1' ||
             saved.renderVersion !== 'drama3-v1' ||
-            saved.status !== 'ready' ||
+            (saved.status !== 'ready' && !(saved.background && saved.status === 'background')) ||
             saved.audioTurnId !== audioTurnId(saved.draftId, saved.audioModel)
         )
             return null;
@@ -502,7 +545,8 @@ var speechRound = (function () {
             renderHash: turn.renderHash,
             units: plan.units.filter(function (u) {
                 return (index === null || u.readingIndex === index) &&
-                    (!saved.availableClips || saved.availableClips.includes(u.id+'/0'));
+                    (saved.background ? turn.availableClips?.includes(u.id+'/0') :
+                        !saved.availableClips || saved.availableClips.includes(u.id+'/0'));
             }),
         };
     }
@@ -586,6 +630,8 @@ var speechRound = (function () {
         prepare: prepare,
         record: record,
         discard: discard,
+        preview, beginPreview, endPreview,
+        limits: Object.freeze({maxChars: MAX_CHARS, maxClips: MAX_CLIPS, largeBatch: LARGE_BATCH}),
         replay: replay,
         clip: clip,
     };
@@ -618,7 +664,9 @@ var speechTurn = (function () {
         if (typeof showModal === 'function') showModal(reason);
         return false;
     }
-    async function begin() {
+    async function begin(options) {
+        const background = options?.background === true && typeof speechBackground !== 'undefined';
+        if (background) speechBackground.advance();
         var context = mediaContext.capture(),
             workspaceId = mediaContext.workspaceId();
         var pending;
@@ -643,10 +691,12 @@ var speechTurn = (function () {
         }
         if (!mediaContext.isCurrent(context)) throw new DOMException('游戏上下文已变更', 'AbortError');
         if (!prefs.enabled) return null;
-        const round = await speechRound.context(workspaceId, prefs);
+        // A disconnected account must not prevent a story request. Validate it in the worker.
+        const round = background && prefs.mode === 'round' ? {...speechRound.limits, workspaceId} : await speechRound.context(workspaceId, prefs);
         if (!mediaContext.isCurrent(context)) throw new DOMException('游戏上下文已变更', 'AbortError');
         var ctx = {
             kind: prefs.mode,
+            background: background && prefs.mode === 'round',
             workspaceId: workspaceId,
             context: context,
             controller: new AbortController(),
@@ -719,6 +769,7 @@ var speechTurn = (function () {
                 if (status) status('准备本轮声音…');
                 try {
                     draft = await speechRound.prepare(draft, {
+                        preview: true,
                         signal: ctx.controller.signal,
                         adoptSettings: options.adoptSettings,
                         approvedBatch: options.approvedBatch,
@@ -730,6 +781,7 @@ var speechTurn = (function () {
                     break;
                 } catch (error) {
                     assertContext(ctx);
+                    speechRound.endPreview(draft.id);
                     options.adoptSettings = null;
                     draft = await speechRound.update(draft, {
                         phase: 'paused',
@@ -782,11 +834,16 @@ var speechTurn = (function () {
             }
             if (error.name === 'AbortError') return false;
             throw error;
+        } finally {
+            speechRound.endPreview(draft.id);
         }
     }
     async function finish(ctx, preprocessed, rawText, isRegenerate, commit, status) {
         if (!ctx) return commit(preprocessed, rawText, isRegenerate);
         assertContext(ctx);
+        if (ctx.background) {
+            return speechBackground.publish(ctx, preprocessed, rawText, isRegenerate, commit);
+        }
         var parsed = ctx.kind === 'round' ? envelope(rawText) : responseParser.run(rawText);
         if (ctx.kind === 'single') {
             var single = await singlePlan(parsed.mainText, ctx);
@@ -851,6 +908,11 @@ var speechTurn = (function () {
         }
     }
     return {
+        stopBackground: id => typeof speechBackground !== 'undefined' && speechBackground.stop(id),
+        cancelBackground: () => typeof speechBackground !== 'undefined' && speechBackground.cancel(),
+        retryBackground: id => speechBackground.retry(id),
+        setBackgroundPolicy: value => speechBackground.setPolicy(value),
+        backgroundPolicy: () => typeof speechBackground !== 'undefined' ? speechBackground.policy() : 'stop',
         begin: begin,
         release: release,
         instruction: instruction,

@@ -44,7 +44,7 @@ var speechConfig = (function () {
     function defaults() {
         return {
             enabled: false,
-            provider: { kind: KIND, apiKey: '', speed: 1 },
+            provider: { kind: KIND, channel: 'api', apiKey: '', speed: 1 },
             voices: typeof speechVoiceDefaults !== 'undefined' ? speechVoiceDefaults.create() : {},
         };
     }
@@ -141,6 +141,7 @@ var speechConfig = (function () {
         var next = merge(project(raw), patch);
         next.enabled = next.enabled === true;
         next.provider = merge(defaults().provider, next.provider || {});
+        if (!['api', 'mcp'].includes(next.provider.channel)) throw new Error('未知配音渠道');
         next.provider.apiKey = String(next.provider.apiKey || '').trim();
         next.provider.speed = Number(next.provider.speed);
         if (

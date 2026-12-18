@@ -65,7 +65,7 @@ try {
         await page.goto(`${server.origin}/index.html?intent=newGame&creation=${encodeURIComponent(JSON.stringify(creation))}`, { waitUntil: 'load', timeout: 60000 });
         await page.waitForFunction(() => {
             const conv = typeof storageService !== 'undefined' ? storageService.loadUIConversation() : [];
-            return typeof pipeline !== 'undefined' && !pipeline.isBusy() && conv.length === 1 && conv[0]?.roundSpeech?.status === 'ready';
+            return typeof pipeline !== 'undefined' && !pipeline.isBusy() && conv.length === 1 && conv[0]?.roundSpeech?.status === 'background' && document.querySelector('#speech-background')?.dataset.phase === 'complete';
         }, { timeout: 30000 });
 
         const openingResult = await page.evaluate(() => {
@@ -87,7 +87,7 @@ try {
         assert.equal(openingResult.role, 'assistant');
         assert.equal(openingResult.kind, 'opening');
         assert.equal(openingResult.hasRawMarker, false, '提交后的开场白正文不得残留【ID；语气】');
-        assert.equal(openingResult.roundStatus, 'ready', '开场白 roundSpeech 必须为 ready');
+        assert.equal(openingResult.roundStatus, 'background', '开场白必须使用后台配音');
         assert.equal(openingResult.hasPlan, true, '开场白必须保存 presentationPlan');
         assert.equal(openingResult.ttsCalls.length, 35, `开场白共有 35 句 B/C/D/G 对白，实际合成 ${openingResult.ttsCalls.length} 句`);
         assert.ok(openingResult.ttsCalls.every(c => /^\[[^\]]+\] 「/.test(c.text)), '每条 TTS 请求须携带 [语气] 前缀与台词');
@@ -229,7 +229,7 @@ try {
             if (!ev5) throw new Error('未找到 Apprenticeship_Storyline_5');
             await pipeline.handleSpecialEvent(ev5, '1年1月3周，{{user}}在议事厅触发特殊剧情——拜师剧情5');
         });
-        await page.waitForFunction(() => !pipeline.isBusy() && storageService.loadUIConversation().at(-1)?.roundSpeech?.status === 'ready', { timeout: 30000 });
+        await page.waitForFunction(() => !pipeline.isBusy() && storageService.loadUIConversation().at(-1)?.roundSpeech?.status === 'background' && document.querySelector('#speech-background')?.dataset.phase === 'complete', { timeout: 30000 });
 
         const evRes = await page.evaluate(async () => {
             const last = storageService.loadUIConversation().at(-1);
@@ -250,7 +250,7 @@ try {
         assert.ok(evRes.calls.every(c => /^\[[^\]]+\] 「/.test(c.text)), '每条固定剧情 TTS 请求须含 [语气] 台词格式');
         assert.ok(['voice-A', 'voice-B', 'voice-M', 'voice-O'].every(v => evRes.calls.some(c => c.voice === v)), '4 位出场 NPC 声线均须被调用');
         assert.equal(evRes.hasRawMarker, false, '固定剧情事件提交后的正文不得残留【ID；语气】');
-        assert.equal(evRes.roundStatus, 'ready');
+        assert.equal(evRes.roundStatus, 'background');
         assert.equal(evRes.hasPlan, true);
         await page.waitForSelector('.stage-bubble', { timeout: 10000 });
         console.log(`PASS [4/5]: 多角色固定剧情事件实时 TTS（Apprenticeship_Storyline_5 现场合成 16 句 + 横屏演出就绪 + 本地回放校验通过）`);

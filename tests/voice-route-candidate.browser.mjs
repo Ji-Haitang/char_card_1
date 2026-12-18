@@ -84,7 +84,8 @@ export async function withPublicRound(lines, check, viewport = { width: 1280, he
             await page.waitForFunction(() => {
                 const latest = storageService.loadUIConversation().at(-1);
                 return publicRound.replies > 0 && !pipeline.isBusy() &&
-                    latest?.role === 'assistant' && latest.id !== 'before';
+                    latest?.role === 'assistant' && latest.id !== 'before' &&
+                    (!latest.roundSpeech?.background || document.querySelector('#speech-background')?.dataset.phase === 'complete');
             });
         };
         await check(page, send);
@@ -114,7 +115,7 @@ if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === imp
             await send();
             const result = await page.evaluate(async () => {
                 const record = storageService.loadUIConversation().at(-1);
-                if (record.roundSpeech?.status !== 'ready') throw Error('整轮录音没有就绪');
+                if (!record.roundSpeech?.background) throw Error('未记录后台配音身份');
                 const plan = presentationPlan.validate(record.content, record.presentationPlan);
                 const binding = await speechRound.replay(record, plan, null);
                 const marks = [];

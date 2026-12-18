@@ -69,7 +69,7 @@ try {
     }, { lines, mp3 });
     await p.click('#stage-input');
     await p.click('#free-action-send-btn');
-    await p.waitForFunction(() => __quoteTest.replies && !pipeline.isBusy() && storageService.loadUIConversation().at(-1)?.roundSpeech?.status === 'ready');
+    await p.waitForFunction(() => __quoteTest.replies && !pipeline.isBusy() && storageService.loadUIConversation().at(-1)?.roundSpeech?.background && document.querySelector('#speech-background')?.dataset.phase === 'complete');
     const wires = await p.evaluate(() => __quoteTest.wire);
     assert.equal(wires.length, 2);
     for (const [i, e] of expected.entries()) {

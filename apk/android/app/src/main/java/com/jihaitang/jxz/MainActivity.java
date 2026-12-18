@@ -21,6 +21,7 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         // Register before BridgeActivity creates the WebView bridge.
         registerPlugin(GameOrientationPlugin.class);
+        registerPlugin(FishAuthPlugin.class);
         super.onCreate(savedInstanceState);
         configureWebViewInsets();
         restoreImmersiveMode();

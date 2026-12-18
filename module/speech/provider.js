@@ -16,6 +16,7 @@ var speechDrama3 = (function () {
         utf8 = new TextEncoder();
     function fault(code) {
         var messages = {
+            mcp: '请先登录 Fish 网页积分账号并绑定 Fish 声线 ID',
             configuration: '请显式配置Fish Drama 3及有效API Key；模型与官方上游固定',
             input: '台词或简短表现描述无效，未修改原文或发送合成请求',
             voice: '请绑定有效Fish音色ID或原始参考音频及准确转录、匹配的SHA-256',
@@ -61,14 +62,14 @@ var speechDrama3 = (function () {
 
     function normalizeConfig(config) {
         try {
-            if (!config || config.kind !== PROVIDER || typeof config.apiKey !== 'string')
+            const channel = config?.channel === undefined ? 'api' : config.channel;
+            if (!config || config.kind !== PROVIDER || !['api', 'mcp'].includes(channel) ||
+                (channel === 'api' && typeof config.apiKey !== 'string'))
                 throw fault('configuration');
-            var key = config.apiKey.trim(),
+            var key = channel === 'mcp' ? '' : config.apiKey.trim(),
                 speed = config.speed === undefined ? 1 : config.speed;
             if (
-                !key ||
-                key.length > 4096 ||
-                !/^[\x21-\x7e]+$/.test(key) ||
+                (channel === 'api' && (!key || key.length > 4096 || !/^[\x21-\x7e]+$/.test(key))) ||
                 typeof speed !== 'number' ||
                 !Number.isFinite(speed) ||
                 speed < 0.5 ||
@@ -94,12 +95,13 @@ var speechDrama3 = (function () {
             return Object.freeze({
                 kind: PROVIDER,
                 provider: PROVIDER,
+                channel,
                 apiKey: key,
                 endpoint: ENDPOINT,
                 model,
                 format: FORMAT,
                 sampleRate: SAMPLE_RATE,
-                speed: speed,
+                speed: channel === 'mcp' ? 1 : speed,
             });
         } catch (_) {
             throw fault('configuration');
@@ -337,51 +339,65 @@ var speechDrama3 = (function () {
             var voice = snapshotVoice(request.voice);
             await wait(verifyVoice(voice));
             checkAbort();
-            var body = {
-                text: text,
-                format: FORMAT,
-                sample_rate: SAMPLE_RATE,
-                latency: 'normal',
-                prosody: { speed: settings.speed },
-            };
-            if (request.volumeDb) body.prosody.volume = request.volumeDb;
-            var contentType = 'application/json';
-            if (voice.referenceId) {
-                body.reference_id = voice.referenceId;
-                body = JSON.stringify(body);
+            if (settings.channel === 'mcp') {
+                stage = 'mcp';
+                if (!voice.referenceId || !globalThis.fishMcp?.connected()) throw fault('mcp');
+                if (options.stopQueued?.()) return null;
+                const audio = await wait(fishMcp.synthesize({ text, reference_id: voice.referenceId, model: settings.model, signal,
+                    ...(options.stopQueued ? {stopQueued: options.stopQueued} : {}) }));
+                checkAbort();
+                if (audio === null && options.stopQueued?.()) return null;
+                if (!(audio instanceof Blob) || !audio.size) throw fault('empty');
+                if (audio.size > MAX_AUDIO) throw fault('too_large');
+                response = new Response(audio);
             } else {
-                if (typeof speechMsgpack === 'undefined') throw fault('environment');
-                body.references = [{ audio: voice.reference.audio, text: voice.reference.text }];
-                body = speechMsgpack.encode(body);
-                contentType = 'application/msgpack';
-            }
-            var fetcher = options.fetch === undefined ? globalThis.fetch : options.fetch;
-            if (typeof fetcher !== 'function') throw fault('environment');
-            checkAbort();
-            stage = 'network';
-            var pending = Promise.resolve(
-                fetcher(ENDPOINT, {
-                    method: 'POST',
-                    redirect: 'error',
-                    credentials: 'omit',
-                    referrerPolicy: 'no-referrer',
-                    signal: signal,
-                    headers: {
-                        Authorization: 'Bearer ' + settings.apiKey,
-                        model: settings.model,
-                        'Content-Type': contentType,
-                        Accept: 'audio/mpeg, audio/mp3',
-                    },
-                    body: body,
-                }),
-            ).then(function (late) {
-                if (signal && signal.aborted) {
-                    discardResponse(late);
-                    throw fault('aborted');
+                var body = {
+                    text: text,
+                    format: FORMAT,
+                    sample_rate: SAMPLE_RATE,
+                    latency: 'normal',
+                    prosody: { speed: settings.speed },
+                };
+                if (request.volumeDb) body.prosody.volume = request.volumeDb;
+                var contentType = 'application/json';
+                if (voice.referenceId) {
+                    body.reference_id = voice.referenceId;
+                    body = JSON.stringify(body);
+                } else {
+                    if (typeof speechMsgpack === 'undefined') throw fault('environment');
+                    body.references = [{ audio: voice.reference.audio, text: voice.reference.text }];
+                    body = speechMsgpack.encode(body);
+                    contentType = 'application/msgpack';
                 }
-                return late;
-            });
-            response = await wait(pending);
+                var fetcher = options.fetch === undefined ? globalThis.fetch : options.fetch;
+                if (typeof fetcher !== 'function') throw fault('environment');
+                checkAbort();
+                stage = 'network';
+                if (options.stopQueued?.()) return null;
+                var pending = Promise.resolve(
+                    fetcher(ENDPOINT, {
+                        method: 'POST',
+                        redirect: 'error',
+                        credentials: 'omit',
+                        referrerPolicy: 'no-referrer',
+                        signal: signal,
+                        headers: {
+                            Authorization: 'Bearer ' + settings.apiKey,
+                            model: settings.model,
+                            'Content-Type': contentType,
+                            Accept: 'audio/mpeg, audio/mp3',
+                        },
+                        body: body,
+                    }),
+                ).then(function (late) {
+                    if (signal && signal.aborted) {
+                        discardResponse(late);
+                        throw fault('aborted');
+                    }
+                    return late;
+                });
+                response = await wait(pending);
+            }
             checkAbort();
             stage = 'stream';
             if (!response || !response.headers || typeof response.status !== 'number')
@@ -468,6 +484,8 @@ var speechDrama3 = (function () {
             };
         } catch (error) {
             if (signal && signal.aborted) throw fault('aborted');
+            if (stage === 'mcp' && error?.code === 'mcp') throw error;
+            if (stage === 'mcp' && error?.code === 'aborted') throw fault('aborted');
             if (safeErrors.has(error)) throw error;
             throw fault(stage); // No server body/statusText, cause, abort reason, URL or Key copied.
         } finally {

@@ -3,14 +3,14 @@ var speechStore = (function () {
     'use strict';
     var opening,
         LIMIT = 10;
-    function notify(workspaceId) {
+    function notify(workspaceId, turnId) {
         if (
             typeof window !== 'undefined' &&
             typeof window.dispatchEvent === 'function' &&
             typeof CustomEvent === 'function'
         ) {
             window.dispatchEvent(
-                new CustomEvent('speech-cache-change', { detail: { workspaceId: workspaceId } }),
+                new CustomEvent('speech-cache-change', { detail: { workspaceId, turnId } }),
             );
         }
     }
@@ -141,6 +141,8 @@ var speechStore = (function () {
                 };
                 // 只保存明确字段，避免将API凭证或整个游戏对象写入历史音频。
                 record.units = turn.units;
+                // Indexed in the same transaction as the blob, never written back to a save.
+                record.availableClips = [...new Set([...(record.availableClips || []), clip.unitId])];
                 turns.put(record);
                 clips.put({
                     id: key(turn.workspaceId, turn.turnId, clip.unitId),
@@ -174,7 +176,7 @@ var speechStore = (function () {
                 };
             };
             tx.oncomplete = function () {
-                notify(turn.workspaceId);
+                notify(turn.workspaceId, turn.turnId);
                 resolve({ retained: !removed.includes(turn.turnId), removedTurnIds: removed });
             };
             tx.onabort = tx.onerror = function () {

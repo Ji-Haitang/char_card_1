@@ -63,7 +63,7 @@ var speechInlinePlayer = (function () {
             op.root.isConnected &&
             document.getElementById('story-text') === op.root &&
             key() === op.key &&
-            stamp(selected(op.view)) === op.recordStamp &&
+            (op.live ? speechRound.preview(op.view.source) === op.live : stamp(selected(op.view)) === op.recordStamp) &&
             signature(op.root, op.node, op.roundControls) === op.signature
         );
     }
@@ -343,13 +343,14 @@ var speechInlinePlayer = (function () {
         }
     }
     async function renderRoundChoices(op, record) {
-        const plan = presentationPlan.validate(record.content, record.presentationPlan);
-        const binding = await speechRound.replay(record, plan, null);
+        const plan = op.live?.readingPlan || presentationPlan.validate(record.content, record.presentationPlan);
+        const binding = op.live || await speechRound.replay(record, plan, null);
         if (!binding || !valid(op)) return;
 
         // 原始帧号在合页、展开全文和历史回看时不变；不靠台词文本匹配。
         const groups = new Map();
         for (const unit of binding.units) {
+            if (op.live && !op.live.ready.has(unit.id + '/0')) continue;
             const frame = plan.units[unit.readingIndex].frameIndex;
             const row = op.root.querySelector(':scope > .story-dialogue-row[data-frame="' + frame + '"]');
             if (!row || row.dataset.speaker !== unit.speakerId) continue;
@@ -360,8 +361,15 @@ var speechInlinePlayer = (function () {
         }
         if (!groups.size) return;
         op.roundTurn = binding.turnId;
-        op.roundControls = new Set();
+        op.roundControls ??= new Set();
+        op.bubbles ??= new Map();
         for (const [bubble, units] of groups) {
+            const existing = op.bubbles.get(bubble);
+            if (existing) {
+                existing.splice(0, existing.length, ...units);
+                continue;
+            }
+            op.bubbles.set(bubble, units);
             const button = document.createElement('button');
             button.type = 'button';
             button.className = 'speech-bubble-play';
@@ -369,9 +377,9 @@ var speechInlinePlayer = (function () {
             button.setAttribute('aria-pressed', 'false');
             button.title = '播放这句台词';
             button.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><g class="voice-speaker"><path d="M3 9h4l6-5v16l-6-5H3z"/><path d="M16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></g><rect class="voice-stop" x="6" y="6" width="12" height="12" rx="2"/></svg>';
-            async function playPart(index) {
+            async function playPart(index, playlist) {
                 if (!valid(op) || !button.isConnected) return;
-                const unit = units[index];
+                const unit = playlist[index];
                 button.dataset.unit = unit.id + '/0';
                 try {
                     await speechPlayer.play(() => speechRound.clip(binding, unit), {
@@ -379,7 +387,7 @@ var speechInlinePlayer = (function () {
                         view: 'inline-replay',
                         turnId: binding.turnId,
                         unitId: button.dataset.unit,
-                    }, { onEnded: () => { if (index + 1 < units.length) playPart(index + 1); } });
+                    }, { onEnded: () => { if (index + 1 < playlist.length) playPart(index + 1, playlist); } });
                 } catch (error) {
                     if (valid(op)) status('这句录音暂时无法播放。');
                 }
@@ -389,7 +397,7 @@ var speechInlinePlayer = (function () {
                 if (!valid(op)) return;
                 if (button.getAttribute('aria-pressed') === 'true') return speechPlayer.stop();
                 status('');
-                playPart(0);
+                playPart(0, units.slice());
             };
             op.roundControls.add(button);
             bubble.prepend(button);
@@ -410,6 +418,13 @@ var speechInlinePlayer = (function () {
                 (typeof storyHistoryOffset === 'undefined' ? 0 : storyHistoryOffset)
         )
             return;
+        const candidate = typeof speechRound !== 'undefined' && speechRound.preview?.(view.source);
+        const live = candidate?.published ? candidate.id === selected(view)?.roundSpeech?.draftId && candidate : !view.historyOffset && candidate;
+        if (live) {
+            const op = active = {live, root, view, ticket:serial, workspaceId:owner(), key:key(), signature:signature(root,null)};
+            await renderRoundChoices(op, null);
+            return;
+        }
         var record = selected(view);
         if (
             !record ||
@@ -446,7 +461,7 @@ var speechInlinePlayer = (function () {
         op.signature = signature(root, null);
         active = op;
         try {
-            if (record.roundSpeech?.status === 'ready' && record.presentationPlan) {
+            if (['ready','background'].includes(record.roundSpeech?.status) && record.presentationPlan) {
                 await renderRoundChoices(op, record);
                 if (op.roundControls || !record.singleSpeech) return;
             }
@@ -516,7 +531,22 @@ var speechInlinePlayer = (function () {
         return last ? render(last.root, last.view) : Promise.resolve();
     }
     speechPlayer.subscribe(paint);
+    window.addEventListener('speech-round-progress', function () {
+        if (!last || !portrait()) return;
+        const record = selected(last.view);
+        const preview = speechRound.preview(last.view.source);
+        if (preview?.published && preview.id !== record?.roundSpeech?.draftId) return;
+        if (active?.live && valid(active)) {
+            void renderRoundChoices(active, null);
+        } else if (!preview && active?.live?.published && active.live.id === record?.roundSpeech?.draftId) {
+            // Keep the existing buttons and in-flight manual playback on background completion.
+            active.recordStamp = stamp(record);
+            active.live = null;
+        } else if (preview || active?.live) refresh();
+    });
     window.addEventListener('speech-cache-change', function (e) {
+        if (e.detail?.turnId && (active?.live || (last && selected(last.view)?.roundSpeech &&
+            selected(last.view).roundSpeech.audioTurnId !== e.detail.turnId))) return;
         if (e.detail && e.detail.workspaceId === owner()) refresh();
     });
     document.addEventListener('visibilitychange', function () {

@@ -79,7 +79,9 @@ async function fixture(mode, status = 404) {
     await page.evaluate(async () => {
         const originalModal = showModal;
         window.showModal = text => { publicSpeech.notices.push(text); originalModal(text); };
-        await speechConfig.save({ enabled: true, provider: { kind: 'fish-drama3', apiKey: 'public-not-real-key', speed: 1 }, voices: {
+        // 首片失败用例验证单路立刻停止；默认 Android 双路可能已同时发出第二片。
+        const serial = publicSpeech.mode === 'global' ? {concurrency:1} : {};
+        await speechConfig.save({ enabled: true, provider: { kind: 'fish-drama3', apiKey: 'public-not-real-key', speed: 1, ...serial }, voices: {
             A: { kind: 'fish-drama3', speakerId: 'public-fixture-a', version: '1' },
             B: { kind: 'fish-drama3', speakerId: 'public-fixture-b', version: '1' },
         } });
@@ -175,8 +177,11 @@ test('已有成功片段后全局失败：保留录音与正文，并弹一次�
 test('主动取消原生语音准备不出现异常弹窗', async () => {
     const { page, unexpected } = await fixture('cancel');
     try {
-        await page.waitForFunction(() => publicSpeech.calls.length === 1);
+        await page.waitForFunction(() => publicSpeech.calls.length === 2);
+        const source = await page.evaluate(async () => (await speechRound.load()).input.mainText);
+        assert.equal(await page.evaluate(text => !!speechRound.preview(text), source), true);
         await page.evaluate(() => speechTurn.cancel());
+        assert.equal(await page.evaluate(text => speechRound.preview(text), source), null);
         assert.equal(await page.evaluate(() => publicSpeech.finished), false);
         const result = await page.evaluate(() => ({ notices: publicSpeech.notices.length,
             decision: !!document.getElementById('speech-round-decision-modal'), history: publicSpeech.history.length }));

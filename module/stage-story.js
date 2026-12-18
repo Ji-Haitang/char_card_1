@@ -419,7 +419,7 @@ const stageStory = (() => {
             window.visualViewport?.addEventListener('scroll', fitInput, { signal });
             display.media=stageStoryMedia.attach({signal,read:()=>{
                 const record=_getAssistantTurns().at(-1-storyHistoryOffset);
-                return {record,source:storyHistoryOffset?record?.content:book.source,plan:book.plan,page:isStoryExpanded?null:book.pages[book.index],enabled:!display.editing && !readingBusy()};
+                return {record,history:storyHistoryOffset,source:storyHistoryOffset?record?.content:book.source,plan:book.plan,page:isStoryExpanded?null:book.pages[book.index],enabled:!display.editing && !readingBusy()};
             }});
             if (book.pages.length) currentPage=book.pages[book.index].frameIndex;
             isStoryExpanded = book.full; storyHistoryOffset = book.history; updateStoryDisplay(); wrapper().scrollTop = book.scroll;
