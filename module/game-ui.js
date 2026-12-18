@@ -85,12 +85,12 @@ const GalParser = (() => {
         for (const n of roster) if (token.includes(n.name) && token.length <= n.name.length + 2) return n.name;
         return null;
     };
-    // 统一的 NPC 归一 + 准入：返回标准名，或 null 表示该 NPC 不合法（GM1：非随行；GM0：不在花名册）
+    // 统一的 NPC 归一 + 准入：返回标准名，或 null 表示该 NPC 不合法（GM0/GM1 均不再按随行列表过滤）
     const resolveNpc = (raw, ctx) => {
         if (raw === 'none') return 'none';
         if (ctx.gameMode === 0) return strictMatchNpc(raw, ctx.roster || []);
         const normalized = ctx.matchNpc ? ctx.matchNpc(raw) : raw;
-        return (ctx.isNpcAllowed ? ctx.isNpcAllowed(normalized) : true) ? normalized : null;
+        return normalized && normalized !== 'none' ? normalized : null;
     };
     // GameMode 0 场景不做模糊匹配，原样保留（渲染层按门派地点精确回退）；GameMode 1 沿用 matchScene
     const resolveScene = (raw, ctx) => {
@@ -193,8 +193,8 @@ const GalParser = (() => {
                     npc: focus ? focus.npc : 'none',
                     emotion: focus ? focus.emotion : 'none'
                 };
-                // GM1：写了 NPC 却一个都不合法、或场景 none → 拒收（与旧规则同构）；GM0 一律接受
-                accept = ctx.gameMode === 0 ? true : (!(requested > 0 && cast.length === 0) && scene !== 'none');
+                // GM1：场景 none 时拒收，不再因 NPC 被丢弃而整帧合并；GM0 一律接受
+                accept = ctx.gameMode === 0 ? true : (scene !== 'none');
             }
 
             if (!accept) {
@@ -236,19 +236,9 @@ function buildGalParseContext(mode) {
     const gameMode = (typeof mode === 'number') ? mode : ((typeof GameMode !== 'undefined' && GameMode === 1) ? 1 : 0);
     const table = (typeof npcs !== 'undefined' && npcs) ? npcs : {};
     const roster = Object.keys(table).map(id => ({ id, name: table[id] && table[id].name })).filter(n => n.name);
-    const isNpcAllowed = (normalizedNpc) => {
-        if (normalizedNpc === 'none') return true;
-        const pool = new Set((typeof companionNPC !== 'undefined' && companionNPC) || []);
-        if (pool.has(normalizedNpc)) return true;
-        const id = (typeof npcNameToId !== 'undefined' && npcNameToId) ? npcNameToId[normalizedNpc] : undefined;
-        if (id && (pool.has(id) || pool.has(table[id]?.name))) return true;
-        if (table[normalizedNpc]?.name && pool.has(table[normalizedNpc].name)) return true;
-        return false;
-    };
     return {
         gameMode,
         roster,
-        isNpcAllowed,
         matchNpc: (name) => (typeof matchNPC === 'function') ? matchNPC(name) : name,
         matchScene: (scene) => (typeof matchScene === 'function') ? matchScene(scene) : scene,
         matchEmotion: (emo) => (typeof matchEmotion === 'function') ? matchEmotion(emo) : emo,

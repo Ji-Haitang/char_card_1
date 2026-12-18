@@ -30,18 +30,19 @@ test('new format GM1: dual cast order/focus, fullwidth separators, tail fallback
   assert.deepEqual(tail.cast, c.cast); assert.equal(tail.scene, '山洞');
 });
 
-test('new format GM1: non-companion cast members are dropped; frame with only invalid cast is rejected (merged into next)', () => {
+test('new format GM1: non-companion cast members are kept without merging frames', () => {
   const box = loadParser({ GameMode: 1, companionNPC: companions });
   const frames = box.parse([
     '甲。|沙漠|09:00|施延年:平静;雨烛:微笑|none',
     '乙。|沙漠|09:10|施延年:平静|none',
     '丙。|沙漠|09:20|安慕:平静|none',
   ].join('\n'));
-  assert.equal(frames.length, 2);
-  assert.deepEqual(frames[0].cast, [{ npc: '雨烛', emotion: '微笑' }]);
-  assert.equal(frames[1].text, '乙。\n\n丙。');
-  assert.deepEqual(frames[1].cast, [{ npc: '安慕', emotion: '平静' }]);
-  assert.ok(box.logs.some(l => l.includes('丢弃不合法 NPC') && l.includes('施延年')));
+  assert.equal(frames.length, 3);
+  assert.deepEqual(frames[0].cast, [{ npc: '施延年', emotion: '平静' }, { npc: '雨烛', emotion: '微笑' }]);
+  assert.equal(frames[1].text, '乙。');
+  assert.deepEqual(frames[1].cast, [{ npc: '施延年', emotion: '平静' }]);
+  assert.equal(frames[2].text, '丙。');
+  assert.deepEqual(frames[2].cast, [{ npc: '安慕', emotion: '平静' }]);
 });
 
 test('new format GM1: none scene is still rejected (G14 behaviour parity with legacy)', () => {
@@ -143,10 +144,11 @@ test('plain text → single tail frame; empty → []; explicit mode argument ove
   assert.deepEqual(box.parse(''), []);
   const frames = box.parse('纯文本。');
   assert.equal(frames.length, 1); assert.equal(frames[0].tail, true); assert.equal(frames[0].npc, 'none');
-  // GameMode 全局=1 且无随行，显式 mode=0 应走花名册白名单
+  // GameMode 全局=1 且无随行：非随行 NPC 也不再被拒收
   const gm0 = plain(box.run('parseSlgMainText')('甲。|藏经阁|09:00|雨烛:平静|none', 0));
   assert.deepEqual(gm0[0].cast, [{ npc: '雨烛', emotion: '平静' }]);
   const gm1 = box.parse('甲。|藏经阁|09:00|雨烛:平静|none');
-  assert.equal(gm1.length, 1, 'GM1 无随行：雨烛被拒 → 帧拒收 → 残文兜底成 1 帧');
-  assert.equal(gm1[0].tail, true);
+  assert.equal(gm1.length, 1);
+  assert.equal(gm1[0].tail, undefined);
+  assert.deepEqual(gm1[0].cast, [{ npc: '雨烛', emotion: '平静' }]);
 });
