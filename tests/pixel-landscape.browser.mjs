@@ -1,4 +1,4 @@
-﻿import assert from 'node:assert/strict';
+import assert from 'node:assert/strict';
 import { launchBrowser, newGameContext, startGame, json, fixturesRoot, workspace } from '../scene3d/scripts/test-support.mjs';
 import { startTestServer } from '../scene3d/scripts/test-server.mjs';
 
@@ -25,6 +25,7 @@ try {
     assert.deepEqual(ratio, [3, 3]);
   };
   await checkAspect();
+  assert.match(await p.$eval('.px-river', el=>getComputedStyle(el).maskImage), /linear-gradient.*linear-gradient/);
   const first = await image();
   await p.waitForFunction(frame => document.querySelector('.px-river').toDataURL() !== frame, {timeout: 4000}, first);
   await p.emulateMediaFeatures([{name: 'prefers-reduced-motion', value: 'reduce'}]);
@@ -75,6 +76,15 @@ try {
   await p.click('#stage-full');
   await p.waitForSelector('.stage-bubble:not(.stage-full)', {timeout: 3000});
   assert.ok(await p.$$eval('.px-river', nodes => nodes.every(el => getComputedStyle(el).pointerEvents === 'none')));
+  const geometry=await p.$eval('.stage-bubble .px-river', art=>{
+    const rect=art.getBoundingClientRect(), bubble=art.parentElement.getBoundingClientRect();
+    const gear=document.getElementById('viewport-dock-gear'), icon=gear.getBoundingClientRect();
+    const expectedHeight=1.8*Math.min(bubble.height-2-12,innerHeight*.11,96);
+    if(Math.abs(expectedHeight-rect.height)>0.1) throw Error(`River height ${rect.height}, expected ${expectedHeight}`);
+    return {gap:bubble.top+2-(rect.top+rect.height*74/96), eaveGap:icon.left-(rect.left+rect.width*260/288),
+      clickable:gear.contains(document.elementFromPoint(icon.left+2,icon.top+icon.height/2))};
+  });
+  assert.ok(Math.abs(geometry.gap)<=2 && geometry.eaveGap>=0 && geometry.eaveGap<=4 && geometry.clickable,JSON.stringify(geometry));
   assert.deepEqual(errors, []);
   console.log('Pixel landscape, 8 season/light states, reduced motion, switch isolation, input, settings, menu and reading passed');
 } finally {

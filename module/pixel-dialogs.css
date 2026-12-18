@@ -1,7 +1,7 @@
 /* 天山夜卷 · 只绘制弹窗表面。尺寸、分栏、滚动和显示状态仍由各面板管理。
    原像素主题包含 !important 的通用按钮与 hover 规则，以下层只覆盖绘制属性。 */
 @layer pixel-dialogs {
-    body.ui-style-pixel:not([data-responsive-page="start"]) :is(.game-dialog, #game-settings-modal, #inventory-modal, #equipment-modal, .dialog-panel:not(.profile-folio), .cfg-panel) {
+    body.ui-style-pixel:not([data-responsive-page="start"]) :is(.game-dialog, #game-settings-modal, #inventory-modal, #equipment-modal, .dialog-panel:not(.profile-folio), .cfg-panel, #random-event-container, #battle-event-container, #sidequest-interaction-container) {
         --pd-gold: #dfd0ad;
         --pd-jade: #f5edd6;
         --pd-ink: #0d0d0e;
@@ -16,6 +16,49 @@
         /* 两层雪脊、松影、星点，压低明度，留出正文对比度。 */
         --pd-ridge: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 42' shape-rendering='crispEdges'><path fill='%23222221' d='M0 36h6v-2h5v-3h4v-3h4v-2h4v-3h3v-3h3v3h3v3h6v2h5v-4h4v-3h4v-4h3v-3h3v-4h3V7h3v4h3v2h2v4h3v3h3v2h3v3h5v-3h4v-3h4v-3h3v-3h3v4h3v3h3v4h3v3h5v3h4v2h6v10H0z'/><path fill='%23343431' d='M42 30v-2h3v-3h4v-3h3v-4h3v-3h3v-4h3V7h2v5h2v4h-3v-2h-2v3h-3v4h-3v-1h-1v4h-4v2h-2v4zM87 22v-2h4v-3h3v-4h2v5h2v3h-3v-2h-2v2h-3v1zM19 29v-2h5v-3h2v-4h3v6h-3v2z'/><path fill='%23191919' d='M3 42v-2h10v-3h6v-2h8v-3h5v-2h6v2h6v2h9v2h7v-3h5v-3h6v-2h5v-2h5v3h4v3h5v2h9v2h14v3h7v3z'/><path fill='%230d0d0e' d='M40 42v-1h16v-2h12v-2h16v-2h8v-3h6v-2h5v-2h8v-2h9v16zM100 31v-5h-4v-1h2v-2h1v-2h-1v-1h2v-4h1v4h2v1h-1v2h1v2h2v1h-4v5zM111 28v-4h-5v-2h2v-2h1v-2h-2v-1h2v-2h1v-2h-1v-1h1v-2h1V7h1v3h1v2h1v1h-1v2h1v2h2v1h-2v2h1v2h2v2h-5v4z'/><path fill='%23797468' d='M12 19h1v1h-1zM35 12h1v1h-1zM76 9h1v1h-1zM88 5h1v1h-1zM51 13h1v1h-1zM103 10h1v1h-1z'/></svg>");
         color-scheme: dark;
+    }
+
+    /* 事件小笺：同一张卡在竖屏视窗、横屏末句及全文间移动。 */
+    body.ui-style-pixel :is(#random-event-container,#battle-event-container,#sidequest-interaction-container) {
+        background: var(--pd-knot) 3px 3px / 16px 16px no-repeat,
+            var(--pd-knot-se) right 3px bottom 3px / 16px 16px no-repeat,
+            var(--pd-cloud) right 14px top 9px / 48px 12px no-repeat,
+            var(--pd-ridge) left 7px bottom 5px / 144px 50px no-repeat,
+            linear-gradient(160deg,#222221,#111214 58%,#131416) !important;
+        border:1px solid #ab9c7e !important;
+        box-shadow:inset 0 0 0 3px #101010,inset 0 0 0 4px #484339 !important;
+        padding:9px 14px 13px !important;
+        scrollbar-color:#8c806b #171717;
+    }
+    body.ui-style-pixel :is(.random-event-container,.battle-event-container,.sidequest-interaction-container) :is(.event-title,.battle-event-title) {
+        display:flex;align-items:center;justify-content:center;gap:9px;
+        color:var(--pd-gold) !important;letter-spacing:.14em;text-shadow:0 1px #000 !important;
+        margin:0 0 6px !important;padding:0 !important;border:none !important;
+    }
+    body.ui-style-pixel :is(.event-title,.battle-event-title)::before,
+    body.ui-style-pixel :is(.event-title,.battle-event-title)::after {
+        content:'' !important;display:block !important;position:static !important;width:48px !important;height:10px !important;background:var(--pd-wings) center/contain no-repeat !important;transform:none !important;opacity:1 !important;
+    }
+    body.ui-style-pixel :is(.event-title,.battle-event-title)::after {transform:scaleX(-1) !important}
+    body.ui-style-pixel :is(.random-event-container,.sidequest-interaction-container) .event-options {gap:4px !important}
+    body.ui-style-pixel :is(.random-event-container,.battle-event-container,.sidequest-interaction-container) :is(.event-option-btn,.battle-action-btn) {
+        border:1px solid #575145 !important;
+        background:linear-gradient(90deg,#bba98822,transparent 40%),#101113bb !important;
+        box-shadow:inset 2px 0 #a49574 !important;color:var(--pd-text) !important;
+        padding:5px 9px !important;min-height:36px;
+    }
+    body.ui-style-pixel :is(.random-event-container,.sidequest-interaction-container) .event-option-btn {
+        display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;text-align:left;
+    }
+    body.ui-style-pixel .event-option-btn .option-desc {flex:1 1 8em;margin:0 !important;font-size:14px !important;color:var(--pd-text) !important}
+    body.ui-style-pixel .event-option-btn :is(.option-reward,.option-success-rate) {font-size:12px !important;margin:0 !important}
+    body.ui-style-pixel :is(.event-option-btn .option-reward,.battle-reward-text,#battle-event-container .battle-reward) {color:#abd1bd !important}
+    body.ui-style-pixel .event-option-btn .option-success-rate {color:#d2bd96 !important}
+    body.ui-style-pixel #battle-event-container .enemy-info-label {color:#d8a893 !important}
+    body.ui-style-pixel #battle-event-container :is(.battle-reward,.battle-enemy-info) {background:#08090866 !important;border-radius:0 !important}
+    body.ui-style-pixel #battle-event-container .battle-action-btn.fight {background:#462e27aa !important;box-shadow:inset 2px 0 #c2846c !important}
+    body.ui-style-pixel :is(#random-event-container,#battle-event-container,#sidequest-interaction-container) button:enabled:is(:hover,:focus-visible,:active) {
+        border-color:#e1c997 !important;background:#393329 !important;color:#fff4d9 !important;
     }
 
     /* 面板边框以内的织纹、金线和角扣。 */

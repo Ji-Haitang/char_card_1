@@ -142,9 +142,12 @@ const stageStory = (() => {
             name.textContent = label; name.hidden = !label; name.dataset.speaker = labelSpeakerId || '';
         }
         const last=index===pages.length-1, next=line.lastElementChild;
-        line.firstElementChild.disabled=index===0; next.disabled=last && !canReturn();
+        const eventLabel = last && liveEvent() ? (currentBattleEvent ? '战斗' : currentRandomEvent ? '事件' : '抉择') : '';
+        line.firstElementChild.disabled=index===0; next.disabled=last && !eventLabel && !canReturn();
         next.dataset.forward ??= next.getAttribute('aria-label');
-        next.setAttribute('aria-label',next.title=last && canReturn() ? id('stage-operation').title : next.dataset.forward);
+        next.classList.toggle('stage-event-link', !!eventLabel);
+        next.textContent = eventLabel || '›';
+        next.setAttribute('aria-label',next.title=eventLabel || (last && canReturn() ? id('stage-operation').title : next.dataset.forward));
     }
     function sync(reason = 'refresh') {
         if (!display) {if (book && liveEvent() && !mediaContext.isBusy()) open();return;}
@@ -153,7 +156,17 @@ const stageStory = (() => {
         const a = area(); a.classList.toggle('stage-full', isStoryExpanded); a.classList.toggle('stage-editing', display.editing);
         id('stage-full').hidden = !book.pages.length; id('stage-full').setAttribute('aria-expanded', String(isStoryExpanded));
         id('stage-event').hidden = !pending || storyHistoryOffset > 0;
-        id('stage-event-tail').inert = !isStoryExpanded || storyHistoryOffset > 0;
+        // 复用全文中的事件节点，保留原按钮监听和单次结算保护。末句时移出隐藏的正文滚动区。
+        const tail = id('stage-event-tail');
+        const floating = pending && !storyHistoryOffset && !isStoryExpanded && !display.editing && book.index === book.pages.length - 1;
+        if (floating && !display.restoreTail) {
+            display.restoreTail = relocate(tail, a);
+            tail.scrollTop = 0;
+        } else if (!floating && display.restoreTail) {
+            display.restoreTail();
+            display.restoreTail = null;
+        }
+        tail.inert = !floating && (!isStoryExpanded || storyHistoryOffset > 0);
         id('stage-view').disabled = id('stage-operation').disabled = locked;
         id('stage-input').disabled = !!inputBlocked() || storyHistoryOffset > 0; id('stage-input').setAttribute('aria-pressed', String(display.editing));
         for (const [name, on, alternate] of [['stage-full',isStoryExpanded,'收起'],['stage-input',display.editing,'正文']]) {
@@ -167,6 +180,12 @@ const stageStory = (() => {
         const updateReason = display.reason || reason;
         display.reason = null;
         draw(updateReason);
+        if (floating) {
+            const line = a.querySelector('.stage-line p').textContent.trim();
+            for (const desc of tail.querySelectorAll('.event-description,.battle-event-description')) {
+                desc.classList.toggle('matches-stage-line', !!line && desc.textContent.trim() === line);
+            }
+        }
         display.media?.sync();
     }
     function relocate(node,parent) {
@@ -176,6 +195,7 @@ const stageStory = (() => {
     function unmount() {
         if (!display) return;
         const d = display; display = null;
+        d.restoreTail?.();
         for (const node of [...id('stage-event-tail').children]) {node.classList.remove('show');id('main-viewport').appendChild(node);}
         releaseLayer(d.layer);
         toggleViewportDock(false); d.events.abort(); d.layer?.remove(); d.homeTask(); d.homeDock(); d.homeArea();
@@ -196,19 +216,30 @@ const stageStory = (() => {
             art.setAttribute('aria-hidden','true'); art.setAttribute('data-presentation-static','true');
             view.append(art);
         }
-        const text=document.createElement('div');text.className='stage-wait-prose';
+        const text=document.createElement('p');text.className='stage-wait-prose';
         const full=display ? isStoryExpanded : book?.full;
         const preview = {view,text,prose:text,full:!!full,scroll:full ? (display?.editing ? display.readScroll : wrapper().scrollTop) : 0};
-        if (page && !full) setWaitPages(preview,book.plan.frames,book.pages,book.index);
+        if (page && !full) {
+            preview.speakers=book.pages.map(p=>presentationSpeakers.speakerFor(book.speakers?.ranges || [], book.plan.frames[p.frameIndex], p));
+            setWaitPages(preview,book.plan.frames,book.pages,book.index);
+        }
         else text.textContent=id('story-text').innerText.trim();
         return preview;
     }
     // Waiting pages never write the saved cursor or claim a voice first visit.
+    function styleLine(line) {
+        const font = getComputedStyle(id('story-text'));
+        line.style.fontFamily = font.fontFamily;
+        line.style.setProperty('--story-font-size',id('story-text').style.fontSize || font.fontSize);
+    }
     function setWaitPages(preview, frames, pages, index) {
         const {text} = preview;
         if (!preview.turn) {
             const prose = document.createElement('div');
             prose.className = 'stage-wait-pages';
+            const row=document.createElement('div'), name=document.createElement('span');
+            row.className='stage-line';name.className='stage-speaker';
+            styleLine(row);
             const arrow = (delta,label,glyph) => {
                 const button = document.createElement('button');
                 button.type='button';button.setAttribute('aria-label',label);button.textContent=glyph;
@@ -220,31 +251,46 @@ const stageStory = (() => {
                 preview.index=Math.max(0,Math.min(preview.pages.length-1,preview.index+delta));
                 const p=preview.pages[preview.index];
                 const line=preview.frames[p.frameIndex].text.slice(p.start,p.end).replace(/<br\s*\/?\s*>/gi,'\n').trim();
+                const speaker=preview.speakers?.[preview.index];
+                const label=speakerLabel(speaker==='USER' || preview.frames[p.frameIndex].cast?.some(actor=>actor.id===speaker) ? speaker : null);
+                name.hidden=!label;
+                if (name.textContent!==label) name.textContent=label;
                 if (text.textContent!==line) text.textContent=line;
                 if (delta) text.scrollTop=0;
                 prev.disabled=preview.index===0;
                 next.disabled=preview.index===preview.pages.length-1;
             };
             text.onclick=e=>{if(window.getSelection().isCollapsed){const r=text.getBoundingClientRect();preview.turn(e.clientX<r.left+r.width/2?-1:1);}};
-            prose.append(prev,text,next);
+            row.append(prev,name,text,next);
+            prose.append(row);
             preview.prose=prose;
         }
         Object.assign(preview,{frames,pages,index});
         preview.turn(0);
     }
-    function updateWaitPreview(ticket,source) {
-        if (!ticket || waiting!==ticket || !landscape() || !source || ticket.liveSource===source) return;
+    function updateWaitPreview(ticket,source,rawSource) {
+        if (!ticket || waiting!==ticket || !landscape() || !source || (ticket.liveSource===source && ticket.liveRaw===rawSource)) return;
         const {frames}=presentationPlan.captureCurrent(source,'initial-state','');
         const pages=pagesFor(frames);
         if (!pages.length) return;
         const preview=ticket.preview ??= captureWaitView();
+        // 首段新周正文到达才替换上一轮的逐句预览；等待或取消时保留原阅读位置。
+        if (!ticket.liveSource && !preview.full && typeof newWeek !== 'undefined' && newWeek === 1) {
+            preview.prose.remove();
+            preview.text.onclick=null;
+            preview.prose=preview.text;
+            preview.full=true;
+            preview.index=0;
+        }
         if (!ticket.liveSource) preview.text.scrollTop=preview.scroll=0;
         if (preview.full) {
             preview.text.textContent=frames.map(f=>f.text).join('\n').replace(/<br\s*\/?\s*>/gi,'\n');
         } else {
+            const speakers=presentationSpeakers.speakersForFrames(source,rawSource,frames);
+            preview.speakers=pages.map(p=>speakers[p.frameIndex]);
             setWaitPages(preview,frames,pages,ticket.liveSource ? preview.index : 0);
         }
-        ticket.liveSource=source;
+        ticket.liveSource=source;ticket.liveRaw=rawSource;
         if (ticket.footer && !preview.prose.isConnected) ticket.footer.append(preview.prose);
     }
     function clearWait() {
@@ -335,7 +381,8 @@ const stageStory = (() => {
                 reason = restored || index > 0 ? 'restore' : 'enter';
                 const record = currentRecord();
                 const sourceKey = JSON.stringify(['stage', ++bookSequence, mediaContext.workspaceId(), saved?.messageId || (record?.content === currentStoryText ? record.id : null), plan?.sourceHash, plan?.planHash]);
-                book = {saved: fromStart || options?.preparing ? null : saved, context:mediaContext.capture(), source:currentStoryText, mode:GameMode, plan, pages, index, sourceKey, full:!pages.length || (options?.full ?? !hasFrames()), history:0, scroll:options?.scroll ?? 0};
+                const defaultFull = (typeof newWeek !== 'undefined' && newWeek === 1) || !hasFrames();
+                book = {saved: fromStart || options?.preparing ? null : saved, context:mediaContext.capture(), source:currentStoryText, mode:GameMode, plan, pages, index, sourceKey, full:!pages.length || (options?.full ?? defaultFull), history:0, scroll:options?.scroll ?? 0};
             }
             const a = area(), stage = id('main-viewport');
             const skin = presentationAdapter.skinFor(GameMode);
@@ -351,9 +398,7 @@ const stageStory = (() => {
             document.addEventListener('click',e=>{if (e.target.closest('#viewport-dock-layer, #viewport-task-btn, [role=dialog], .modal')) display.media?.stop();},{signal,capture:true});
             body().classList.add('stage-reading'); body().classList.remove('stage-operation'); a.classList.add('stage-bubble');
             const line = a.querySelector('.stage-line');
-            const font = getComputedStyle(id('story-text'));
-            line.style.fontFamily = font.fontFamily;
-            line.style.setProperty('--story-font-size',id('story-text').style.fontSize || font.fontSize);
+            styleLine(line);
             line.addEventListener('click', e => {
                 if (e.target.closest('button') || !window.getSelection().isCollapsed) return;
                 const r = line.getBoundingClientRect(); step(e.clientX < r.left+r.width/2 ? -1 : 1);
@@ -391,7 +436,13 @@ const stageStory = (() => {
     function step(delta) {
         if (!display || display.editing || isStoryExpanded || readingBusy()) return;
         const target = book.index + delta;
-        if (!book.pages[target]) {if (delta===1 && target===book.pages.length) operation();return;}
+        if (!book.pages[target]) {
+            if (delta===1 && target===book.pages.length) {
+                if (liveEvent()) showEvent();
+                else operation();
+            }
+            return;
+        }
         go(target, delta === 1 ? 'advance' : 'seek');
         area().querySelector('.stage-line p').scrollTop=0;
     }

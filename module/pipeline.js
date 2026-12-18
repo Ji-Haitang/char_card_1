@@ -707,7 +707,7 @@ var pipeline = (function() {
                 var _previewOpts = previewMainText !== _cleanPreview ? { rawSource: previewMainText } : undefined;
                 updateStoryText(_cleanPreview, _previewOpts);
                 if (_stageTurnTicket && typeof stageStory !== 'undefined') {
-                    stageStory.updateWaitPreview(_stageTurnTicket, _cleanPreview);
+                    stageStory.updateWaitPreview(_stageTurnTicket, _cleanPreview, previewMainText);
                 }
             } catch (e) {}
         }
@@ -771,12 +771,13 @@ var pipeline = (function() {
                 try {
                     var cleaned = responseParser.removeThinkingContent(accumulatedText);
                     var mainText = responseParser.extractMainText(cleaned);
+                    var rawPreview = mainText;
                     if (mainText && typeof stripInlineSpeechMarkers === 'function') {
                         mainText = stripInlineSpeechMarkers(mainText, { streaming: true });
                     }
                     if (mainText && typeof updateStoryText === 'function') {
                         updateStoryText(mainText);
-                        if (_stageTurnTicket) stageStory.updateWaitPreview(_stageTurnTicket, mainText);
+                        if (_stageTurnTicket) stageStory.updateWaitPreview(_stageTurnTicket, mainText, rawPreview);
                         _uiDiag.renders++;
                         if (_uiDiag.firstRender == null) _uiDiag.firstRender = Date.now() - _uiDiag.t0;
                     }

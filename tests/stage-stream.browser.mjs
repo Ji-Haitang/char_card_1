@@ -38,16 +38,33 @@ try {
     await p.click('#stage-input');await p.keyboard.sendCharacter('去山门');await p.click('#free-action-send-btn');
     const waitLine=line=>p.waitForFunction(expected=>document.querySelector('.stage-wait-prose')?.textContent===expected,{},line);
     await waitLine('第一');
+    await p.evaluate(()=>applyUIStyle(2));
+    await p.waitForFunction(()=>getComputedStyle(document.querySelector('.stage-wait-pages'),'::after').clipPath.startsWith('polygon('),{timeout:3000});
+    await p.$eval('.stage-wait-pages',box=>{
+        const prose=getComputedStyle(box.querySelector('.stage-wait-prose'));
+        if(prose.backgroundColor!=='rgba(0, 0, 0, 0)' || getComputedStyle(box,'::before').maskComposite.split(',')[0]!=='exclude' || getComputedStyle(box.querySelector('button:last-child'),'::after').backgroundImage==='none') throw Error('Missing pixel stream frame or arrows');
+    });
     await p.evaluate(()=>chunk('句。'+tail+['二','三','四'].map(n=>'第'+n+'句。'+tail).join('')+'第五'));
     await waitLine('第一句。');
     for(let i=0;i<4;i++)await p.click('.stage-wait-pages button:last-child');
     await waitLine('第五');
     await p.evaluate(()=>chunk('句。'+tail+'第六句。'+tail));
     await waitLine('第五句。');
+    const bubble = selector => p.$eval(selector, async box=>{
+        await document.fonts.ready;
+        const line=box.querySelector('.stage-line');
+        return [box,line,...line.children,box.querySelector('.px-river')].map(node=>{
+            const {x,y,width,height}=node.getBoundingClientRect(), style=getComputedStyle(node);
+            return [x,y,width,height,style.font,style.backdropFilter,node.classList.contains('stage-speaker') ? node.textContent : ''];
+        });
+    });
+    const streaming=await bubble('.stage-wait-pages');
     await p.evaluate(()=>{chunk('</MAIN_TEXT><SUMMARY>山门问答。</SUMMARY><SIDE_NOTE>{"时间":"20:00","用户":{"位置变动":"none"}}</SIDE_NOTE>');finish();});
     await p.waitForFunction(()=>document.querySelector('#stream-mask.speech-preparing') && stageStory.sentence()===4);
     await p.evaluate(()=>releaseVoice());
     await p.waitForFunction(()=>!pipeline.isBusy());
+    await p.waitForSelector('.stage-bubble .stage-speaker:not([hidden])');
+    assert.deepEqual(await bubble('.stage-bubble'),streaming);
     for(const index of [4,3,2]){
         if(index!==4)await p.click('.stage-line button:first-child');
         assert.equal(await p.evaluate(()=>stageStory.sentence()),index);
@@ -59,6 +76,20 @@ try {
     }
     await p.click('.stage-line button:last-child');
     assert.equal(await p.evaluate(()=>document.querySelector('#stage-voice').getAttribute('aria-pressed')),'false');
+    assert.deepEqual(await p.evaluate(()=>{
+        newWeek=1;
+        const ticket=stageStory.beginWait();
+        const source='周报开头。'+tail+'周报结尾。'+tail;
+        stageStory.updateWaitPreview(ticket,source);
+        const preview=ticket.preview.text.innerText;
+        renderMainText(source);
+        stageStory.endWait(ticket,null,{fromStart:true});
+        const streamed=isStoryExpanded;
+        stageStory.toggleFull();updateStoryDisplay();
+        const collapsed=!isStoryExpanded;
+        renderMainText('又一周。'+tail);
+        return [preview.includes('周报结尾'),streamed,collapsed,isStoryExpanded];
+    }),[true,true,true,true]);
     assert.deepEqual(session.logs.filter(l=>l.type==='pageerror'),[]);
     console.log('PASS stream, page 5, voice 5→4→3, revisit 4');
 } catch(error){

@@ -21,11 +21,19 @@ body.ui-style-pixel .story-area {
 body.ui-style-pixel.layout-portrait .story-area {
     background:var(--px-lotus) center 5px / clamp(122px,33%,176px) auto no-repeat,var(--rouge-panel) !important;
 }
+body.ui-style-pixel .stage-wait-pages > .px-river,
 body.ui-style-pixel .story-area > .px-river {
     pointer-events:none; user-select:none;
-    position:absolute; z-index:-1; bottom:0; right:0;
+    position:absolute; z-index:-1; bottom:var(--river-foot,0px); right:0;
     width:auto; height:min(18%, 30vw, 102px); aspect-ratio:3/1;
     image-rendering:pixelated;
+    /* 只淡化画布边缘，不模糊内部的像素笔触；正文避让仍由画布单独处理。 */
+    --river-x:linear-gradient(to right,transparent,#0005 4%,#000 14%,#000 93%,#0009 97%,transparent);
+    --river-y:linear-gradient(to bottom,transparent,#0006 6%,#000 17%,#000 88%,#0008 96%,transparent);
+    -webkit-mask-image:var(--river-x),var(--river-y);
+    -webkit-mask-composite:source-in;
+    mask-image:var(--river-x),var(--river-y);
+    mask-composite:intersect;
 }
 /* 气泡和正文在底画上层，px-covered 仅暂停绘制。 */
 body.ui-style-pixel.layout-portrait .story-area #story-text {
@@ -53,11 +61,22 @@ body.ui-style-pixel.layout-landscape #main-viewport > .story-area.stage-bubble {
     border-color:#a7a196 transparent transparent !important;
     box-shadow:0 -6px 20px #0003 !important;
 }
-body.ui-style-pixel #main-viewport .stage-bubble .px-river {
+body.ui-style-pixel #main-viewport .stage-bubble:is(.stage-full,.stage-editing) .px-river {
     height:min(calc(100% - 12px), 11vmin, 96px); width:auto; right:clamp(36px,5vmin,62px); opacity:.72;
     margin-bottom:6px;
 }
+/* 流式和逐句共用同一锚点，画布尾部的树影可延伸到工具栏下方。 */
+body.ui-style-pixel.layout-landscape #stream-mask .stage-wait-pages > .px-river,
+body.ui-style-pixel.layout-landscape #main-viewport > .stage-bubble:not(.stage-full,.stage-editing) > .px-river {
+    height:min(calc(180% - 21.6px),19.8vmin,172.8px);
+    bottom:100%;right:calc(clamp(24px,8cqh,36px) + 1px);
+    /* 288×96 底稿：正殿檐尖止于 x=260，距图标约 2px；藏经阁地面 y=74 对齐气泡上沿。 */
+    transform:translate(calc(100% * 28 / 288),calc(100% * 22 / 96 + 1px));
+    --river-x:linear-gradient(to right,transparent,#0004 5%,#000 18%,#000 89%,#0009 96%,transparent);
+    --river-y:linear-gradient(to bottom,transparent,#0006 8%,#000 21%,#000 77%,#000c 86%,#0004 95%,transparent);
+}
 /* 画框单独裁角，保留父元素伸出框外的翻页和菜单区域。 */
+body.ui-style-pixel.layout-landscape #stream-mask .stage-wait-pages,
 body.ui-style-pixel.layout-landscape #main-viewport > .stage-bubble:not(.stage-full,.stage-editing) {
     --silk-edge:polygon(0 13px,6px 7px,13px 7px,19px 1px,calc(100% - 19px) 1px,calc(100% - 13px) 7px,calc(100% - 6px) 7px,100% 13px,100% calc(100% - 13px),calc(100% - 6px) calc(100% - 7px),calc(100% - 13px) calc(100% - 7px),calc(100% - 19px) calc(100% - 1px),19px calc(100% - 1px),13px calc(100% - 7px),6px calc(100% - 7px),0 calc(100% - 13px));
     --silk-inset:clamp(4px,1.4vmin,18px);
@@ -66,6 +85,15 @@ body.ui-style-pixel.layout-landscape #main-viewport > .stage-bubble:not(.stage-f
     box-shadow:none !important;
 
 }
+/* 流式分页挂在遮罩中，边框放在分页容器上，正文滚动时保持固定。 */
+body.ui-style-pixel.layout-landscape #stream-mask .stage-wait-pages {
+    isolation:isolate;
+}
+body.ui-style-pixel #stream-mask .stage-wait-pages .stage-wait-prose {
+    background:transparent !important;pointer-events:auto;overscroll-behavior:contain;
+}
+body.ui-style-pixel.layout-landscape #stream-mask .stage-wait-pages::before,
+body.ui-style-pixel.layout-landscape #stream-mask .stage-wait-pages::after,
 body.ui-style-pixel.stage-reading #main-viewport .stage-bubble:not(.stage-full,.stage-editing)::after,
 body.ui-style-pixel.stage-reading #main-viewport .stage-bubble:not(.stage-full,.stage-editing) .stage-line::before {
     content:''; position:absolute;pointer-events:none;
@@ -74,6 +102,7 @@ body.ui-style-pixel.stage-reading #main-viewport .stage-bubble:not(.stage-full,.
     background:linear-gradient(90deg,#080809c9,#09090bb8 27%,#08080987 65%,#080809bc);
     z-index:-3;
 }
+body.ui-style-pixel.layout-landscape #stream-mask .stage-wait-pages::before,
 body.ui-style-pixel.stage-reading #main-viewport .stage-bubble:not(.stage-full,.stage-editing) .stage-line::before {
     background:#ddd0b1cb;
     padding:1px;
@@ -81,31 +110,36 @@ body.ui-style-pixel.stage-reading #main-viewport .stage-bubble:not(.stage-full,.
     mask-composite:exclude;
     z-index:-2;
 }
+body.ui-style-pixel #stream-mask .stage-wait-pages .stage-line,
 body.ui-style-pixel #main-viewport .stage-bubble:not(.stage-full,.stage-editing) .stage-line {
     padding-inline:clamp(3px,1vmin,12px);
 }
+body.ui-style-pixel.layout-landscape #stream-mask .stage-wait-pages .stage-wait-prose,
 body.ui-style-pixel #main-viewport .stage-line p {
     color:var(--rouge-text);text-shadow:0 1px 3px #000,0 0 4px #000 !important;
     display:flex;flex-direction:column;justify-content:safe center;
 }
-body.ui-style-pixel #main-viewport .stage-line > .stage-speaker {
+body.ui-style-pixel :is(#main-viewport,#stream-mask) .stage-line > .stage-speaker {
     background:var(--px-lotus) center bottom / 88% 8px no-repeat !important;
     font-size:clamp(15px,3.3vmin,26px) !important;
     align-self:center !important;
     border:0 !important;box-shadow:none !important;
     color:#f3deb2 !important;padding:1px .5em 9px !important;
 }
-body.ui-style-pixel #main-viewport .stage-line > button {
+body.ui-style-pixel #main-viewport .stage-line > button.stage-event-link {
+    color:var(--rouge-text) !important;font-size:14px;white-space:nowrap;
+}
+body.ui-style-pixel :is(#main-viewport,#stream-mask) .stage-line > button:not(.stage-event-link) {
     color:transparent !important;position:relative;box-shadow:none !important;
 }
-body.ui-style-pixel #main-viewport .stage-line > button::after {
+body.ui-style-pixel :is(#main-viewport,#stream-mask) .stage-line > button:not(.stage-event-link)::after {
     content:'' !important;display:block !important;position:absolute;
     left:50%;top:50%;width:18px;height:24px;transform:translate(-50%,-50%);
     background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 24'%3E%3Cpath fill='%23eee3c6' d='M2 1Q5 9 16 12Q5 15 2 23L8 12ZM2 9L5 12L2 15L0 12Z'/%3E%3C/svg%3E") center/contain no-repeat !important;
     pointer-events:none;
 }
-body.ui-style-pixel #main-viewport .stage-line > button:first-child::after {transform:translate(-50%,-50%) scaleX(-1)}
-body.ui-style-pixel #main-viewport .stage-line > button:disabled {opacity:.28 !important}
+body.ui-style-pixel :is(#main-viewport,#stream-mask) .stage-line > button:first-child::after {transform:translate(-50%,-50%) scaleX(-1)}
+body.ui-style-pixel :is(#main-viewport,#stream-mask) .stage-line > button:disabled {opacity:.28 !important}
 body.ui-style-pixel #main-viewport .stage-count {color:var(--rouge-text) !important;border-radius:0;box-shadow:none}
 body.ui-style-pixel #main-viewport :is(.slg-scene-tag, .scene > .scene-title) {
     --crest:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 72 22' fill='none' stroke='%23e4d7b7' stroke-width='1'><path d='M0 16Q18 16 29 11Q36 8 36 2Q36 8 43 11Q54 16 72 16M12 16Q28 16 32 20Q22 7 17 10Q14 13 20 13M60 16Q44 16 40 20Q50 7 55 10Q58 13 52 13M36 17Q26 14 27 4Q35 7 36 17Q37 7 45 4Q46 14 36 17Z'/></svg>");

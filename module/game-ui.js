@@ -1744,7 +1744,8 @@ function updateStoryDisplay() {
             displaySideQuestChoice(sqChoiceNode, { silent: true });
         }
 
-        const shouldShowByMode = stageReading ? isStoryExpanded && storyHistoryOffset === 0 : isStoryExpanded
+        // 横屏卡片内容跟随本轮，逐句翻页时由 stageStory.sync 控制整个容器的显隐。
+        const shouldShowByMode = stageReading ? storyHistoryOffset === 0 : isStoryExpanded
             ? (hasBattle || hasRandom || hasSqChoice)
             : ((storyPages && storyPages.length > 0) && (spread?.last ?? currentPage) === storyPages.length - 1 && (hasBattle || hasRandom || hasSqChoice));
 

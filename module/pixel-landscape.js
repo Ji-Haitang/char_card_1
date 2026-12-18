@@ -215,7 +215,28 @@
         const art=sheet(), ctx=art.getContext('2d');
         art.className='px-river'; art.setAttribute('aria-hidden','true'); story.append(art);
         const text=story.querySelector('#story-text'), foot=story.querySelector('.free-action-container');
-        const line=story.querySelector('.stage-line p');
+        // Both bubbles borrow one animated canvas. Reparent when the stream starts,
+        // switches to full prose, rotates away, or hands back to the reader.
+        let host=story, line=story.querySelector('.stage-line p');
+        function moveArt() {
+            const next=document.querySelector('#stream-mask .stage-wait-pages') || story;
+            if(next===host) return;
+            host=next;
+            line=host.querySelector('.stage-line p');
+            host.append(art);
+            art.style.removeProperty('--river-foot');
+        }
+        // 只在等待时观察遮罩，避免正常演出或地图更新触发布局查询。
+        const observer=new MutationObserver(moveArt);
+        function watchMask() {
+            observer.disconnect();
+            const mask=document.getElementById('stream-mask');
+            if(mask && body.classList.contains('stage-turn-wait')) observer.observe(mask,{childList:true,subtree:true});
+            moveArt();
+        }
+        const modeObserver=new MutationObserver(watchMask);
+        modeObserver.observe(body,{attributes:true,attributeFilter:['class']});
+        watchMask();
         const range=document.createRange();
         let key='', draw, timer, raf, lastMask='';
         // 只测正文文本节点，避免块级盒子把短行末尾的空白也算进去。
@@ -253,14 +274,15 @@
             if(!stage) return text && text.getBoundingClientRect().bottom+12>bounds.top;
             if(!line) return false;
             range.selectNodeContents(line);
-            return Array.from(range.getClientRects()).some(rect=>rect.right+6>bounds.left && rect.bottom>bounds.top);
+            return Array.from(range.getClientRects()).some(rect=>rect.right+6>bounds.left && rect.bottom>bounds.top && rect.top<bounds.bottom);
         }
         function tick() {
             const season=typeof seasonStatus==='string' && Object.hasOwn(colors,seasonStatus)?seasonStatus:'winter';
             const night=typeof dayNightStatus!=='undefined' && dayNightStatus==='night';
-            const stage=story.classList.contains('stage-bubble');
+            const stage=host!==story || story.classList.contains('stage-bubble');
             const inset=!stage && foot && foot.offsetHeight ? max(0,story.clientHeight-foot.offsetTop) : 0;
-            if(art.style.bottom!==inset+'px') art.style.bottom=inset+'px';
+            const bottom=inset ? inset+'px' : '';
+            if(art.style.getPropertyValue('--river-foot')!==bottom) art.style.setProperty('--river-foot',bottom);
             const covered=overlaps(stage);
             art.classList.toggle('px-covered',Boolean(covered));
             const next=[season,night,reduced.matches].join('-');
@@ -279,7 +301,7 @@
             timer=setTimeout(()=>{raf=requestAnimationFrame(tick);},reduced.matches||covered?300:120);
         }
         stop=()=>{
-            clearTimeout(timer);cancelAnimationFrame(raf);art.remove();
+            modeObserver.disconnect();observer.disconnect();clearTimeout(timer);cancelAnimationFrame(raf);art.remove();
             delete body.dataset.pxLight; delete body.dataset.pxSeason;
         };
         tick();
