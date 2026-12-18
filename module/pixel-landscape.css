@@ -121,7 +121,6 @@ body.ui-style-pixel #main-viewport .stage-line p {
 }
 body.ui-style-pixel :is(#main-viewport,#stream-mask) .stage-line > .stage-speaker {
     background:var(--px-lotus) center bottom / 88% 8px no-repeat !important;
-    font-size:clamp(15px,3.3vmin,26px) !important;
     align-self:center !important;
     border:0 !important;box-shadow:none !important;
     color:#f3deb2 !important;padding:1px .5em 9px !important;
@@ -129,16 +128,16 @@ body.ui-style-pixel :is(#main-viewport,#stream-mask) .stage-line > .stage-speake
 body.ui-style-pixel #main-viewport .stage-line > button.stage-event-link {
     color:var(--rouge-text) !important;font-size:14px;white-space:nowrap;
 }
-body.ui-style-pixel :is(#main-viewport,#stream-mask) .stage-line > button:not(.stage-event-link) {
+body.ui-style-pixel :is(#main-viewport,#stream-mask) .stage-line > button:not(.stage-event-link,#stage-voice) {
     color:transparent !important;position:relative;box-shadow:none !important;
 }
-body.ui-style-pixel :is(#main-viewport,#stream-mask) .stage-line > button:not(.stage-event-link)::after {
+body.ui-style-pixel :is(#main-viewport,#stream-mask) .stage-line > button:not(.stage-event-link,#stage-voice)::after {
     content:'' !important;display:block !important;position:absolute;
-    left:50%;top:50%;width:18px;height:24px;transform:translate(-50%,-50%);
+    left:50%;top:50%;width:18px;height:24px;transform:translate(-50%,-50%) scaleX(var(--page-arrow-x,1));
     background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 24'%3E%3Cpath fill='%23eee3c6' d='M2 1Q5 9 16 12Q5 15 2 23L8 12ZM2 9L5 12L2 15L0 12Z'/%3E%3C/svg%3E") center/contain no-repeat !important;
     pointer-events:none;
 }
-body.ui-style-pixel :is(#main-viewport,#stream-mask) .stage-line > button:first-child::after {transform:translate(-50%,-50%) scaleX(-1)}
+body.ui-style-pixel :is(#main-viewport,#stream-mask) .stage-line > button:first-child {--page-arrow-x:-1}
 body.ui-style-pixel :is(#main-viewport,#stream-mask) .stage-line > button:disabled {opacity:.28 !important}
 body.ui-style-pixel #main-viewport .stage-count {color:var(--rouge-text) !important;border-radius:0;box-shadow:none}
 body.ui-style-pixel #main-viewport :is(.slg-scene-tag, .scene > .scene-title) {
@@ -282,7 +281,7 @@ body.ui-style-pixel.layout-portrait .story-dialogue-bubble::before {
 }
 body.ui-style-pixel.layout-portrait .story-dialogue-bubble .story-dialogue-speaker {
     display:flex; align-items:center; gap:9px; width:100%; overflow:visible;
-    color:var(--ink) !important; font:400 .88em/1.3 var(--rouge-font, sans-serif);
+    color:var(--ink) !important; font-family:var(--rouge-font, sans-serif); font-weight:400; line-height:1.3;
     letter-spacing:.08em; white-space:normal; overflow-wrap:anywhere;
 }
 body.ui-style-pixel.layout-portrait .story-dialogue-speaker::after {

@@ -35,31 +35,27 @@ const stageStoryMedia = (() => {
             if (speechPlayer.getState().view==='stage-reading') speechPlayer.stop();
         }
         function sync() {
-            const v=read(), key=JSON.stringify([v.record?.id,v.source,v.page,v.enabled]);
+            const v=read(), key=JSON.stringify([v.record?.id,v.source,v.page,v.enabled,v.record?.roundSpeech?.status,v.record?.singleSpeech?.unitId]);
             if (key !== identity) {
                 stop();
                 identity = key;
+                button.hidden = true;
+                available=[];
                 // 进句时只查本机录音，全文和编辑界面不自动开口。
                 const hasRecording = v.record?.roundSpeech || v.record?.singleSpeech;
                 // 只认本轮回合的录音：配音合成期记录还是上一轮，既不消耗首访配额，也不提示无录音。
                 const ownRecord = !!v.record && v.record.content === v.source;
-                if (v.page && v.enabled && !document.hidden && hasRecording && ownRecord && takeFirstVisit(v.record, v.page)) {
-                    void play(true);
+                if (v.page && v.enabled && !document.hidden && hasRecording && ownRecord) {
+                    // 重读时也核对缓存，但不重复自动播放。
+                    void resolvePage(v, takeFirstVisit(v.record, v.page));
                 }
             }
             button.disabled=!v.enabled;
         }
-        async function play(automatic = false) {
-            if (active) {stop();return;}
-            sync();const v=read();if (!v.enabled) return;
+        let available=[];
+        async function resolvePage(v, automatic) {
             const m=v.record,n=++epoch,ctx=mediaContext.capture();
-            const valid=()=>epoch===n && !signal.aborted && !document.hidden && mediaContext.isCurrent(ctx);
-            // 配音合成期正文还没入库：这句的声音正在生成，别报「没有录音」。
-            const preparing=mediaContext.isBusy()&&!mediaContext.readingBusy();
-            if (!m?.id || m.content!==v.source || storageService.loadUIConversation().filter(x=>x.id===m.id).length!==1) {
-                status.textContent=preparing&&m?.content===v.source?'配音生成中，完成后自动播放':'这段没有本机录音';return;
-            }
-            active=true;button.setAttribute('aria-pressed','true');button.setAttribute('aria-label',button.title='停止播放');
+            if (!m.id || storageService.loadUIConversation().filter(x=>x.id===m.id).length!==1) return;
             try {
                 const fits=u=>contains(speechPlan.documentFor(m.content).blocks,v.plan?.frames||[],v.page,u);
                 let clips=[];
@@ -72,26 +68,36 @@ const stageStoryMedia = (() => {
                     const hit=await speechReplay.resolve({record:m,workspaceId:mediaContext.workspaceId(),characters});
                     if (hit && fits(hit.unit)) clips=[{turnId:hit.turnId,unitId:hit.unitId,load:()=>hit.clip.blob}];
                 }
-                if (!valid()) return;
-                if (!clips.length) {
-                    stop();
-                    if (!automatic) status.textContent = v.page ? '没有对应这句的录音，可在全文中重听' : '这段没有本机录音';
-                    return;
-                }
-                async function piece(i) {
-                    if (!valid()) return;
-                    if (!clips[i]) {stop();return;}
-                    const c=clips[i];
-                    try {await speechPlayer.play(c.load,{workspaceId:mediaContext.workspaceId(),view:'stage-reading',turnId:c.turnId,unitId:c.unitId},{onEnded:()=>piece(i+1)});}
-                    catch(err) {if(valid()){stop();status.textContent=err.message;}}
-                }
-                await piece(0);
-            } catch(err) {if(valid()){stop();status.textContent=err.message;}}
+                if (epoch!==n || signal.aborted || !mediaContext.isCurrent(ctx) || !clips.length) return;
+                available=clips;
+                button.hidden=false;
+                if (automatic) play();
+            } catch (err) {
+                if (epoch===n && !signal.aborted) status.textContent=err.message;
+            }
         }
-        button.addEventListener('click', () => play(false), {signal});
-        document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();},{signal});
-        window.addEventListener('speech-cache-change',stop,{signal});
-        signal.addEventListener('abort',stop,{once:true});
+        function play() {
+            if (active) {stop();return;}
+            if (button.hidden || !read().enabled || document.hidden) return;
+            const clips=available,n=++epoch,ctx=mediaContext.capture();
+            const valid=()=>epoch===n && !signal.aborted && !document.hidden && mediaContext.isCurrent(ctx);
+            active=true;button.setAttribute('aria-pressed','true');button.setAttribute('aria-label',button.title='停止播放');
+            async function piece(i) {
+                if (!valid()) return;
+                if (!clips[i]) {stop();return;}
+                const c=clips[i];
+                try {await speechPlayer.play(c.load,{workspaceId:mediaContext.workspaceId(),view:'stage-reading',turnId:c.turnId,unitId:c.unitId},{onEnded:()=>piece(i+1)});}
+                catch(err) {if(valid()){stop();status.textContent=err.message;}}
+            }
+            void piece(0);
+        }
+        function reset() {
+            stop();identity='';available=[];button.hidden=true;
+        }
+        button.addEventListener('click', play, {signal});
+        document.addEventListener('visibilitychange',()=>{if(document.hidden)reset();else sync();},{signal});
+        window.addEventListener('speech-cache-change',()=>{reset();sync();},{signal});
+        signal.addEventListener('abort',reset,{once:true});
         return {sync,stop};
     }
     return {attach,contains};

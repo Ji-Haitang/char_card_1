@@ -106,15 +106,15 @@
     <link rel="stylesheet" href="module/dialog-panel.css?v=1">
     <link rel="stylesheet" href="module/side-quest-panel.css?v=4">
     <link rel="stylesheet" href="ui/profile-folio.css">
-    <link rel="stylesheet" href="ui/stage-story.css?v=20261218-stage-popup">
+    <link rel="stylesheet" href="ui/stage-story.css?v=voice-label-1218">
     <link rel="stylesheet" href="ui/gal-portrait-effects.css?v=20261215-marks">
-    <link rel="stylesheet" href="ui/speech/playback.css?v=portrait-replay-20261129">
+    <link rel="stylesheet" href="ui/speech/playback.css?v=voice-label-1218">
     <link rel="stylesheet" href="ui/speech/settings.css?v=restore-defaults-20261129">
     <!-- 全局滚动条皮肤与古风覆层；复用现有场景布局与交互 -->
     <link rel="stylesheet" href="module/scrollbar-skin.css?v=1">
-    <link rel="stylesheet" href="module/game-styles-rouge.css?v=20261212-corner-uniform">
+    <link rel="stylesheet" href="module/game-styles-rouge.css?v=voice-label-1218">
     <link rel="stylesheet" href="module/npc-selection.css?v=20261203-proportional-type">
-    <link rel="stylesheet" href="module/pixel-landscape.css?v=20261218-terrace180">
+    <link rel="stylesheet" href="module/pixel-landscape.css?v=arrow-1218">
     <link rel="stylesheet" href="module/pixel-icons.css?v=20261216-sect">
     <link rel="stylesheet" href="module/pixel-dialogs.css?v=20261218-river">
     <script defer src="module/pixel-landscape.js?v=20261218-river"></script>
@@ -1163,14 +1163,13 @@
                 <button type="button" id="stage-full" onclick="stageStory.toggleFull()" title="全文" aria-label="全文"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 5q5-2 9 1 4-3 9-1v14q-5-2-9 1-4-3-9-1z M12 6v14"/></svg></button>
                 <div id="stage-menu-slot"></div>
                 <button type="button" id="stage-view" onclick="stageStory.sightsee()" title="观景" aria-label="观景"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 18l6-9 4 6 3-4 7 9H2z M16 5a2 2 0 1 0 4 0 2 2 0 1 0-4 0"/></svg></button>
-                <button type="button" id="stage-voice" title="语音" aria-label="语音"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 9h4l5-4v14l-5-4H3z M16 8q4 4 0 8 M19 5q7 7 0 14"/></svg></button>
                 <div id="stage-task-slot"></div>
                 <button type="button" id="stage-event" onclick="stageStory.showEvent()" hidden title="处理事件" aria-label="处理事件"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 21V3m0 1q4-3 8 0t7 0v10q-4 3-8 0t-7 0"/></svg></button>
                 <span class="stage-count"></span>
                 <button type="button" id="stage-operation" onclick="stageStory.operation()" title="返回操作" aria-label="返回操作"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 4h11v16H9 M3 12h12 M7 8l-4 4 4 4"/></svg></button>
             </header>
             <small id="stage-media-status" role="status"></small>
-            <div class="stage-line"><button type="button" aria-label="上一句" onclick="stageStory.step(-1)">‹</button><span class="stage-speaker" hidden></span><p aria-live="polite"></p><button type="button" aria-label="下一句" onclick="stageStory.step(1)">›</button></div>
+            <div class="stage-line"><button type="button" aria-label="上一句" onclick="stageStory.step(-1)">‹</button><span class="stage-speaker" hidden></span><button type="button" id="stage-voice" hidden title="播放这句台词" aria-label="播放这句台词" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M3 9h4l5-4v14l-5-4H3z"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M16 8q4 4 0 8 M19 5q7 7 0 14"/></svg></button><p aria-live="polite"></p><button type="button" aria-label="下一句" onclick="stageStory.step(1)">›</button></div>
             <div class="story-content-wrapper">
                 <!-- 页面指示器 -->
                 <div class="page-indicator" id="page-indicator"></div>
@@ -1289,7 +1288,7 @@
     <script src="module/gal-portrait-motion.js?v=20261213-gal-motion"></script>
     <script src="module/gal-portrait-marks.js?v=20261216-rays"></script>
     <script src="module/gal-portrait-effects.js?v=20261215-marks"></script>
-    <script src="module/game-ui.js?v=20261218-stage-popup"></script>
+    <script src="module/game-ui.js?v=bubble-20261218"></script>
     <script src="module/profile-folio.js"></script>
     <script src="module/game-helpers.js?v=portrait-motion-20261210"></script>
     <script src="module/game-events.js?v=bounty-return-1"></script>
@@ -1353,8 +1352,8 @@
     <script src="module/presentation-plan.js?v=import-commit-1203"></script>
 
     <script src="ui/speech/settings.js?v=scene-only-1210"></script>
-    <script src="ui/speech/playback.js?v=20261217-folio3"></script>
-    <script src="module/stage-story-media.js?v=combine-1204"></script>
+    <script src="ui/speech/playback.js?v=bubble-20261218"></script>
+    <script src="module/stage-story-media.js?v=voice-in-bubble-1218"></script>
     <script src="module/presentation-speakers.js?v=20261217-folio3"></script>
     <script src="module/stage-story.js?v=20261218-stage-popup"></script>
 
@@ -6565,8 +6564,7 @@ function buildSaveName() {
             const size = 14 + (normalized - 2) * 2;
             const story = document.getElementById('story-text');
             if (story) story.style.fontSize = size + 'px';
-            const line = document.querySelector('.stage-line');
-            if (line) line.style.setProperty('--story-font-size', size + 'px');
+            document.querySelectorAll('.stage-line').forEach(line => line.style.setProperty('--story-font-size', size + 'px'));
         }
     </script>
     <script src="module/button-sfx.js"></script>

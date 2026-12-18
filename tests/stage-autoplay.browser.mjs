@@ -28,11 +28,14 @@ await withPublicRound(lines, async (page, send) => {
     assert.equal(first.text, '「山门已开。」');
     assert.equal(first.phase, 'playing');
     assert.equal(first.requests, 2);
+    assert.equal(await page.$('#stage-tools #stage-voice'), null);
+    await page.waitForSelector('.stage-line > #stage-voice',{visible:true});
     await page.click('.stage-line button:last-child');
     await page.waitForFunction(() => speechPlayer.getState().phase === 'idle');
     const narrator = await observed();
     assert.equal(narrator.text, '风吹过石阶。');
     assert.deepEqual(narrator.ids, first.ids);
+    assert.ok(await page.$eval('#stage-voice', el => el.hidden));
     await page.click('.stage-line button:last-child');
     await page.waitForFunction(() => publicRound.plays.length === 2);
     const last = await observed();
@@ -60,6 +63,7 @@ await withPublicRound(lines, async (page, send) => {
     await page.click('.stage-line button:first-child');
     await page.click('.stage-line button:first-child');
     assert.equal(await page.$eval('#stage-voice', node => node.getAttribute('aria-pressed')), 'false');
+    await page.waitForSelector('#stage-voice',{visible:true});
     await page.click('#stage-voice');
     await page.waitForFunction(() => publicRound.plays.length === 3);
     const replay = await observed();

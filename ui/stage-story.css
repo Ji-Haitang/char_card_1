@@ -97,13 +97,13 @@ body.stage-reading #stage-tools .dropdown-menu{max-height:min(37dvh,190px)}
 body.ui-style-pixel #stream-mask .stage-wait-pages > .stage-line,body.stage-reading .stage-bubble:not(.stage-editing,.stage-full) > .stage-line{display:flex !important;align-items:center;gap:clamp(6px,1.5vmin,16px)}
 .stage-line p{flex:1;min-width:0;margin:.35em 0;font-size:var(--story-font-size,16px);line-height:1.55;min-height:2lh;max-height:max(2lh,19dvh);overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;text-shadow:0 0 3px #fff9,0 0 8px #fff5}
 .stage-line button{align-self:stretch;min-width:32px;border:0;background:transparent;color:#754032;font:32px/1 Georgia,serif;cursor:pointer}.stage-line button:disabled{opacity:.27}
-/* 配音单句帧的说话人名签：占气泡左侧，字号明显大于正文；无说话人时整块隐藏。 */
-.stage-line > .stage-speaker{flex:0 0 auto;align-self:stretch;display:flex;align-items:center;justify-content:center;box-sizing:border-box;max-width:32%;padding:0 clamp(8px,1.6vmin,16px);font-size:clamp(20px,3.6vmin,30px);line-height:1.1;letter-spacing:.1em;white-space:nowrap;overflow:hidden}
+/* 配音单句帧的说话人名签：占气泡左侧，字号为当前台词的 1.08 倍；无说话人时整块隐藏。 */
+.stage-line > .stage-speaker{flex:0 0 auto;align-self:stretch;display:flex;align-items:center;justify-content:center;box-sizing:border-box;max-width:32%;padding:0 clamp(8px,1.6vmin,16px);font-size:calc(var(--story-font-size,16px) * 1.08);line-height:1.1;letter-spacing:.1em;white-space:nowrap;overflow:hidden}
 .stage-line > .stage-speaker[hidden]{display:none !important}
 /* 古风：朱砂竖栏 + 楷体名签，与气泡上缘的朱砂短标同色。 */
-body.ui-style-ancient .stage-line > .stage-speaker{color:#8a2c20;font-family:"Kaiti","STKaiti","AR PL UKai CN","KaiTi_GB2312",serif;font-weight:700;font-size:clamp(22px,4.2vmin,34px);letter-spacing:.16em;border-left:3px solid #933d31;border-right:1px solid #933d3155;background:linear-gradient(90deg,#933d3118,transparent 78%);text-shadow:0 0 6px #fffaf0,0 0 2px #fffaf0}
+body.ui-style-ancient .stage-line > .stage-speaker{color:#8a2c20;font-family:"Kaiti","STKaiti","AR PL UKai CN","KaiTi_GB2312",serif;font-weight:700;letter-spacing:.16em;border-left:3px solid #933d31;border-right:1px solid #933d3155;background:linear-gradient(90deg,#933d3118,transparent 78%);text-shadow:0 0 6px #fffaf0,0 0 2px #fffaf0}
 /* 扁平：主蓝胶囊标签。 */
-body.ui-style-flat .stage-line > .stage-speaker{align-self:center;color:#fff;background:var(--f-primary,#5b8cff);border-radius:999px;padding:4px clamp(12px,2vmin,20px);font-family:var(--font-sans,"Microsoft YaHei",sans-serif);font-weight:600;font-size:clamp(17px,3vmin,24px);letter-spacing:.04em;box-shadow:0 2px 10px #5b8cff55}
+body.ui-style-flat .stage-line > .stage-speaker{align-self:center;color:#fff;background:var(--f-primary,#5b8cff);border-radius:999px;padding:4px clamp(12px,2vmin,20px);font-family:var(--font-sans,"Microsoft YaHei",sans-serif);font-weight:600;letter-spacing:.04em;box-shadow:0 2px 10px #5b8cff55}
 body.stage-reading .stage-bubble:not(.stage-full) .story-content-wrapper,body.stage-reading .stage-editing .story-content-wrapper,body.stage-reading .stage-bubble:not(.stage-editing) .free-action-row,body.stage-reading .stage-bubble:not(.stage-full,.stage-editing) .free-action-container,body.stage-reading .stage-editing .story-expand-bar,body.stage-reading .stage-bubble :is(.story-expand-slot,#story-history-page-input,#story-history-jump-btn){display:none !important}
 body.stage-reading .stage-bubble .story-content-wrapper{padding:6px 0;overscroll-behavior:contain}
 body.stage-reading .stage-bubble .story-text{cursor:text !important;opacity:1 !important;background:none;color:inherit;border:0;box-shadow:none}
@@ -138,9 +138,9 @@ body.stage-turn-wait #stream-mask #stream-stop-btn{position:relative;inset:auto;
 body.stage-turn-wait #stream-mask #stream-stop-btn::after{content:'';position:absolute;width:12px;height:12px;box-sizing:border-box;border:2px solid white;border-radius:1px}
 .stage-wait-footer > .stage-wait-prose,body:not(.ui-style-pixel) .stage-wait-prose{box-sizing:border-box;margin:0;max-height:35dvh;overflow:auto;white-space:pre-line;overflow-wrap:anywhere;padding:.55em clamp(16px,4vw,60px);font:clamp(16px,3.4vmin,23px)/1.5 serif;color:#33281c;background:var(--stage-paper);border:1px solid #5b4e3da6;box-shadow:var(--stage-rules);backdrop-filter:blur(2px);pointer-events:auto;overscroll-behavior:contain}
 .stage-wait-pages{position:relative;pointer-events:auto}
-body:not(.ui-style-pixel) .stage-wait-pages .stage-speaker{display:none !important}
-body:not(.ui-style-pixel) .stage-wait-pages .stage-line{display:contents}
-body:not(.ui-style-pixel) .stage-wait-pages .stage-wait-prose{padding-inline:42px;min-height:38px}
+/* 非像素流式：纸面包住名签与台词两列，左右给翻句箭头留位。 */
+body:not(.ui-style-pixel) .stage-wait-pages .stage-line{display:flex;align-items:center;gap:6px;padding-inline:42px;background:var(--stage-paper);border:1px solid #5b4e3da6;box-shadow:var(--stage-rules);backdrop-filter:blur(2px)}
+body:not(.ui-style-pixel) .stage-wait-pages .stage-wait-prose{padding-inline:0;min-height:38px;font-size:var(--story-font-size,16px);background:none;border:0;box-shadow:none;backdrop-filter:none}
 body:not(.ui-style-pixel) .stage-wait-pages button{position:absolute;z-index:1;inset:0 auto 0 0;width:38px;padding:0;border:0;background:transparent;color:#754032;font:26px/1 Georgia,serif;cursor:pointer}
 body:not(.ui-style-pixel) .stage-wait-pages button:last-child{inset:0 0 0 auto}.stage-wait-pages button:disabled{opacity:.27}
 body.stage-turn-wait #stream-mask{gap:8px;background:transparent}
@@ -169,9 +169,9 @@ body.stage-reading .stage-bubble .story-text{padding:2px 6px}
 body.stage-reading .stage-bubble .story-content-wrapper{padding:3px 0}
 .stage-wait-footer > .stage-wait-prose,body:not(.ui-style-pixel) .stage-wait-prose{padding:7px 12px;font-size:15px}
 body.stage-reading #stage-tools{gap:4px}.stage-bubble:not(.stage-full,.stage-editing) #stage-tools .stage-count{font-size:12px}
-.stage-line > .stage-speaker{font-size:clamp(15px,4.6vmin,20px);padding:0 8px;letter-spacing:.04em}
-body.ui-style-ancient .stage-line > .stage-speaker{font-size:clamp(16px,5vmin,22px)}
-body.ui-style-flat .stage-line > .stage-speaker{font-size:clamp(14px,4.2vmin,18px);padding:2px 10px}}
+.stage-line > .stage-speaker{padding:0 8px;letter-spacing:.04em}
+
+body.ui-style-flat .stage-line > .stage-speaker{padding:2px 10px}}
 
 
 /* Keep the keyboard dock compact on short landscape screens; the stage remains
@@ -212,8 +212,8 @@ body.ui-style-flat .stage-line > .stage-speaker{font-size:clamp(14px,4.2vmin,18p
         box-sizing: border-box;
     }
 }
-/* In landscape reading, pin the six round controls to the dialogue's right edge.
-   The reverse column is ordered bottom-up: gear, input, full text, sight, voice, task.
+/* In landscape reading, pin the round controls to the dialogue's right edge.
+   The reverse column is ordered bottom-up: gear, input, full text, sight, task.
    The operation button and the page count take the left edge instead. */
 body.layout-landscape.stage-reading #main-viewport > .stage-bubble:not(.stage-full,.stage-editing) #stage-tools {
     --tool-gap: clamp(4px, 1vmin, 8px);
@@ -241,7 +241,21 @@ body.layout-landscape.stage-reading #main-viewport > .stage-bubble:not(.stage-fu
 body.layout-landscape.stage-reading #main-viewport > .stage-bubble:not(.stage-full,.stage-editing) #stage-tools > #stage-input { order: 2; }
 body.layout-landscape.stage-reading #main-viewport > .stage-bubble:not(.stage-full,.stage-editing) #stage-tools > #stage-full { order: 3; }
 body.layout-landscape.stage-reading #main-viewport > .stage-bubble:not(.stage-full,.stage-editing) #stage-tools > #stage-view { order: 4; }
-body.layout-landscape.stage-reading #main-viewport > .stage-bubble:not(.stage-full,.stage-editing) #stage-tools > #stage-voice { order: 5; }
+/* 语音仅属于当前分句，独立于工具栏和翻页热区。 */
+.stage-line > #stage-voice[hidden] {display:none !important}
+body.stage-reading .stage-line > #stage-voice:not([hidden]) {
+    --voice-color:#973a2a; --voice-bg:#9b392412;
+    display:grid; place-items:center; align-self:center; position:relative; flex:none;
+    box-sizing:border-box; width:clamp(28px,7.6vmin,36px); aspect-ratio:1; min-width:0; min-height:0;
+    padding:0; border:1px solid var(--voice-color); border-radius:50%;
+    color:var(--voice-color); background:var(--voice-bg); touch-action:manipulation;
+}
+body.stage-reading.ui-style-flat .stage-line > #stage-voice:not([hidden]) {--voice-color:#9bbbff;--voice-bg:#5b8cff24}
+body.stage-reading.ui-style-pixel .stage-line > #stage-voice:not([hidden]) {--voice-color:#e6d5aa;--voice-bg:#181713df;border-radius:4px;box-shadow:inset 0 0 0 2px #312e26}
+.stage-line #stage-voice svg {width:66%;height:66%;pointer-events:none}
+.stage-line #stage-voice[aria-pressed=true] svg {display:none}
+.stage-line #stage-voice[aria-pressed=true]::before {content:'';width:40%;aspect-ratio:1;background:currentColor;border-radius:2px}
+.stage-line #stage-voice:focus-visible {outline:2px solid currentColor;outline-offset:2px}
 body.layout-landscape.stage-reading #main-viewport > .stage-bubble:not(.stage-full,.stage-editing) #stage-tools > #stage-task-slot { order: 6; }
 body.layout-landscape.stage-reading #main-viewport > .stage-bubble:not(.stage-full,.stage-editing) #stage-tools > #stage-event { order: 7; }
 body.layout-landscape.stage-reading #main-viewport > .stage-bubble:not(.stage-full,.stage-editing) #stage-tools > .stage-count {
@@ -328,11 +342,11 @@ body.layout-portrait .story-dialogue-speaker {
     align-items:center;
     max-width:100%;
     margin:0 0 .22em;
-    font-size:.78em;
+    font-size:1.08em;
     line-height:1.25;
-    white-space:nowrap;
-    overflow:hidden;
-    text-overflow:ellipsis;
+    white-space:normal;
+    overflow-wrap:anywhere;
+    box-sizing:border-box;
     user-select:none;
 }
 body.layout-portrait .story-dialogue-body {

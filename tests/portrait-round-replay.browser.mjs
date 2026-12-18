@@ -17,16 +17,26 @@ await withPublicRound(lines, async (page, send) => {
             if (state.view === 'inline-replay' && state.phase === 'playing') heard.push(state.unitId);
         });
     });
-    await page.waitForSelector('.speech-round-choices button:nth-child(2)', { visible: true });
-    const buttons = await page.$$('.speech-round-choices button');
+    const selector = '#story-text .story-dialogue-bubble > .speech-bubble-play';
+    await page.waitForFunction(s => document.querySelectorAll(s).length === 2, {timeout:5000}, selector);
+    assert.equal(await page.$('.speech-round-choices'), null);
+    const buttons = await page.$$(selector);
     for (const [index, name] of ['萧白瑚', '玄天青'].entries()) {
         const button = buttons[index];
-        assert.ok((await button.evaluate(el => el.textContent)).includes(name));
+        assert.ok((await button.evaluate(el => el.getAttribute('aria-label'))).includes(name));
         await button.click();
         await page.waitForFunction(n => heard.length === n, {}, index + 1);
     }
     const result = await page.evaluate(() => ({ heard, requests: publicRound.requests.length }));
     assert.deepEqual(result.heard, ['b0:0-6/0', 'b1:0-6/0']);
+    const stopped = await buttons[1].evaluate(button => {
+        button.click();
+        if (button.getAttribute('aria-pressed') !== 'true') button.click();
+        const active = button.getAttribute('aria-pressed') === 'true';
+        button.click();
+        return [active,button.getAttribute('aria-pressed'),speechPlayer.getState().phase,currentPage];
+    });
+    assert.deepEqual(stopped,[true,'false','idle',0]);
     assert.equal(result.requests, 2);
     console.log('竖屏同页两人同词，各读对应缓存，点播不合成。');
 });

@@ -587,7 +587,6 @@ body.ui-style-pixel .stage-line > .stage-speaker {
     padding: 4px clamp(12px, 2vmin, 18px) !important;
     font-family: var(--rouge-font) !important;
     font-weight: 400 !important;
-    font-size: clamp(19px, 3.6vmin, 28px) !important;
     letter-spacing: .08em !important;
     text-shadow: none !important;
 }

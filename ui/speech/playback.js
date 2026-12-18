@@ -39,8 +39,9 @@ var speechInlinePlayer = (function () {
             : '';
     }
     // Structural fingerprint without cloning/loading HTML resources. Only our own wrapper is transparent.
-    function signature(root, wrapper) {
+    function signature(root, wrapper, controls) {
         function visit(node) {
+            if (controls?.has(node)) return [];
             if (node === wrapper) return Array.from(node.childNodes).flatMap(visit);
             if (node.nodeType !== 1) return [[node.nodeType, node.nodeValue]];
             return [
@@ -63,7 +64,7 @@ var speechInlinePlayer = (function () {
             document.getElementById('story-text') === op.root &&
             key() === op.key &&
             stamp(selected(op.view)) === op.recordStamp &&
-            signature(op.root, op.node) === op.signature
+            signature(op.root, op.node, op.roundControls) === op.signature
         );
     }
     function status(text) {
@@ -84,7 +85,7 @@ var speechInlinePlayer = (function () {
         var previous = active;
         active = null;
         if (speechPlayer.getState().view === 'inline-replay') speechPlayer.stop();
-        previous?.roundControls?.remove();
+        previous?.roundControls?.forEach(button => button.remove());
         if (previous && previous.node && previous.node.parentNode) {
             previous.node.replaceWith.apply(previous.node, Array.from(previous.node.childNodes));
         }
@@ -261,10 +262,11 @@ var speechInlinePlayer = (function () {
     function paint(state) {
         var op = active;
         if (op?.roundControls) {
-            for (const button of op.roundControls.children) {
+            for (const button of op.roundControls) {
                 const playing = state.view === 'inline-replay' && state.turnId === op.roundTurn &&
                     state.unitId === button.dataset.unit && ['loading', 'playing'].includes(state.phase);
                 button.setAttribute('aria-pressed', String(playing));
+                button.title = playing ? '停止播放' : '播放这句台词';
             }
             return;
         }
@@ -345,45 +347,53 @@ var speechInlinePlayer = (function () {
         const binding = await speechRound.replay(record, plan, null);
         if (!binding || !valid(op)) return;
 
-        const first = op.view.spread?.first ?? op.view.pageIndex;
-        const last = op.view.spread?.last ?? op.view.pageIndex;
-        const choices = document.createElement('div');
-        choices.className = 'speech-round-choices';
-        choices.setAttribute('role', 'group');
-        choices.setAttribute('aria-label', '已录对白');
+        // 原始帧号在合页、展开全文和历史回看时不变；不靠台词文本匹配。
+        const groups = new Map();
         for (const unit of binding.units) {
-            // 合页仍引用原帧。按保存的阅读位置筛选，避免同词不同人时串音。
             const frame = plan.units[unit.readingIndex].frameIndex;
-            if (!op.view.expanded && (frame < first || frame > last)) continue;
+            const row = op.root.querySelector(':scope > .story-dialogue-row[data-frame="' + frame + '"]');
+            if (!row || row.dataset.speaker !== unit.speakerId) continue;
+            const bubble = row.querySelector(':scope > .story-dialogue-bubble');
+            if (!bubble) continue;
+            if (!groups.has(bubble)) groups.set(bubble, []);
+            groups.get(bubble).push(unit);
+        }
+        if (!groups.size) return;
+        op.roundTurn = binding.turnId;
+        op.roundControls = new Set();
+        for (const [bubble, units] of groups) {
             const button = document.createElement('button');
             button.type = 'button';
-            button.dataset.unit = unit.id + '/0';
+            button.className = 'speech-bubble-play';
+            button.setAttribute('aria-label', '播放' + npcs[units[0].speakerId].name + '的台词');
             button.setAttribute('aria-pressed', 'false');
-            button.textContent = '♫ ' + npcs[unit.speakerId].name + ' · ' + unit.text;
-            button.onclick = async event => {
-                event.stopPropagation();
-                if (!valid(op)) return;
-                if (button.getAttribute('aria-pressed') === 'true') {
-                    speechPlayer.stop();
-                    return;
-                }
+            button.title = '播放这句台词';
+            button.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><g class="voice-speaker"><path d="M3 9h4l6-5v16l-6-5H3z"/><path d="M16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></g><rect class="voice-stop" x="6" y="6" width="12" height="12" rx="2"/></svg>';
+            async function playPart(index) {
+                if (!valid(op) || !button.isConnected) return;
+                const unit = units[index];
+                button.dataset.unit = unit.id + '/0';
                 try {
                     await speechPlayer.play(() => speechRound.clip(binding, unit), {
                         workspaceId: binding.workspaceId,
                         view: 'inline-replay',
                         turnId: binding.turnId,
                         unitId: button.dataset.unit,
-                    });
+                    }, { onEnded: () => { if (index + 1 < units.length) playPart(index + 1); } });
                 } catch (error) {
                     if (valid(op)) status('这句录音暂时无法播放。');
                 }
+            }
+            button.onclick = event => {
+                event.stopPropagation();
+                if (!valid(op)) return;
+                if (button.getAttribute('aria-pressed') === 'true') return speechPlayer.stop();
+                status('');
+                playPart(0);
             };
-            choices.append(button);
+            op.roundControls.add(button);
+            bubble.prepend(button);
         }
-        if (!choices.childElementCount) return;
-        op.roundControls = choices;
-        op.roundTurn = binding.turnId;
-        op.root.after(choices);
     }
     async function render(root, view) {
         invalidate();

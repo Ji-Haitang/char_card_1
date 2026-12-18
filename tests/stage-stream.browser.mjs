@@ -53,7 +53,7 @@ try {
     const bubble = selector => p.$eval(selector, async box=>{
         await document.fonts.ready;
         const line=box.querySelector('.stage-line');
-        return [box,line,...line.children,box.querySelector('.px-river')].map(node=>{
+        return [box,line,...Array.from(line.children).filter(el=>el.id!=='stage-voice'),box.querySelector('.px-river')].map(node=>{
             const {x,y,width,height}=node.getBoundingClientRect(), style=getComputedStyle(node);
             return [x,y,width,height,style.font,style.backdropFilter,node.classList.contains('stage-speaker') ? node.textContent : ''];
         });
@@ -64,7 +64,15 @@ try {
     await p.evaluate(()=>releaseVoice());
     await p.waitForFunction(()=>!pipeline.isBusy());
     await p.waitForSelector('.stage-bubble .stage-speaker:not([hidden])');
-    assert.deepEqual(await bubble('.stage-bubble'),streaming);
+    await p.waitForSelector('.stage-line > #stage-voice',{visible:true});
+    const finalBubble=await bubble('.stage-bubble');
+    // 名签后的点播键将正文起点右移，正文右边界不动。
+    const slot=await p.$eval('#stage-voice',button=>button.getBoundingClientRect().width+parseFloat(getComputedStyle(button.parentElement).columnGap));
+    assert.ok(Math.abs(streaming[4][2]-finalBubble[4][2]-slot)<0.1);
+    assert.ok(Math.abs(finalBubble[4][0]-streaming[4][0]-slot)<0.1);
+    finalBubble[4][0]=streaming[4][0];
+    finalBubble[4][2]=streaming[4][2];
+    assert.deepEqual(finalBubble,streaming);
     for(const index of [4,3,2]){
         if(index!==4)await p.click('.stage-line button:first-child');
         assert.equal(await p.evaluate(()=>stageStory.sentence()),index);

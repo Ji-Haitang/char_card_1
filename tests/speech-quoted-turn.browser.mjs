@@ -75,6 +75,7 @@ try {
     for (const [i, e] of expected.entries()) {
         assert.deepEqual(wires[i], { text: e.wire, voice: 'voice-A' }, `第${i + 1}句的内容或声线错配`);
         assert.ok(await p.$eval('.stage-line p', (el, body) => el.textContent === body, e.body), '画面须保留旁白');
+        await p.waitForSelector('#stage-voice',{visible:true});
         await p.click('#stage-voice');
         await p.waitForFunction(n => __quoteTest.plays.length === n, {}, i + 1);
         if (!i) await p.click('.stage-line button:last-child');
