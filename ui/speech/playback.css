@@ -30,7 +30,7 @@ body.layout-portrait #story-text .speech-replay-unit[data-speech-state='playing'
 /* 只给已绑定录音的气泡增加一列，正文始终独占第二行。 */
 body.layout-portrait :is(#story-text,.story-voice-probe) .story-dialogue-bubble:has(> .speech-bubble-play) {
     display:inline-grid;
-    grid-template-columns:minmax(0,1fr) auto;
+    grid-template-columns:minmax(min-content,1fr) auto;
     align-items:center;
     column-gap:6px;
     row-gap:3px;
@@ -41,7 +41,7 @@ body.layout-portrait :is(#story-text,.story-voice-probe) .speech-bubble-play + .
 }
 /* 名签靠人物侧，点播键固定在另一端；分页探针使用相同布局。 */
 body.layout-portrait .story-dialogue-npc .speech-bubble-play {grid-area:1 / 2}
-body.layout-portrait :is(#story-text,.story-voice-probe) .story-dialogue-user .story-dialogue-bubble:has(> .speech-bubble-play) {grid-template-columns:auto minmax(0,1fr)}
+body.layout-portrait :is(#story-text,.story-voice-probe) .story-dialogue-user .story-dialogue-bubble:has(> .speech-bubble-play) {grid-template-columns:auto minmax(min-content,1fr)}
 body.layout-portrait :is(#story-text,.story-voice-probe) .story-dialogue-user .speech-bubble-play + .story-dialogue-speaker {justify-self:end}
 body.layout-portrait :is(#story-text,.story-voice-probe) .speech-bubble-play {
     --voice-ink:#9d3829; --voice-fill:#a3302410; --voice-edge:#a3302466;

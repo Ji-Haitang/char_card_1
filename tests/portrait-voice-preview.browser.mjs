@@ -5,14 +5,14 @@ import {withPublicRound} from './voice-route-candidate.browser.mjs';
 const out='.scene3d-work/portrait-voice';
 await mkdir(out,{recursive:true});
 const lines=[
-    '「师兄，你听见山门外的铃声了吗？」【D；平静】',
+    '「你怕吗？」【D；平静】',
     '风停了，檐下的铜铃却还在响。',
     '「听见了。你留在这里，我去看看。」【M；自然】',
 ].map(line=>line+'|山门|12:00|萧白瑚:平静|none');
 await withPublicRound(lines,async(page,send)=>{
     await send();
     const selector='#story-text .speech-bubble-play';
-    for(const [width,height] of [[320,568],[390,844],[768,1024]]) {
+    for(const [width,height] of [[320,568],[390,844],[747,826],[768,1024]]) {
         await page.setViewport({width,height});
         for(const style of [0,1,2]) {
             const theme=await page.evaluate(style=>{
@@ -33,7 +33,8 @@ await withPublicRound(lines,async(page,send)=>{
                         const bubble=b.parentElement, r=b.getBoundingClientRect(), box=bubble.getBoundingClientRect(),name=b.nextElementSibling.getBoundingClientRect();
                         const font=el=>parseFloat(getComputedStyle(el).fontSize);
                         const ratio=font(b.nextElementSibling)/font(bubble.querySelector('.story-dialogue-body p'));
-                        return Math.abs(ratio-1.08)<.01 && r.left>=name.right-.1 && r.right<=box.right && r.bottom<=box.bottom && box.right<=innerWidth && b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+                        const label=document.createRange(); label.selectNodeContents(b.nextElementSibling);
+                        return label.getBoundingClientRect().height < font(b.nextElementSibling)*1.6 && Math.abs(ratio-1.08)<.01 && r.left>=name.right-.1 && r.right<=box.right && r.bottom<=box.bottom && box.right<=innerWidth && b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
                     });
                     assert.ok(ok,`${theme} ${width} level ${level}`);
                 }

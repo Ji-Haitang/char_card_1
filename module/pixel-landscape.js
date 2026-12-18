@@ -256,15 +256,19 @@
             }
             return rects;
         }
-        function soften(rects) {
+        const shade=sheet(), brush=shade.getContext('2d');
+        function soften(rects,mask) {
+            if(mask!==lastMask) {
+                brush.clearRect(0,0,width,height);
+                brush.filter='blur(5px)';
+                brush.beginPath();
+                for(const [x,y,w,h] of rects) brush.rect(x-7,y-5,w+14,h+10);
+                brush.fill();
+            }
             ctx.save();
             ctx.globalCompositeOperation='destination-out';
             ctx.globalAlpha=.84;
-            ctx.filter='blur(5px)';
-            ctx.beginPath();
-            for(const [x,y,w,h] of rects) ctx.rect(x-7,y-5,w+14,h+10);
-            ctx.fillStyle='#000';
-            ctx.fill();
+            ctx.drawImage(shade,0,0);
             ctx.restore();
         }
         // 按实际排版的文字行判断避让，短句不占用气泡右侧的空白。
@@ -293,12 +297,12 @@
             }
             const rects=covered ? proseRects(stage) : [];
             const mask=rects.join(';');
-            if(changed || mask!==lastMask || (!covered && !reduced.matches && art.clientHeight)) {
+            if(changed || mask!==lastMask || (!reduced.matches && art.clientHeight)) {
                 draw(ctx,reduced.matches?0:performance.now()/1000);
-                if(rects.length) soften(rects);
+                if(rects.length) soften(rects,mask);
                 lastMask=mask;
             }
-            timer=setTimeout(()=>{raf=requestAnimationFrame(tick);},reduced.matches||covered?300:120);
+            timer=setTimeout(()=>{raf=requestAnimationFrame(tick);},reduced.matches||!art.clientHeight?300:120);
         }
         stop=()=>{
             modeObserver.disconnect();observer.disconnect();clearTimeout(timer);cancelAnimationFrame(raf);art.remove();

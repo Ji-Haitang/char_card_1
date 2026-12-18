@@ -282,10 +282,10 @@ body.ui-style-pixel.layout-portrait .story-dialogue-bubble::before {
 body.ui-style-pixel.layout-portrait .story-dialogue-bubble .story-dialogue-speaker {
     display:flex; align-items:center; gap:9px; width:100%; overflow:visible;
     color:var(--ink) !important; font-family:var(--rouge-font, sans-serif); font-weight:400; line-height:1.3;
-    letter-spacing:.08em; white-space:normal; overflow-wrap:anywhere;
+    letter-spacing:.08em; white-space:nowrap; overflow-wrap:normal;
 }
 body.ui-style-pixel.layout-portrait .story-dialogue-speaker::after {
-    content:''; flex:1 1 72px; height:12px; opacity:.82;
+    content:''; flex:1 1 40px; height:12px; opacity:.82;
     background:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 72 12' fill='none' stroke='%23b7ac91'><path d='M1 6H27M45 6H71M29 6L36 2L43 6L36 10Z'/><path fill='%23ece6d4' stroke='none' d='M33 6L36 4L39 6L36 8ZM22 6L24 4L26 6L24 8ZM46 6L48 4L50 6L48 8Z'/></svg>") left center/min(72px,100%) auto no-repeat,
         linear-gradient(to right,#b7ac9180,transparent) 71px center/max(0px,100% - 71px) 2px no-repeat;
 }

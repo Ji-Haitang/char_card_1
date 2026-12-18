@@ -344,7 +344,7 @@ body.layout-portrait .story-dialogue-speaker {
     margin:0 0 .22em;
     font-size:1.08em;
     line-height:1.25;
-    white-space:normal;
+    white-space:nowrap;
     overflow-wrap:anywhere;
     box-sizing:border-box;
     user-select:none;
