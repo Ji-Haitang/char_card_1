@@ -1,0 +1,85 @@
+quota before {
+  calls: [
+    '[平静] 「配额1。」',
+    '[平静] 「配额2。」',
+    '[平静] 「配额3。」',
+    '[平静] 「配额4。」',
+    '[平静] 「配额5。」',
+    '[平静] 「配额6。」',
+    '[平静] 「配额7。」',
+    '[平静] 「配额8。」'
+  ],
+  writes: 8,
+  saves: 1,
+  fault: true,
+  phase: 'failed',
+  confirmations: 0,
+  cache: 0
+}
+quota after {
+  calls: [
+    '[平静] 「配额1。」',
+    '[平静] 「配额2。」',
+    '[平静] 「配额3。」',
+    '[平静] 「配额4。」',
+    '[平静] 「配额5。」',
+    '[平静] 「配额6。」',
+    '[平静] 「配额7。」',
+    '[平静] 「配额8。」',
+    '[平静] 「配额9。」',
+    '[平静] 「配额10。」',
+    '[平静] 「配额11。」',
+    '[平静] 「配额12。」',
+    '[平静] 「配额13。」',
+    '[平静] 「配额14。」',
+    '[平静] 「配额15。」',
+    '[平静] 「配额16。」'
+  ],
+  writes: 24,
+  saves: 1,
+  fault: false,
+  phase: 'complete',
+  confirmations: 1,
+  cache: [ 16 ],
+  committed: 1
+}
+PASS quota
+PASS reload: 8 in flight, new document, original message, zero TTS []
+cancel before {
+  calls: [
+    '[平静] 「配额1。」',
+    '[平静] 「配额2。」',
+    '[平静] 「配额3。」',
+    '[平静] 「配额4。」',
+    '[平静] 「配额5。」',
+    '[平静] 「配额6。」',
+    '[平静] 「配额7。」',
+    '[平静] 「配额8。」'
+  ],
+  writes: 8,
+  saves: 1,
+  fault: true,
+  phase: 'failed',
+  confirmations: 0,
+  cache: 0
+}
+cancel after {
+  calls: [
+    '[平静] 「配额1。」',
+    '[平静] 「配额2。」',
+    '[平静] 「配额3。」',
+    '[平静] 「配额4。」',
+    '[平静] 「配额5。」',
+    '[平静] 「配额6。」',
+    '[平静] 「配额7。」',
+    '[平静] 「配额8。」'
+  ],
+  writes: 8,
+  saves: 1,
+  fault: false,
+  phase: 'failed',
+  confirmations: 1,
+  cache: [],
+  committed: 1
+}
+PASS cancel

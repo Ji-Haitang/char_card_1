@@ -107,7 +107,10 @@ var speechRound = (function () {
             provider: 'fish-drama3',
             enabled: value.enabled === true,
         });
-        if (!value.enabled || mode !== 'round') speechTurn.stopBackground();
+        if (!value.enabled || mode !== 'round') {
+            speechTurn.stopBackground();
+            if (typeof speechBackground !== 'undefined') speechBackground.signalTabs?.('off');
+        }
         return preferences(workspaceId);
     }
     async function settings(workspaceId) {

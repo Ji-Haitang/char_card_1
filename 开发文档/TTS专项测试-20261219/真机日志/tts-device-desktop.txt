@@ -1,0 +1,381 @@
+TAP version 13
+# Subtest: Android uses native transport and reads package_balance independently of API funds
+ok 1 - Android uses native transport and reads package_balance independently of API funds
+  ---
+  duration_ms: 38.6604
+  type: 'test'
+  ...
+# Subtest: native recovery uses exact history and anonymous CDN request, no paid call
+ok 2 - native recovery uses exact history and anonymous CDN request, no paid call
+  ---
+  duration_ms: 3.4298
+  type: 'test'
+  ...
+# Subtest: stopQueued during credit check releases the reservation; stopping after POST keeps audio
+ok 3 - stopQueued during credit check releases the reservation; stopping after POST keeps audio
+  ---
+  duration_ms: 5.4844
+  type: 'test'
+  ...
+# Subtest: identical concurrent lines only charge once; distinct lines share the credit reservation
+ok 4 - identical concurrent lines only charge once; distinct lines share the credit reservation
+  ---
+  duration_ms: 3.8479
+  type: 'test'
+  ...
+# Subtest: eight independent POSTs overlap, sharing one handshake, history and credit snapshot
+ok 5 - eight independent POSTs overlap, sharing one handshake, history and credit snapshot
+  ---
+  duration_ms: 13.3426
+  type: 'test'
+  ...
+# Subtest: missing package balance does not substitute API dollars
+ok 6 - missing package balance does not substitute API dollars
+  ---
+  duration_ms: 2.143
+  type: 'test'
+  ...
+# Subtest: no retries or secret leaks after an ambiguous charge
+ok 7 - no retries or secret leaks after an ambiguous charge
+  ---
+  duration_ms: 2.658
+  type: 'test'
+  ...
+# Subtest: only rejected POSTs and preflight 429 expose a retryable status
+ok 8 - only rejected POSTs and preflight 429 expose a retryable status
+  ---
+  duration_ms: 1812.5085
+  type: 'test'
+  ...
+# Subtest: download failure retries only the CDN and preserves the returned link
+ok 9 - download failure retries only the CDN and preserves the returned link
+  ---
+  duration_ms: 3.6264
+  type: 'test'
+  ...
+# Subtest: reject unrelated audio origins
+ok 10 - reject unrelated audio origins
+  ---
+  duration_ms: 2.6795
+  type: 'test'
+  ...
+# Subtest: logout cancels queued synthesis before any requests
+ok 11 - logout cancels queued synthesis before any requests
+  ---
+  duration_ms: 0.7703
+  type: 'test'
+  ...
+# Subtest: provider reuses audio validation and never falls through to API even with saved key
+ok 12 - provider reuses audio validation and never falls through to API even with saved key
+  ---
+  duration_ms: 4.592
+  type: 'test'
+  ...
+# Subtest: poll delayed job without resubmitting speech
+ok 13 - poll delayed job without resubmitting speech
+  ---
+  duration_ms: 1814.4571
+  type: 'test'
+  ...
+# Subtest: 同一待办换模型保留两套录音；旧 D3 消息仍从自己的录音库回听
+ok 14 - 同一待办换模型保留两套录音；旧 D3 消息仍从自己的录音库回听
+  ---
+  duration_ms: 72.9476
+  type: 'test'
+  ...
+# Subtest: S3 Pro、S3 Pro Free 与 Drama 3 分别发送精确模型头，非法模型在联网前拒绝
+ok 15 - S3 Pro、S3 Pro Free 与 Drama 3 分别发送精确模型头，非法模型在联网前拒绝
+  ---
+  duration_ms: 27.7119
+  type: 'test'
+  ...
+# Subtest: 旧配置继续按 Drama 3 解释，新配置默认 S3 Pro，切换模型不改凭据和绑定
+ok 16 - 旧配置继续按 Drama 3 解释，新配置默认 S3 Pro，切换模型不改凭据和绑定
+  ---
+  duration_ms: 15.0993
+  type: 'test'
+  ...
+# Subtest: 费用按实际 UTF-8 请求字节计算，模型价格和 D3 活动价保持既定合同
+ok 17 - 费用按实际 UTF-8 请求字节计算，模型价格和 D3 活动价保持既定合同
+  ---
+  duration_ms: 1.9717
+  type: 'test'
+  ...
+# Subtest: 400 validation path is reported without rejected text or credential
+ok 18 - 400 validation path is reported without rejected text or credential
+  ---
+  duration_ms: 23.2019
+  type: 'test'
+  ...
+# Subtest: 显式选择使用相应请求头和价格；旧配置仍走 D3
+ok 19 - 显式选择使用相应请求头和价格；旧配置仍走 D3
+  ---
+  duration_ms: 4.6751
+  type: 'test'
+  ...
+# Subtest: fixed public constants and explicit config; never reinterpret old provider or credentials
+ok 20 - fixed public constants and explicit config; never reinterpret old provider or credentials
+  ---
+  duration_ms: 1.6389
+  type: 'test'
+  ...
+# Subtest: composeText preserves dialogue/direction exactly and enforces code-point limits
+ok 21 - composeText preserves dialogue/direction exactly and enforces code-point limits
+  ---
+  duration_ms: 0.1846
+  type: 'test'
+  ...
+# Subtest: reject invalid text and executable Fish instructions without rewriting
+ok 22 - reject invalid text and executable Fish instructions without rewriting
+  ---
+  duration_ms: 0.924
+  type: 'test'
+  ...
+# Subtest: ID request is exactly one official POST with exact model/auth/JSON and minimal prosody
+ok 23 - ID request is exactly one official POST with exact model/auth/JSON and minimal prosody
+  ---
+  duration_ms: 2.0272
+  type: 'test'
+  ...
+# Subtest: dynamic reference uses MessagePack raw bytes and exact transcript; SHA is local-only
+ok 24 - dynamic reference uses MessagePack raw bytes and exact transcript; SHA is local-only
+  ---
+  duration_ms: 10.7897
+  type: 'test'
+  ...
+# Subtest: voiceIdentity is stable, binds audio SHA and exact transcript, never contains credentials
+ok 25 - voiceIdentity is stable, binds audio SHA and exact transcript, never contains credentials
+  ---
+  duration_ms: 2.1374
+  type: 'test'
+  ...
+# Subtest: voice rejects invalid identifiers, ambiguous binding, corrupt hashes and oversized references before network
+ok 26 - voice rejects invalid identifiers, ambiguous binding, corrupt hashes and oversized references before network
+  ---
+  duration_ms: 9.1319
+  type: 'test'
+  ...
+# Subtest: config/text failure happens before fetch; old key is never sent as a default
+ok 27 - config/text failure happens before fetch; old key is never sent as a default
+  ---
+  duration_ms: 0.9936
+  type: 'test'
+  ...
+# Subtest: copy-before-await prevents caller mutation from changing hashed/sent audio and transcription
+ok 28 - copy-before-await prevents caller mutation from changing hashed/sent audio and transcription
+  ---
+  duration_ms: 2.6153
+  type: 'test'
+  ...
+# Subtest: reference size limit accepts exactly 10MiB and missing WebCrypto fails safely
+ok 29 - reference size limit accepts exactly 10MiB and missing WebCrypto fails safely
+  ---
+  duration_ms: 39.8457
+  type: 'test'
+  ...
+# Subtest: accept official MP3 MIME aliases and split binary headers; normalize Blob MIME
+ok 30 - accept official MP3 MIME aliases and split binary headers; normalize Blob MIME
+  ---
+  duration_ms: 6.8153
+  type: 'test'
+  ...
+# Subtest: HTTP 301 cancels body, never retries or echoes server secrets
+ok 31 - HTTP 301 cancels body, never retries or echoes server secrets
+  ---
+  duration_ms: 0.7577
+  type: 'test'
+  ...
+# Subtest: HTTP 400 cancels body, never retries or echoes server secrets
+ok 32 - HTTP 400 cancels body, never retries or echoes server secrets
+  ---
+  duration_ms: 0.7976
+  type: 'test'
+  ...
+# Subtest: HTTP 401 cancels body, never retries or echoes server secrets
+ok 33 - HTTP 401 cancels body, never retries or echoes server secrets
+  ---
+  duration_ms: 0.4652
+  type: 'test'
+  ...
+# Subtest: HTTP 402 cancels body, never retries or echoes server secrets
+ok 34 - HTTP 402 cancels body, never retries or echoes server secrets
+  ---
+  duration_ms: 0.3309
+  type: 'test'
+  ...
+# Subtest: HTTP 403 cancels body, never retries or echoes server secrets
+ok 35 - HTTP 403 cancels body, never retries or echoes server secrets
+  ---
+  duration_ms: 0.2139
+  type: 'test'
+  ...
+# Subtest: HTTP 429 cancels body, never retries or echoes server secrets
+ok 36 - HTTP 429 cancels body, never retries or echoes server secrets
+  ---
+  duration_ms: 0.2736
+  type: 'test'
+  ...
+# Subtest: HTTP 500 cancels body, never retries or echoes server secrets
+ok 37 - HTTP 500 cancels body, never retries or echoes server secrets
+  ---
+  duration_ms: 0.2118
+  type: 'test'
+  ...
+# Subtest: HTTP 503 cancels body, never retries or echoes server secrets
+ok 38 - HTTP 503 cancels body, never retries or echoes server secrets
+  ---
+  duration_ms: 0.2711
+  type: 'test'
+  ...
+# Subtest: network/redirect failures and stream rejection do not copy thrown messages or retry
+ok 39 - network/redirect failures and stream rejection do not copy thrown messages or retry
+  ---
+  duration_ms: 0.9626
+  type: 'test'
+  ...
+# Subtest: reject JSON/HTML/unknown MIME without consuming server body; cancel open stream
+ok 40 - reject JSON/HTML/unknown MIME without consuming server body; cancel open stream
+  ---
+  duration_ms: 0.9406
+  type: 'test'
+  ...
+# Subtest: reject empty, falsely labelled JSON/HTML, corrupt MPEG header and truncated declared length
+ok 41 - reject empty, falsely labelled JSON/HTML, corrupt MPEG header and truncated declared length
+  ---
+  duration_ms: 5.045
+  type: 'test'
+  ...
+# Subtest: 16MiB response limit: accept equality, cancel declared and streamed overflow
+ok 42 - 16MiB response limit: accept equality, cancel declared and streamed overflow
+  ---
+  duration_ms: 36.9796
+  type: 'test'
+  ...
+# Subtest: abort before dispatch and during hashing makes zero network calls
+ok 43 - abort before dispatch and during hashing makes zero network calls
+  ---
+  duration_ms: 1.9778
+  type: 'test'
+  ...
+# Subtest: abort while fetch is pending rejects promptly and cancels a late response reader
+ok 44 - abort while fetch is pending rejects promptly and cancels a late response reader
+  ---
+  duration_ms: 0.385
+  type: 'test'
+  ...
+# Subtest: abort a stalled reader; cleanup cancels stream and never returns partial audio
+ok 45 - abort a stalled reader; cleanup cancels stream and never returns partial audio
+  ---
+  duration_ms: 0.3153
+  type: 'test'
+  ...
+# Subtest: synchronous fetch abort and late rejection never leak secret or retry
+ok 46 - synchronous fetch abort and late rejection never leak secret or retry
+  ---
+  duration_ms: 0.3984
+  type: 'test'
+  ...
+# Subtest: ID3 metadata alone or bogus size cannot masquerade as audio
+ok 47 - ID3 metadata alone or bogus size cannot masquerade as audio
+  ---
+  duration_ms: 0.7175
+  type: 'test'
+  ...
+# Subtest: coalesce many tiny chunks without changing bytes; encoded wire length is not decoded length
+ok 48 - coalesce many tiny chunks without changing bytes; encoded wire length is not decoded length
+  ---
+  duration_ms: 76.2328
+  type: 'test'
+  ...
+# Subtest: redirected response and cleanup failures remain safe; no retry
+ok 49 - redirected response and cleanup failures remain safe; no retry
+  ---
+  duration_ms: 0.4852
+  type: 'test'
+  ...
+# Subtest: abort listeners removed after success and failure
+ok 50 - abort listeners removed after success and failure
+  ---
+  duration_ms: 0.5602
+  type: 'test'
+  ...
+# Subtest: estimate uses sent UTF-8 bytes and exact exclusive promotion boundary; always an estimate
+ok 51 - estimate uses sent UTF-8 bytes and exact exclusive promotion boundary; always an estimate
+  ---
+  duration_ms: 0.2283
+  type: 'test'
+  ...
+# Subtest: MCP 整轮并发 默认 4 路，保留配置并复用缓存
+ok 52 - MCP 整轮并发 默认 4 路，保留配置并复用缓存
+  ---
+  duration_ms: 147.9659
+  type: 'test'
+  ...
+# Subtest: MCP 整轮并发 1 路，保留配置并复用缓存
+ok 53 - MCP 整轮并发 1 路，保留配置并复用缓存
+  ---
+  duration_ms: 325.1622
+  type: 'test'
+  ...
+# Subtest: MCP 整轮并发 8 路，保留配置并复用缓存
+ok 54 - MCP 整轮并发 8 路，保留配置并复用缓存
+  ---
+  duration_ms: 102.7483
+  type: 'test'
+  ...
+# Subtest: MCP 并发 429 取最长冷却，后续串行且每个被拒片段只重排一次
+ok 55 - MCP 并发 429 取最长冷却，后续串行且每个被拒片段只重排一次
+  ---
+  duration_ms: 201.8097
+  type: 'test'
+  ...
+# Subtest: MCP 重复限流或结果不明时保留部分缓存，不重发已提交片段
+ok 56 - MCP 重复限流或结果不明时保留部分缓存，不重发已提交片段
+  ---
+  duration_ms: 37.6165
+  type: 'test'
+  ...
+# Subtest: MCP 冷却期间取消立即退出，不再调度合成
+ok 57 - MCP 冷却期间取消立即退出，不再调度合成
+  ---
+  duration_ms: 47.7746
+  type: 'test'
+  ...
+# Subtest: 整轮配音并发合成：在飞不超过网页上限，片段全部落盘且进度单调
+ok 58 - 整轮配音并发合成：在飞不超过网页上限，片段全部落盘且进度单调
+  ---
+  duration_ms: 65.8314
+  type: 'test'
+  ...
+# Subtest: 429 限流：被拒片段排到队尾重试一次，整轮仍全部落盘
+ok 59 - 429 限流：被拒片段排到队尾重试一次，整轮仍全部落盘
+  ---
+  duration_ms: 21.3574
+  type: 'test'
+  ...
+# Subtest: 试听等非整轮调用保持串行，不改变原有付费节奏
+ok 60 - 试听等非整轮调用保持串行，不改变原有付费节奏
+  ---
+  duration_ms: 109.7117
+  type: 'test'
+  ...
+# Subtest: 全局失败后不再发起新的合成请求
+ok 61 - 全局失败后不再发起新的合成请求
+  ---
+  duration_ms: 9.0044
+  type: 'test'
+  ...
+1..61
+# tests 61
+# suites 0
+# pass 61
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3807.5218
+乱序到达、当前句自动播放、回翻及竖屏后台生成期间点播通过。
+PASS stop BGM and autosave before release, no stale autoplay or duplicate payment
+PASS priority BGM and autosave before release, no stale autoplay or duplicate payment
+PASS continue BGM and autosave before release, no stale autoplay or duplicate payment
+PASS provider 403 does not block story

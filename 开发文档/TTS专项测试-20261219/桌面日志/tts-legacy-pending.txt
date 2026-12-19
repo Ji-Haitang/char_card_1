@@ -1,0 +1,57 @@
+resume before {
+  saves: 0,
+  calls: 1,
+  replies: 1,
+  phase: 'paused',
+  pending: true,
+  busy: false,
+  published: 0
+}
+resume after {
+  saves: 1,
+  calls: 2,
+  replies: 1,
+  phase: 'published',
+  pending: false,
+  busy: false,
+  published: 1
+}
+PASS resume
+silent before {
+  saves: 0,
+  calls: 1,
+  replies: 1,
+  phase: 'paused',
+  pending: true,
+  busy: false,
+  published: 0
+}
+silent after {
+  saves: 1,
+  calls: 1,
+  replies: 1,
+  phase: 'published',
+  pending: false,
+  busy: false,
+  published: 1
+}
+PASS silent
+discard before {
+  saves: 0,
+  calls: 1,
+  replies: 1,
+  phase: 'paused',
+  pending: true,
+  busy: false,
+  published: 0
+}
+discard after {
+  saves: 0,
+  calls: 1,
+  replies: 1,
+  phase: 'discarded',
+  pending: false,
+  busy: false,
+  published: 0
+}
+PASS discard

@@ -7,14 +7,15 @@ var speechRoundUI = (function () {
     function mountBackground(root, inGame, current) {
         if (typeof speechTurn === 'undefined' || !speechTurn.backgroundPolicy) return;
         const controls = document.createElement('div');
-        controls.innerHTML = '<label>进入下一回合时<select id="sr-background-policy">' +
+        controls.className = 'sr-bg-box';
+        controls.innerHTML = '<label class="speech-field">进入下一回合时<select id="sr-background-policy">' +
             '<option value="stop">停止旧轮未提交的配音</option>' +
             '<option value="continue">继续完成旧轮配音</option>' +
             '<option value="priority">新回合优先，再补旧轮</option></select></label>' +
-            '<p>整轮配音在后台进行，不影响剧情和存档。停止后已提交的请求仍可能扣费。</p>' +
-            '<div id="sr-history" hidden><label>本次会话 · 历史补配<select id="sr-history-select"></select></label>' +
-            '<button type="button" class="modal-btn" id="sr-history-retry">补齐所选回合（可能扣费）</button></div>' +
-            '<p role="status" id="sr-background-status"></p>';
+            '<p class="speech-hint">整轮配音在后台进行，不影响剧情和存档。停止后已提交的请求仍可能扣费。</p>' +
+            '<div id="sr-history" hidden><label class="speech-field">本次会话 · 历史补配<select id="sr-history-select"></select></label>' +
+            '<div class="speech-actions-row"><button type="button" class="modal-btn" id="sr-history-retry">补齐所选回合（可能扣费）</button></div></div>' +
+            '<p class="speech-status" role="status" id="sr-background-status"></p>';
         root.querySelector('#sr-status').after(controls);
         const policy = controls.querySelector('#sr-background-policy');
         const status = controls.querySelector('#sr-background-status');
@@ -73,11 +74,11 @@ var speechRoundUI = (function () {
             current();
             if (!root.isConnected) return;
             root.innerHTML =
-                '<label><input type="checkbox" id="sr-enabled"> 启用配音</label>' +
-                '<div id="sr-options" hidden><label>配音方式 <select id="sr-mode"><option value="round">整轮配音</option><option value="single">仅标记单句，手动试听</option></select></label>' +
-                '<label id="sr-target-label">测试角色 <select id="sr-target"></select></label></div>' +
-                '<p id="sr-status" role="status"></p><div id="sr-pending" hidden><p id="sr-description"></p><p id="sr-error"></p>' +
-                '<button type="button" class="modal-btn" id="sr-resume">继续准备</button><button type="button" class="modal-btn" id="sr-silent">本轮无声继续</button><button type="button" class="modal-btn" id="sr-discard">放弃待办</button></div>';
+                '<label class="speech-master-toggle"><input type="checkbox" id="sr-enabled"> 启用配音</label>' +
+                '<div id="sr-options" hidden><label class="speech-field">配音方式<select id="sr-mode"><option value="round">整轮配音</option><option value="single">仅标记单句，手动试听</option></select></label>' +
+                '<label class="speech-field" id="sr-target-label">测试角色<select id="sr-target"></select></label></div>' +
+                '<p class="speech-status" id="sr-status" role="status"></p><div id="sr-pending" hidden><p id="sr-description"></p><p id="sr-error"></p>' +
+                '<div class="speech-actions-row"><button type="button" class="modal-btn" id="sr-resume">继续准备</button><button type="button" class="modal-btn" id="sr-silent">本轮无声继续</button><button type="button" class="modal-btn" id="sr-discard">放弃待办</button></div></div>';
             var $ = function (id) {
                 return root.querySelector('#' + id);
             };
@@ -641,10 +642,12 @@ var speechSingleTest = (function () {
 var speechUI = (function () {
     'use strict';
     var serial = 0;
-    function refreshAccount() {
+    function refreshAccount(event) {
         const panel = document.getElementById('speech-mcp');
         if (!panel) return;
         const connected = !!globalThis.fishMcp?.connected();
+        if (!connected || (event?.type === 'fish-auth-change' && globalThis.fishAuth?.billingAccepted?.() === false))
+            panel.querySelector('[name=acceptMcp]').checked = false;
         panel.querySelector('[data-account]').textContent = connected ? '已登录' : '未登录';
         panel.querySelector('[data-action="login"]').hidden = connected;
         panel.querySelector('[data-action="logout"]').hidden = !connected;
@@ -670,52 +673,93 @@ var speechUI = (function () {
             var settings = await speechService.getConfig(workspaceId),
                 cached = await speechStore.listTurns(workspaceId);
             current();
-            const modelOptions = speechDrama3.models.map(model => `<option value="${model}">${model}</option>`).join('');
+            const modelLabels = {
+                's3-pro': 'S3 Pro（推荐 · $15/百万字节）',
+                's3-pro-free': 'S3 Pro Free（免费 · 公平使用限流）',
+                'drama-3': 'Drama 3（戏剧表现力）',
+            };
+            const modelOptions = speechDrama3.models
+                .map(model => `<option value="${model}">${modelLabels[model] || model}</option>`)
+                .join('');
             root.innerHTML =
-                '<style>#speech-panel-root form label{display:block;margin-bottom:6px}#speech-panel-root input:not([type=checkbox]),#speech-panel-root select,#speech-panel-root textarea{box-sizing:border-box;max-width:100%;width:100%}#speech-panel-root fieldset{min-width:0;margin:10px 0}#speech-panel-root .speech-voice-row{display:grid;grid-template-columns:minmax(0,1fr) 55px;gap:8px}#speech-panel-root p{overflow-wrap:anywhere}</style>' +
-                '<p class="gs-section-desc">Fish 配音：主回复同次提供台词归属与简短表现描述。整轮朗读默认关闭；连接与参考保存于本机，声音按相应按钮或开关生成。</p>' +
-                '<div id="speech-round-controls"></div><form id="speech-config-form" autocomplete="off">' +
-                '<label>配音渠道<select name="channel"><option value="api">Fish API</option><option value="mcp">Fish 网页积分（MCP）</option></select></label>' +
-                '<div id="speech-mcp" hidden><p>网页积分不足时，Fish 可能后备扣除 API 余额。生成音频持链接即可访问，链接长期有效。</p>' +
-                '<label><input type="checkbox" name="acceptMcp">我已了解并同意上述扣费和音频访问方式</label>' +
-                '<p data-account role="status"></p><button class="modal-btn" type="button" data-action="login">登录 Fish</button> ' +
-                '<button class="modal-btn" type="button" data-action="balance">查询积分</button> <button class="modal-btn" type="button" data-action="logout">退出登录</button>' +
-                '<p>登录后勾选扣费确认，再启用配音即可保存新渠道。仅支持 Fish 声线 ID，使用默认语速和音量。按双倍费率预留在途积分，实际扣费以 Fish 为准。整轮遇限流后降至 1 路，等待冷却后仅对确认未提交的限流片段重试一次。若工具不支持选择模型，将使用 Fish 默认模型。</p></div>' +
-                '<div id="speech-api"><label>Fish API Key <input name="apiKey" type="password" autocomplete="new-password"></label>' +
-                '<label>语速（0.5～2，默认1）<input name="speed" type="number" min="0.5" max="2" step="0.05"></label></div>' +
-                '<label>并发合成路数（1～8，留空默认 <span id="speech-default-concurrency"></span>）<input name="concurrency" type="number" min="1" max="8" step="1" placeholder="自动"></label>' +
-                `<label>配音模型<select name="model">${modelOptions}</select></label>` +
-                '<div id="speech-route-option"><label><input id="speech-scene-d3" name="sceneD3" type="checkbox">亲密指导开启时整轮使用 Drama 3（含暧昧 BGM 触发）；其余回合一律使用 S3 Pro。按实际模型计费。</label></div>' +
-                '<p id="speech-api-note">音频：MP3 / 44.1kHz。Fish Key保存在本机，合成使用当前玩家的账户。</p><p id="speech-connection-status" role="status"></p><p id="speech-price"></p>' +
-                '<p><button type="submit" class="modal-btn">保存语音配置</button></p><p id="speech-status" role="status"></p>' +
-                '<div data-speech-advanced hidden><header class="speech-voice-heading"><h4>角色声线</h4><button id="speech-restore" type="button" class="modal-btn">恢复默认声线</button></header>' +
+                '<p class="speech-intro">Fish 配音：主回复同次提供台词归属与简短表现描述。整轮朗读默认关闭；连接与参考保存于本机，声音按相应按钮或开关生成。</p>' +
+                '<div id="speech-round-controls" class="speech-card"></div>' +
+                '<form id="speech-config-form" autocomplete="off">' +
+                '<div class="speech-card">' +
+                '<h4 class="speech-card-title">连接与模型</h4>' +
+                '<div class="speech-grid-2">' +
+                '<label class="speech-field">配音渠道<select name="channel"><option value="api">Fish API</option><option value="mcp">Fish 网页积分（MCP）</option></select></label>' +
+                `<label class="speech-field">配音模型<select name="model">${modelOptions}</select></label>` +
+                '</div>' +
+                '<div id="speech-mcp" class="speech-mcp-box" hidden>' +
+                '<p class="speech-hint">网页积分不足时，Fish 可能后备扣除 API 余额。生成音频持链接即可访问，链接长期有效。</p>' +
+                '<label class="speech-checkbox-row"><input type="checkbox" name="acceptMcp"><span>我已了解并同意上述扣费和音频访问方式</span></label>' +
+                '<p class="speech-status" data-account role="status"></p>' +
+                '<div class="speech-actions-row"><button class="modal-btn" type="button" data-action="login">登录 Fish</button>' +
+                '<button class="modal-btn" type="button" data-action="balance">查询积分</button>' +
+                '<button class="modal-btn" type="button" data-action="logout">退出登录</button></div>' +
+                '<p class="speech-hint">登录后勾选扣费确认，再启用配音即可保存新渠道。仅支持 Fish 声线 ID，使用默认语速和音量。按双倍费率预留在途积分，实际扣费以 Fish 为准。整轮遇限流后降至 1 路，等待冷却后仅对确认未提交的限流片段重试一次。若工具不支持选择模型，将使用 Fish 默认模型。</p>' +
+                '</div>' +
+                '<div id="speech-api"><label class="speech-field">Fish API Key<input name="apiKey" type="password" autocomplete="new-password" placeholder="填写 Fish Audio API Key"></label></div>' +
+                '<div class="speech-grid-2">' +
+                '<label class="speech-field">语速（0.5～2，默认 1）<input name="speed" type="number" min="0.5" max="2" step="0.05"></label>' +
+                '<label class="speech-field"><span>并发合成路数（1～8，留空默认 <span id="speech-default-concurrency"></span>）</span><input name="concurrency" type="number" min="1" max="8" step="1" placeholder="自动"></label>' +
+                '</div>' +
+                '<div id="speech-route-option"><label class="speech-checkbox-row"><input id="speech-scene-d3" name="sceneD3" type="checkbox"><span>亲密指导开启时整轮优先使用 Drama 3（含暧昧 BGM 触发）；其余回合优先使用所选模型。按当前渠道规则计费。</span></label></div>' +
+                '<p id="speech-price" class="speech-price-badge"></p>' +
+                '<p id="speech-api-note" class="speech-hint">音频：MP3 / 44.1kHz。Fish Key 保存在本机，合成使用当前玩家的账户。</p>' +
+                '<p id="speech-connection-status" class="speech-status" role="status"></p>' +
+                '<div class="speech-actions-row"><button type="submit" class="modal-btn">保存语音配置</button><p id="speech-status" class="speech-status" role="status"></p></div>' +
+                '</div>' +
+                '<div class="speech-card" data-speech-advanced hidden>' +
+                '<header class="speech-voice-heading"><h4>角色声线</h4><div class="speech-actions-row"><button type="button" id="speech-check" class="modal-btn">本地校验</button><button id="speech-restore" type="button" class="modal-btn">恢复默认声线</button></div></header>' +
                 '<dialog id="speech-restore-dialog" aria-labelledby="speech-restore-title" aria-describedby="speech-restore-note"><strong id="speech-restore-title">恢复默认声线？</strong><p id="speech-restore-note">将本工作区的 14 个预设角色恢复为默认声线并立即保存。其他角色、配音设置和已有录音保持不变。</p><div class="speech-restore-actions"><button type="button" class="modal-btn" data-cancel autofocus>取消</button><button type="button" class="modal-btn" data-restore>确认恢复</button></div></dialog>' +
-                '<p class="gs-section-desc">已预设14个公开声线ID，可按角色调整。留空取消该角色绑定；实际音色可用性以Fish返回为准。</p><div id="speech-voices"></div>' +
-                '<p><button type="button" id="speech-check" class="modal-btn">本地校验</button></p></div></form><div data-speech-advanced hidden>' +
-                '<details><summary>高级：绑定本地参考音频</summary><p>可改用WAV/MP3/FLAC参考（≤10MiB），建议10～30秒干净语音，必须填写准确转录。仅本机保存；合成时才向Fish发送此参考。</p>' +
-                '<label>角色 <select id="speech-reference-npc"></select></label><label>参考音频 <input id="speech-reference-file" type="file" accept="audio/wav,audio/mpeg,audio/flac,.wav,.mp3,.flac"></label>' +
-                '<label>准确转录 <textarea id="speech-reference-text" rows="3"></textarea></label><button id="speech-reference-save" type="button" class="modal-btn">本机保存参考绑定</button></details>' +
-                '<hr><p id="speech-cache-status"></p><button type="button" id="speech-clear" class="modal-btn">清除本机语音</button> <button type="button" class="modal-btn" id="speech-single-open">单句试听</button></div>';
+                '<p class="speech-hint">已预设 14 个公开声线 ID，可按角色调整。留空取消该角色绑定；实际音色可用性以 Fish 返回为准。</p>' +
+                '<div id="speech-voices"></div>' +
+                '</div></form>' +
+                '<div class="speech-card" data-speech-advanced hidden>' +
+                '<h4 class="speech-card-title">参考音频与本机缓存</h4>' +
+                '<details class="speech-details"><summary>高级：绑定本地参考音频</summary><div class="speech-details-body">' +
+                '<p class="speech-hint">可改用 WAV/MP3/FLAC 参考（≤10MiB），建议 10～30 秒干净语音，必须填写准确转录。仅本机保存；合成时才向 Fish 发送此参考。</p>' +
+                '<div class="speech-grid-2"><label class="speech-field">角色<select id="speech-reference-npc"></select></label>' +
+                '<label class="speech-field">参考音频<input id="speech-reference-file" type="file" accept="audio/wav,audio/mpeg,audio/flac,.wav,.mp3,.flac"></label></div>' +
+                '<label class="speech-field">准确转录<textarea id="speech-reference-text" rows="3"></textarea></label>' +
+                '<div class="speech-actions-row"><button id="speech-reference-save" type="button" class="modal-btn">本机保存参考绑定</button></div>' +
+                '</div></details>' +
+                '<p id="speech-cache-status" class="speech-hint"></p>' +
+                '<div class="speech-actions-row"><button type="button" id="speech-clear" class="modal-btn">清除本机语音</button><button type="button" class="modal-btn" id="speech-single-open">单句试听</button></div>' +
+                '</div>';
             function showPrice() {
-                root.querySelector('#speech-route-option').hidden = field('model').value !== 's3-pro';
+                root.querySelector('#speech-route-option').hidden = !['s3-pro', 's3-pro-free'].includes(field('model').value);
+                const routed = !root.querySelector('#speech-route-option').hidden && field('sceneD3').checked;
+                const price = root.querySelector('#speech-price');
                 if (field('channel').value === 'mcp') {
-                    root.querySelector('#speech-price').textContent = '每 UTF-8 字节 1 积分，部分认证声线双倍计费。';
+                    price.textContent = '所有模型均按积分计费：每 UTF-8 字节 1 积分，部分认证声线双倍。工具不支持所选模型时使用 Fish 默认模型。';
                     return;
                 }
                 const quote = speechDrama3.estimate('示例', '', Date.now(), field('model').value);
-                root.querySelector('#speech-price').textContent = `台词及语气提示按 UTF-8 字节估算：$${quote.usdPerMillionBytes}/百万字节。` +
-                    (quote.promotional ? `活动至2026-12-01 08:00 UTC，之后标准价 $${quote.standardUsdPerMillionBytes}。` : '');
+                price.textContent = quote.usdPerMillionBytes === 0
+                    ? 'S3 Pro Free：$0/百万字节，受 Fish 公平使用限流。'
+                    : `台词及语气提示按 UTF-8 字节估算：$${quote.usdPerMillionBytes}/百万字节。` +
+                      (quote.promotional ? `活动至2026-12-01 08:00 UTC，之后标准价 $${quote.standardUsdPerMillionBytes}。` : '');
+                if (routed) {
+                    const drama = speechDrama3.estimate('示例', '', Date.now(), 'drama-3');
+                    price.textContent += `亲密指导回合整轮改用付费 Drama 3：$${drama.usdPerMillionBytes}/百万字节。`;
+                }
             }
             var form = root.querySelector('form'),
                 field = function (name) {
                     return form.elements.namedItem(name);
                 };
             field('channel').value = settings.provider.channel || 'api';
-            field('acceptMcp').checked = settings.provider.channel === 'mcp';
+            field('acceptMcp').checked = settings.provider.channel === 'mcp' && globalThis.fishAuth?.billingAccepted?.() !== false;
             field('model').value = settings.provider.model ?? speechDrama3.model;
             field('sceneD3').checked = settings.provider.sceneD3 === true;
-            field('model').onchange = showPrice;
-            showPrice();
+            field('model').onchange = field('sceneD3').onchange = showPrice;
+            // Chromium 会先删除选区，再过滤字母，导致非法替换被当成主动清空。
+            field('concurrency').onbeforeinput = event => {
+                if (event.data && /[^0-9eE+.,-]/.test(event.data)) event.preventDefault();
+            };
             field('apiKey').value = settings.provider.apiKey || '';
             field('speed').value = String(settings.provider.speed || 1);
             field('concurrency').value = settings.provider.concurrency ? String(settings.provider.concurrency) : '';
@@ -723,6 +767,10 @@ var speechUI = (function () {
             function displayChannel() {
                 const mcp = field('channel').value === 'mcp';
                 const connection = mcp ? null : speechTransport.describe();
+                for (const option of field('model').options) {
+                    const label = modelLabels[option.value] || option.value;
+                    option.textContent = mcp ? label.split('（')[0] + '（按积分计费）' : label;
+                }
                 panel.hidden = !mcp;
                 root.querySelector('#speech-api').hidden = mcp;
                 root.querySelector('#speech-api-note').hidden = mcp;
@@ -822,6 +870,8 @@ var speechUI = (function () {
             };
             function values() {
                 current();
+                if (field('channel').value === 'mcp' && !globalThis.fishMcp?.connected())
+                    throw new Error('请先登录 Fish 网页积分账号。');
                 if (field('channel').value === 'mcp' && !field('acceptMcp').checked)
                     throw new Error('请先确认网页积分扣费和音频链接访问方式。');
                 var concurrency = field('concurrency').value.trim();
@@ -832,7 +882,7 @@ var speechUI = (function () {
                         apiKey: field('apiKey').value.trim(),
                         speed: Number(field('speed').value),
                         model: field('model').value,
-                        sceneD3: field('model').value === 's3-pro' && field('sceneD3').checked,
+                        sceneD3: ['s3-pro', 's3-pro-free'].includes(field('model').value) && field('sceneD3').checked,
                         // 留空即清除已保存值，回到按路由自动选择。
                         concurrency: concurrency === '' ? null : Number(concurrency),
                     },
@@ -856,8 +906,10 @@ var speechUI = (function () {
                 if (onDirtyChange) onDirtyChange(true);
             };
             async function saveForm(next) {
+                const confirmBilling = next.provider.channel === 'mcp' && globalThis.fishAuth?.billingConfirmation?.();
                 settings = await speechService.saveConfig(next, workspaceId);
                 current();
+                if (confirmBilling) await confirmBilling();
                 if (onDirtyChange) onDirtyChange(false);
                 status.textContent = '配音模型和声线配置已保存到本机。';
             }
@@ -871,7 +923,7 @@ var speechUI = (function () {
                     field('acceptMcp').focus();
                     throw new Error('请先勾选下方「我已了解并同意上述扣费和音频访问方式」，再启用配音。');
                 }
-                if (settings.provider.channel === 'mcp') return null;
+                if (settings.provider.channel === 'mcp' && globalThis.fishAuth?.billingAccepted?.() !== false) return null;
                 const next = values();
                 return () => saveForm(next);
             }

@@ -46,7 +46,7 @@ var speechDrama3 = (function () {
         }
         return true;
     }
-    const models = Object.freeze(['s3-pro', 'drama-3']);
+    const models = Object.freeze(['s3-pro', 's3-pro-free', 'drama-3']);
     const intimateStagePattern = /^(?:调情|诱惑|挑逗|欲迎还拒|前戏中|亲密前戏|欲望升温|性爱中|交合中|激情性爱|激烈性爱|快感强烈|接近高潮|正在高潮|达到高潮|高潮刚过|高潮后喘息|性爱后|事后温存|余韵中)[，,]/u;
 
     function intimateStagePrefix(direction = '') {
@@ -56,7 +56,7 @@ var speechDrama3 = (function () {
     function modelForScene(provider, nsfwScene = false) {
         const selected = provider.model ?? MODEL;
         // 只认生成该回合时的注入快照。台词语气指导原样发送，不决定模型或费用。
-        if (selected === 's3-pro' && provider.sceneD3 === true && nsfwScene === true) return 'drama-3';
+        if ((selected === 's3-pro' || selected === 's3-pro-free') && provider.sceneD3 === true && nsfwScene === true) return 'drama-3';
         return selected;
     }
 
@@ -198,7 +198,7 @@ var speechDrama3 = (function () {
         if (!Number.isFinite(time)) throw fault('estimate');
         var bytes = utf8.encode(sent).length,
             promotional = model === MODEL && time < Date.parse(PROMOTION_END);
-        const standardRate = model === MODEL ? 50 : 15;
+        const standardRate = model === MODEL ? 50 : model === 's3-pro-free' ? 0 : 15;
         var rate = promotional ? 10 : standardRate;
         return {
             billableBytes: bytes,

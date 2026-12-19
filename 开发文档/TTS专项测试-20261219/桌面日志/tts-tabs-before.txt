@@ -1,0 +1,48 @@
+lock {
+  phases: [
+    [ 'queued', '' ],
+    [ 'running', '' ],
+    [ 'failed', '另一页面正在准备此正文语音，请等待后重试' ]
+  ],
+  calls: 0
+}
+lock {
+  calls: 8,
+  finished: 8,
+  phases: [
+    'queued',   'running',
+    'running',  'running',
+    'running',  'running',
+    'running',  'running',
+    'running',  'running',
+    'complete'
+  ],
+  cache: [ 8 ]
+}
+PASS lock
+remote {
+  calls: 8,
+  finished: 8,
+  phases: [
+    'queued',   'running',
+    'running',  'running',
+    'running',  'running',
+    'running',  'running',
+    'running',  'running',
+    'complete'
+  ],
+  cache: [ 8 ]
+}
+diagnostic remote {
+  calls: 8,
+  finished: 8,
+  phases: [
+    'queued',   'running',
+    'running',  'running',
+    'running',  'running',
+    'running',  'running',
+    'running',  'running',
+    'complete'
+  ],
+  cache: [ 8 ]
+} []

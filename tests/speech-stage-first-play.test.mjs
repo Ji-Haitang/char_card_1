@@ -19,8 +19,20 @@ function setup() {
         presentationPlan:{validate:()=>({})},speechPlan:{documentFor:()=>({blocks:[{sourceLine:1,text:record.content}]})}});
     const ctrl=stage.attach({signal:new AbortController().signal,read:()=>view});
     const go=(start,end=start+1)=>{view.page={frameIndex:0,start,end};ctrl.sync();return tick()};
-    return {go,record,round,player,units,calls,button};
+    return {go,record,round,player,units,calls,button,doc};
 }
+test('隐藏期间整轮完成，返回同页恢复按钮与未听首播；二次恢复不重播',async()=>{
+    const {go,record,round,doc,calls,button}=setup();
+    record.roundSpeech={status:'background',draftId:'pending'};
+    const preview={id:'pending',published:true,turnId:'t',ready:new Set(),units:[]};
+    round.preview=()=>preview;
+    const visible=async hidden=>{doc.hidden=hidden;doc.dispatchEvent(new Event('visibilitychange'));await tick()};
+    await go(0);await visible(true);await go(0);
+    round.preview=()=>null;await go(0);assert.deepEqual(calls,[]);
+    await visible(false);assert.equal(button.hidden,false);assert.deepEqual(calls,['8/0']);
+    await visible(true);await go(0);await visible(false);
+    assert.equal(button.hidden,false);assert.deepEqual(calls,['8/0']);
+});
 test('第八句未就绪时翻走，晚到不抢播，回翻首播一次',async()=>{
     const {go,record,calls,button}=setup();
     record.roundSpeech.status='preparing'; await go(0); await go(2);

@@ -1,0 +1,837 @@
+TAP version 13
+# Subtest: real media/config/service/round share only main and reject foreign dispatch
+ok 1 - real media/config/service/round share only main and reject foreign dispatch
+  ---
+  duration_ms: 49.342
+  type: 'test'
+  ...
+# Subtest: two real NPC units prepare once, then reuse the exact cached blobs without extra POSTs
+ok 2 - two real NPC units prepare once, then reuse the exact cached blobs without extra POSTs
+  ---
+  duration_ms: 58.0492
+  type: 'test'
+  ...
+# Subtest: same-text epoch restore during config read prevents dispatch
+ok 3 - same-text epoch restore during config read prevents dispatch
+  ---
+  duration_ms: 4.6068
+  type: 'test'
+  ...
+# Subtest: same-text reference restore during config read prevents dispatch
+ok 4 - same-text reference restore during config read prevents dispatch
+  ---
+  duration_ms: 4.2503
+  type: 'test'
+  ...
+# Subtest: same-text epoch restore after cache lookup starts still dispatches zero requests
+ok 5 - same-text epoch restore after cache lookup starts still dispatches zero requests
+  ---
+  duration_ms: 12.3245
+  type: 'test'
+  ...
+# Subtest: same-text reference restore after cache lookup starts still dispatches zero requests
+ok 6 - same-text reference restore after cache lookup starts still dispatches zero requests
+  ---
+  duration_ms: 11.6615
+  type: 'test'
+  ...
+# Subtest: same-text epoch restore discards late audio before decoding or cache write
+ok 7 - same-text epoch restore discards late audio before decoding or cache write
+  ---
+  duration_ms: 15.045
+  type: 'test'
+  ...
+# Subtest: same-text reference restore discards late audio before decoding or cache write
+ok 8 - same-text reference restore discards late audio before decoding or cache write
+  ---
+  duration_ms: 10.7229
+  type: 'test'
+  ...
+# Subtest: changing direction preserves text identity but changes render hash and forbids old-ID overwrite
+ok 9 - changing direction preserves text identity but changes render hash and forbids old-ID overwrite
+  ---
+  duration_ms: 28.3231
+  type: 'test'
+  ...
+# Subtest: route changes require the exact current settings fingerprint before round preparation
+ok 10 - route changes require the exact current settings fingerprint before round preparation
+  ---
+  duration_ms: 36.8875
+  type: 'test'
+  ...
+# Subtest: one preparation captures its route; changing global config during first POST cannot reroute the second
+ok 11 - one preparation captures its route; changing global config during first POST cannot reroute the second
+  ---
+  duration_ms: 13.6032
+  type: 'test'
+  ...
+# Subtest: config save waiting on storage rejects epoch restore without writing
+ok 12 - config save waiting on storage rejects epoch restore without writing
+  ---
+  duration_ms: 3.8649
+  type: 'test'
+  ...
+# Subtest: config save waiting on storage rejects reference restore without writing
+ok 13 - config save waiting on storage rejects reference restore without writing
+  ---
+  duration_ms: 6.968
+  type: 'test'
+  ...
+# Subtest: round/turn final publication happens once after both clips, with replay remaining local
+ok 14 - round/turn final publication happens once after both clips, with replay remaining local
+  ---
+  duration_ms: 37.8512
+  type: 'test'
+  ...
+# Subtest: restoring epoch during real round preparation cancels publication and ignores late result
+ok 15 - restoring epoch during real round preparation cancels publication and ignores late result
+  ---
+  duration_ms: 17.2889
+  type: 'test'
+  ...
+# Subtest: restoring reference during real round preparation cancels publication and ignores late result
+ok 16 - restoring reference during real round preparation cancels publication and ignores late result
+  ---
+  duration_ms: 37.8241
+  type: 'test'
+  ...
+# Subtest: unknown committing state is never retried, silently published, or discarded
+ok 17 - unknown committing state is never retried, silently published, or discarded
+  ---
+  duration_ms: 25.0641
+  type: 'test'
+  ...
+# Subtest: commit callback failure leaves committing evidence uncertain and resume never submits again
+ok 18 - commit callback failure leaves committing evidence uncertain and resume never submits again
+  ---
+  duration_ms: 32.7753
+  type: 'test'
+  ...
+# Subtest: audio-store failure retains default text capability without synthesizing
+ok 19 - audio-store failure retains default text capability without synthesizing
+  ---
+  duration_ms: 2.9638
+  type: 'test'
+  ...
+# Subtest: unreadable single setting is disabled rather than breaking ordinary text
+ok 20 - unreadable single setting is disabled rather than breaking ordinary text
+  ---
+  duration_ms: 2.5121
+  type: 'test'
+  ...
+# Subtest: store failure after epoch restore does not authorize the old text request
+ok 21 - store failure after epoch restore does not authorize the old text request
+  ---
+  duration_ms: 2.4017
+  type: 'test'
+  ...
+# Subtest: store failure after reference restore does not authorize the old text request
+ok 22 - store failure after reference restore does not authorize the old text request
+  ---
+  duration_ms: 8.9185
+  type: 'test'
+  ...
+# Subtest: all-failed round (0 clips succeeded) surfaces decision prompt instead of silently publishing
+ok 23 - all-failed round (0 clips succeeded) surfaces decision prompt instead of silently publishing
+  ---
+  duration_ms: 21.5016
+  type: 'test'
+  ...
+# Subtest: all-missing-reference round (0 clips succeeded) also surfaces decision prompt
+ok 24 - all-missing-reference round (0 clips succeeded) also surfaces decision prompt
+  ---
+  duration_ms: 25.4021
+  type: 'test'
+  ...
+# Subtest: partial-failed round (>=1 clip succeeded) still publishes available clips without blocking
+ok 25 - partial-failed round (>=1 clip succeeded) still publishes available clips without blocking
+  ---
+  duration_ms: 21.2686
+  type: 'test'
+  ...
+# Subtest: 后台不占 busy；前台 prepare 和 stop 不打断旧轮在途落盘，软停后补配只补空缺
+ok 26 - 后台不占 busy；前台 prepare 和 stop 不打断旧轮在途落盘，软停后补配只补空缺
+  ---
+  duration_ms: 98.5315
+  type: 'test'
+  ...
+# Subtest: 手动补配遇到错误的缓存身份时不覆盖或重复收费
+ok 27 - 手动补配遇到错误的缓存身份时不覆盖或重复收费
+  ---
+  duration_ms: 22.3338
+  type: 'test'
+  ...
+# Subtest: 后台轮次不叠加并发；软停在读缓存期间生效，未派发请求为零
+ok 28 - 后台轮次不叠加并发；软停在读缓存期间生效，未派发请求为零
+  ---
+  duration_ms: 30.4549
+  type: 'test'
+  ...
+# Subtest: 硬停止使后台在途和排队任务失效，且不会毒化后续队列
+ok 29 - 硬停止使后台在途和排队任务失效，且不会毒化后续队列
+  ---
+  duration_ms: 29.7234
+  type: 'test'
+  ...
+# Subtest: 后台失败没有弹窗，响应丢失不自动重发，保留已落盘片段
+ok 30 - 后台失败没有弹窗，响应丢失不自动重发，保留已落盘片段
+  ---
+  duration_ms: 17.9143
+  type: 'test'
+  ...
+# Subtest: 软停打断 MCP 冷却，不重发被拒片段
+ok 31 - 软停打断 MCP 冷却，不重发被拒片段
+  ---
+  duration_ms: 111.731
+  type: 'test'
+  ...
+# Subtest: API provider 在真实 fetch 边界检查软停
+ok 32 - API provider 在真实 fetch 边界检查软停
+  ---
+  duration_ms: 9.7532
+  type: 'test'
+  ...
+# Subtest: 关闭配音：告示与纯文本原样可读，流式预览也不吞字
+ok 33 - 关闭配音：告示与纯文本原样可读，流式预览也不吞字
+  ---
+  duration_ms: 3.3524
+  type: 'test'
+  ...
+# Subtest: 台本只剥有归属的末标，提交后再读同一段不丢字
+ok 34 - 台本只剥有归属的末标，提交后再读同一段不丢字
+  ---
+  duration_ms: 1.6888
+  type: 'test'
+  ...
+# Subtest: 实名末标印证的对白外前缀仅从正文消失，语气与原始回包保留
+ok 35 - 实名末标印证的对白外前缀仅从正文消失，语气与原始回包保留
+  ---
+  duration_ms: 16.2014
+  type: 'test'
+  ...
+# Subtest: 各亲密阶段前缀只作为导演词投影，不混入NPC口头台词
+ok 36 - 各亲密阶段前缀只作为导演词投影，不混入NPC口头台词
+  ---
+  duration_ms: 4.09
+  type: 'test'
+  ...
+# Subtest: single and round instructions share exactly one bounded natural-language direction rule
+ok 37 - single and round instructions share exactly one bounded natural-language direction rule
+  ---
+  duration_ms: 3.7728
+  type: 'test'
+  ...
+# Subtest: short Chinese delivery keeps original raw text and exact spoken range
+ok 38 - short Chinese delivery keeps original raw text and exact spoken range
+  ---
+  duration_ms: 15.5685
+  type: 'test'
+  ...
+# Subtest: compact moods use the shared inline-v1 grammar
+ok 39 - compact moods use the shared inline-v1 grammar
+  ---
+  duration_ms: 4.0968
+  type: 'test'
+  ...
+# Subtest: unknown speaker and malformed or oversized descriptions are not repaired into speech
+ok 40 - unknown speaker and malformed or oversized descriptions are not repaired into speech
+  ---
+  duration_ms: 5.1693
+  type: 'test'
+  ...
+# Subtest: one NPC yields existing TTS plan fields, exact text and emotion
+ok 41 - one NPC yields existing TTS plan fields, exact text and emotion
+  ---
+  duration_ms: 16.2343
+  type: 'test'
+  ...
+# Subtest: five original fields and their spacing are retained
+ok 42 - five original fields and their spacing are retained
+  ---
+  duration_ms: 1.7604
+  type: 'test'
+  ...
+# Subtest: old prose and old five-field lines remain silent and unchanged
+ok 43 - old prose and old five-field lines remain silent and unchanged
+  ---
+  duration_ms: 0.8655
+  type: 'test'
+  ...
+# Subtest: USER, narration, unknown and unbound NPC never gain NPC playback eligibility
+ok 44 - USER, narration, unknown and unbound NPC never gain NPC playback eligibility
+  ---
+  duration_ms: 0.8132
+  type: 'test'
+  ...
+# Subtest: duplicate words on different lines retain separate source identity
+ok 45 - duplicate words on different lines retain separate source identity
+  ---
+  duration_ms: 1.4094
+  type: 'test'
+  ...
+# Subtest: emoji offsets use UTF-16 and match cleaned source exactly
+ok 46 - emoji offsets use UTF-16 and match cleaned source exactly
+  ---
+  duration_ms: 1.364
+  type: 'test'
+  ...
+# Subtest: unknown ID retains original text, reports an issue and makes no speech
+ok 47 - unknown ID retains original text, reports an issue and makes no speech
+  ---
+  duration_ms: 1.4445
+  type: 'test'
+  ...
+# Subtest: empty emotion retains original text, reports an issue and makes no speech
+ok 48 - empty emotion retains original text, reports an issue and makes no speech
+  ---
+  duration_ms: 4.036
+  type: 'test'
+  ...
+# Subtest: missing closer retains original text, reports an issue and makes no speech
+ok 49 - missing closer retains original text, reports an issue and makes no speech
+  ---
+  duration_ms: 5.1415
+  type: 'test'
+  ...
+# Subtest: two segments on one line retains original text, reports an issue and makes no speech
+ok 50 - two segments on one line retains original text, reports an issue and makes no speech
+  ---
+  duration_ms: 1.1252
+  type: 'test'
+  ...
+# Subtest: ASCII delimiter retains original text, reports an issue and makes no speech
+ok 51 - ASCII delimiter retains original text, reports an issue and makes no speech
+  ---
+  duration_ms: 0.5576
+  type: 'test'
+  ...
+# Subtest: no spoken text retains original text, reports an issue and makes no speech
+ok 52 - no spoken text retains original text, reports an issue and makes no speech
+  ---
+  duration_ms: 0.418
+  type: 'test'
+  ...
+# Subtest: unsupported extra column retains original text, reports an issue and makes no speech
+ok 53 - unsupported extra column retains original text, reports an issue and makes no speech
+  ---
+  duration_ms: 0.9868
+  type: 'test'
+  ...
+# Subtest: HTML emotion retains original text, reports an issue and makes no speech
+ok 54 - HTML emotion retains original text, reports an issue and makes no speech
+  ---
+  duration_ms: 0.9325
+  type: 'test'
+  ...
+# Subtest: overlong emotion retains original text, reports an issue and makes no speech
+ok 55 - overlong emotion retains original text, reports an issue and makes no speech
+  ---
+  duration_ms: 1.0985
+  type: 'test'
+  ...
+# Subtest: escaped marker is literal and is not spoken or erased
+ok 56 - escaped marker is literal and is not spoken or erased
+  ---
+  duration_ms: 1.0269
+  type: 'test'
+  ...
+# Subtest: CR and br normalization matches existing documentFor but raw source is retained
+ok 57 - CR and br normalization matches existing documentFor but raw source is retained
+  ---
+  duration_ms: 2.7261
+  type: 'test'
+  ...
+# Subtest: explicit transport truncation rejects even a complete-looking marker
+ok 58 - explicit transport truncation rejects even a complete-looking marker
+  ---
+  duration_ms: 3.8767
+  type: 'test'
+  ...
+# Subtest: an invalid row does not rewrite a valid row or issue model repair
+ok 59 - an invalid row does not rewrite a valid row or issue model repair
+  ---
+  duration_ms: 1.8215
+  type: 'test'
+  ...
+# Subtest: 保留阶段指导；普通回合开路由仍选 S3 Pro
+ok 60 - 保留阶段指导；普通回合开路由仍选 S3 Pro
+  ---
+  duration_ms: 3.0881
+  type: 'test'
+  ...
+# Subtest: 普通调侃和愤怒不因亲密路由开关切换模型
+ok 61 - 普通调侃和愤怒不因亲密路由开关切换模型
+  ---
+  duration_ms: 1.1256
+  type: 'test'
+  ...
+# Subtest: 关闭场景路由时沿用玩家选定模型，整轮NSFW标识仍固定Drama 3
+ok 62 - 关闭场景路由时沿用玩家选定模型，整轮NSFW标识仍固定Drama 3
+  ---
+  duration_ms: 0.8628
+  type: 'test'
+  ...
+# Subtest: speech has eleven core files, a single ordered HTML load and one game-facing entry
+ok 63 - speech has eleven core files, a single ordered HTML load and one game-facing entry
+  ---
+  duration_ms: 64.4101
+  type: 'test'
+  ...
+# Subtest: existing D3 credentials and bindings survive projection and explicit save
+ok 64 - existing D3 credentials and bindings survive projection and explicit save
+  ---
+  duration_ms: 7.998
+  type: 'test'
+  ...
+# Subtest: unsupported provider records are rejected without migration, network or data deletion
+ok 65 - unsupported provider records are rejected without migration, network or data deletion
+  ---
+  duration_ms: 5.3864
+  type: 'test'
+  ...
+# Subtest: MCP persists without a key and routes only validated MP3 through the speech service
+ok 66 - MCP persists without a key and routes only validated MP3 through the speech service
+  ---
+  duration_ms: 51.4993
+  type: 'test'
+  ...
+# Subtest: MessagePack known scalar/integer vectors, including safe 64-bit bounds
+ok 67 - MessagePack known scalar/integer vectors, including safe 64-bit bounds
+  ---
+  duration_ms: 6.4281
+  type: 'test'
+  ...
+# Subtest: finite floats preserve IEEE doubles and negative zero
+ok 68 - finite floats preserve IEEE doubles and negative zero
+  ---
+  duration_ms: 0.5041
+  type: 'test'
+  ...
+# Subtest: known UTF-8 vectors count bytes rather than UTF-16 units
+ok 69 - known UTF-8 vectors count bytes rather than UTF-16 units
+  ---
+  duration_ms: 4.5647
+  type: 'test'
+  ...
+# Subtest: raw bytes use binary tags (never JSON arrays), preserving view offsets and source
+ok 70 - raw bytes use binary tags (never JSON arrays), preserving view offsets and source
+  ---
+  duration_ms: 1.9158
+  type: 'test'
+  ...
+# Subtest: known map and array vectors, null-prototype maps and repeated noncyclic objects
+ok 71 - known map and array vectors, null-prototype maps and repeated noncyclic objects
+  ---
+  duration_ms: 1.1306
+  type: 'test'
+  ...
+# Subtest: array32 and map32 lengths encode correctly within local node budget
+ok 72 - array32 and map32 lengths encode correctly within local node budget
+  ---
+  duration_ms: 370.424
+  type: 'test'
+  ...
+# Subtest: reject unsupported values, nonplain objects, getters, symbols and sparse arrays
+ok 73 - reject unsupported values, nonplain objects, getters, symbols and sparse arrays
+  ---
+  duration_ms: 4.3561
+  type: 'test'
+  ...
+# Subtest: reject malformed Unicode instead of silently replacing original input
+ok 74 - reject malformed Unicode instead of silently replacing original input
+  ---
+  duration_ms: 0.6226
+  type: 'test'
+  ...
+# Subtest: reject circular graphs, excessive depth, excessive nodes and oversized binary/string/output
+ok 75 - reject circular graphs, excessive depth, excessive nodes and oversized binary/string/output
+  ---
+  duration_ms: 90.0287
+  type: 'test'
+  ...
+# Subtest: output does not alias caller-owned binary
+ok 76 - output does not alias caller-owned binary
+  ---
+  duration_ms: 1.5316
+  type: 'test'
+  ...
+# Subtest: Android platform discovery selects the existing native HTTP adapter
+ok 77 - Android platform discovery selects the existing native HTTP adapter
+  ---
+  duration_ms: 45.5761
+  type: 'test'
+  ...
+# Subtest: SDK through the real native adapter sends JSON and returns exact public MP3 bytes
+ok 78 - SDK through the real native adapter sends JSON and returns exact public MP3 bytes
+  ---
+  duration_ms: 21.0638
+  type: 'test'
+  ...
+# Subtest: Android 桥保留玩家选择的 S3 Pro，不回退到 D3
+ok 79 - Android 桥保留玩家选择的 S3 Pro，不回退到 D3
+  ---
+  duration_ms: 13.9762
+  type: 'test'
+  ...
+# Subtest: Android wrapped base64 is decoded by the real adapter
+ok 80 - Android wrapped base64 is decoded by the real adapter
+  ---
+  duration_ms: 8.0916
+  type: 'test'
+  ...
+# Subtest: missing Android plugin fails closed before network
+ok 81 - missing Android plugin fails closed before network
+  ---
+  duration_ms: 5.9394
+  type: 'test'
+  ...
+# Subtest: native target model POST and JSON guards reject before dispatch
+ok 82 - native target model POST and JSON guards reject before dispatch
+  ---
+  duration_ms: 4.3062
+  type: 'test'
+  ...
+# Subtest: dynamic reference cannot bypass native JSON-only checks
+ok 83 - dynamic reference cannot bypass native JSON-only checks
+  ---
+  duration_ms: 25.7802
+  type: 'test'
+  ...
+# Subtest: pre-aborted SDK and transport signals make zero requests
+ok 84 - pre-aborted SDK and transport signals make zero requests
+  ---
+  duration_ms: 3.5695
+  type: 'test'
+  ...
+# Subtest: native cancellation ignores late resolve
+ok 85 - native cancellation ignores late resolve
+  ---
+  duration_ms: 16.8847
+  type: 'test'
+  ...
+# Subtest: native cancellation ignores late reject
+ok 86 - native cancellation ignores late reject
+  ---
+  duration_ms: 4.1244
+  type: 'test'
+  ...
+# Subtest: native 180000ms timeout cleans up without waiting or retrying
+ok 87 - native 180000ms timeout cleans up without waiting or retrying
+  ---
+  duration_ms: 7.7086
+  type: 'test'
+  ...
+# Subtest: SDK timeout is sanitized and does not claim native cancellation
+ok 88 - SDK timeout is sanitized and does not claim native cancellation
+  ---
+  duration_ms: 3.4465
+  type: 'test'
+  ...
+# Subtest: native JSON errors never reach base64 decoding or expose credentials
+ok 89 - native JSON errors never reach base64 decoding or expose credentials
+  ---
+  duration_ms: 18.7276
+  type: 'test'
+  ...
+# Subtest: native synchronous/asynchronous errors neither retry nor leak bridge messages
+ok 90 - native synchronous/asynchronous errors neither retry nor leak bridge messages
+  ---
+  duration_ms: 13.7091
+  type: 'test'
+  ...
+# Subtest: native 16MiB limit is checked before base64 decoding, equality accepted
+ok 91 - native 16MiB limit is checked before base64 decoding, equality accepted
+  ---
+  duration_ms: 1002.8475
+  type: 'test'
+  ...
+# Subtest: invalid base64 and redirects fail once with listeners released
+ok 92 - invalid base64 and redirects fail once with listeners released
+  ---
+  duration_ms: 12.4019
+  type: 'test'
+  ...
+# Subtest: preflight adds model to the existing upstream allowlist only
+ok 93 - preflight adds model to the existing upstream allowlist only
+  ---
+  duration_ms: 51.2543
+  type: 'test'
+  ...
+# Subtest: Fish JSON request and MP3 response bytes are transparent
+ok 94 - Fish JSON request and MP3 response bytes are transparent
+  ---
+  duration_ms: 11.7403
+  type: 'test'
+  ...
+# Subtest: Fish MessagePack request and MP3 response bytes are transparent
+ok 95 - Fish MessagePack request and MP3 response bytes are transparent
+  ---
+  duration_ms: 4.4603
+  type: 'test'
+  ...
+# Subtest: model is forwarded exactly and not invented when absent
+ok 96 - model is forwarded exactly and not invented when absent
+  ---
+  duration_ms: 12.5191
+  type: 'test'
+  ...
+# Subtest: Fish rejects every 3xx without forwarding Location or retaining the body
+ok 97 - Fish rejects every 3xx without forwarding Location or retaining the body
+  ---
+  duration_ms: 31.8146
+  type: 'test'
+  ...
+# Subtest: Fish refuses an already redirected 200 response
+ok 98 - Fish refuses an already redirected 200 response
+  ---
+  duration_ms: 3.0893
+  type: 'test'
+  ...
+# Subtest: Fish HTTP errors preserve status with fixed sanitized error text
+ok 99 - Fish HTTP errors preserve status with fixed sanitized error text
+  ---
+  duration_ms: 22.7571
+  type: 'test'
+  ...
+# Subtest: Fish exceptions are sanitized without retry
+ok 100 - Fish exceptions are sanitized without retry
+  ---
+  duration_ms: 5.2675
+  type: 'test'
+  ...
+# Subtest: pre-aborted Fish request makes zero upstream calls
+ok 101 - pre-aborted Fish request makes zero upstream calls
+  ---
+  duration_ms: 2.3479
+  type: 'test'
+  ...
+# Subtest: Fish cancellation propagates the original signal to its single upstream request
+ok 102 - Fish cancellation propagates the original signal to its single upstream request
+  ---
+  duration_ms: 5.4345
+  type: 'test'
+  ...
+# Subtest: Fish late success after cancellation is discarded
+ok 103 - Fish late success after cancellation is discarded
+  ---
+  duration_ms: 4.171
+  type: 'test'
+  ...
+# Subtest: downstream cancellation reaches the upstream stream without buffering
+ok 104 - downstream cancellation reaches the upstream stream without buffering
+  ---
+  duration_ms: 1.7298
+  type: 'test'
+  ...
+# Subtest: generic methods approved credentials SSE and redirect behavior retain the upstream contract
+ok 105 - generic methods approved credentials SSE and redirect behavior retain the upstream contract
+  ---
+  duration_ms: 6.7479
+  type: 'test'
+  ...
+# Subtest: generic target validation and network errors retain the upstream contract
+ok 106 - generic target validation and network errors retain the upstream contract
+  ---
+  duration_ms: 6.471
+  type: 'test'
+  ...
+# Subtest: 关闭配音时不追加发声指导
+ok 107 - 关闭配音时不追加发声指导
+  ---
+  duration_ms: 4.1823
+  type: 'test'
+  ...
+# Subtest: 开配音时让参与者按当前亲密阶段填写可听表现
+ok 108 - 开配音时让参与者按当前亲密阶段填写可听表现
+  ---
+  duration_ms: 2.0904
+  type: 'test'
+  ...
+# Subtest: 第八句未就绪时翻走，晚到不抢播，回翻首播一次
+ok 109 - 第八句未就绪时翻走，晚到不抢播，回翻首播一次
+  ---
+  duration_ms: 17.9711
+  type: 'test'
+  ...
+# Subtest: 停留原页时 ready 自动播放，切页后晚到的查询无效
+ok 110 - 停留原页时 ready 自动播放，切页后晚到的查询无效
+  ---
+  duration_ms: 8.8362
+  type: 'test'
+  ...
+# Subtest: 启动失败、取消、失效回调均保留首播资格
+ok 111 - 启动失败、取消、失效回调均保留首播资格
+  ---
+  duration_ms: 4.6429
+  type: 'test'
+  ...
+# Subtest: 同页多句只自动播放尚未开始的片段
+ok 112 - 同页多句只自动播放尚未开始的片段
+  ---
+  duration_ms: 7.3628
+  type: 'test'
+  ...
+# Subtest: 配音合成期只停播放：stopPlayback 不中止整轮合成，片段照常落盘
+ok 113 - 配音合成期只停播放：stopPlayback 不中止整轮合成，片段照常落盘
+  ---
+  duration_ms: 112.4242
+  type: 'test'
+  ...
+# Subtest: 显式取消仍然中止整轮合成：stop 之后不再落盘任何片段
+ok 114 - 显式取消仍然中止整轮合成：stop 之后不再落盘任何片段
+  ---
+  duration_ms: 28.1404
+  type: 'test'
+  ...
+# Subtest: 14 explicit user Fish IDs are unique 32-hex bindings; omitted roles stay unbound
+ok 115 - 14 explicit user Fish IDs are unique 32-hex bindings; omitted roles stay unbound
+  ---
+  duration_ms: 9.113
+  type: 'test'
+  ...
+# Subtest: Luoqianyou has the configured public voice preset
+ok 116 - Luoqianyou has the configured public voice preset
+  ---
+  duration_ms: 1.6474
+  type: 'test'
+  ...
+# Subtest: all default keys correspond to the registered game characters
+ok 117 - all default keys correspond to the registered game characters
+  ---
+  duration_ms: 1.9264
+  type: 'test'
+  ...
+# Subtest: each profile receives detached defaults, so edits do not alter another profile
+ok 118 - each profile receives detached defaults, so edits do not alter another profile
+  ---
+  duration_ms: 1.3433
+  type: 'test'
+  ...
+# 11 s3-pro-free [轻声、稍慢] 第一句公开对白。 429
+# 14 s3-pro-free [平静] 第二句公开对白。 200
+# 22 s3-pro-free [轻声、稍慢] 第一句公开对白。 200
+# Subtest: Free route=false scene=true first=429
+ok 119 - Free route=false scene=true first=429
+  ---
+  duration_ms: 84.2206
+  type: 'test'
+  ...
+# 3 s3-pro-free [轻声、稍慢] 第一句公开对白。 500
+# Subtest: Free route=false scene=false first=500
+ok 120 - Free route=false scene=false first=500
+  ---
+  duration_ms: 15.1705
+  type: 'test'
+  ...
+# 1 s3-pro-free [轻声、稍慢] 第一句公开对白。 200
+# 3 s3-pro-free [平静] 第二句公开对白。 200
+# Subtest: Free route=true scene=false first=200
+ok 121 - Free route=true scene=false first=200
+  ---
+  duration_ms: 11.2928
+  type: 'test'
+  ...
+# 4 drama-3 [轻声、稍慢] 第一句公开对白。 200
+# 5 drama-3 [平静] 第二句公开对白。 200
+# all [
+#   {
+#     text: '公开',
+#     voice_id: 'fixture',
+#     model: 's3-pro-free',
+#     allow_api_fallback: false
+#   },
+#   {
+#     text: '公开',
+#     voice_id: 'fixture',
+#     model: 'drama-3',
+#     allow_api_fallback: false
+#   }
+# ]
+# other [
+#   { text: '公开', voice_id: 'fixture', allow_api_fallback: false },
+#   {
+#     text: '公开',
+#     voice_id: 'fixture',
+#     model: 'drama-3',
+#     allow_api_fallback: false
+#   }
+# ]
+# none [
+#   { text: '公开', voice_id: 'fixture', allow_api_fallback: false },
+#   { text: '公开', voice_id: 'fixture', allow_api_fallback: false }
+# ]
+# Subtest: Free route=true scene=true first=200
+ok 122 - Free route=true scene=true first=200
+  ---
+  duration_ms: 13.5276
+  type: 'test'
+  ...
+# Subtest: MCP all
+ok 123 - MCP all
+  ---
+  duration_ms: 14.6939
+  type: 'test'
+  ...
+# Subtest: MCP other
+ok 124 - MCP other
+  ---
+  duration_ms: 10.5693
+  type: 'test'
+  ...
+# Subtest: MCP none
+ok 125 - MCP none
+  ---
+  duration_ms: 3.8024
+  type: 'test'
+  ...
+# Subtest: 代理错误 400 reference_id not found：只隔离确属声线的问题
+ok 126 - 代理错误 400 reference_id not found：只隔离确属声线的问题
+  ---
+  duration_ms: 111.577
+  type: 'test'
+  ...
+# Subtest: 代理错误 404 Reference not found：只隔离确属声线的问题
+ok 127 - 代理错误 404 Reference not found：只隔离确属声线的问题
+  ---
+  duration_ms: 20.4597
+  type: 'test'
+  ...
+# Subtest: 代理错误 422 Reference not found：只隔离确属声线的问题
+ok 128 - 代理错误 422 Reference not found：只隔离确属声线的问题
+  ---
+  duration_ms: 22.7626
+  type: 'test'
+  ...
+# Subtest: 代理错误 400 model not found：只隔离确属声线的问题
+ok 129 - 代理错误 400 model not found：只隔离确属声线的问题
+  ---
+  duration_ms: 24.6404
+  type: 'test'
+  ...
+# Subtest: 代理错误 400 reference_id was valid; model not found：只隔离确属声线的问题
+ok 130 - 代理错误 400 reference_id was valid; model not found：只隔离确属声线的问题
+  ---
+  duration_ms: 19.0122
+  type: 'test'
+  ...
+# Subtest: 代理错误 401 Reference not found：只隔离确属声线的问题
+ok 131 - 代理错误 401 Reference not found：只隔离确属声线的问题
+  ---
+  duration_ms: 14.3992
+  type: 'test'
+  ...
+# Subtest: 代理错误 503 Reference not found：只隔离确属声线的问题
+ok 132 - 代理错误 503 Reference not found：只隔离确属声线的问题
+  ---
+  duration_ms: 13.1029
+  type: 'test'
+  ...
+1..132
+# tests 132
+# suites 0
+# pass 132
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1584.0151

@@ -1,0 +1,243 @@
+TAP version 13
+# Subtest: Android uses native transport and reads package_balance independently of API funds
+ok 1 - Android uses native transport and reads package_balance independently of API funds
+  ---
+  duration_ms: 43.8156
+  type: 'test'
+  ...
+# Subtest: native recovery uses exact history and anonymous CDN request, no paid call
+ok 2 - native recovery uses exact history and anonymous CDN request, no paid call
+  ---
+  duration_ms: 2.3197
+  type: 'test'
+  ...
+# Subtest: stopQueued during credit check releases the reservation; stopping after POST keeps audio
+ok 3 - stopQueued during credit check releases the reservation; stopping after POST keeps audio
+  ---
+  duration_ms: 13.8214
+  type: 'test'
+  ...
+# Subtest: identical concurrent lines only charge once; distinct lines share the credit reservation
+ok 4 - identical concurrent lines only charge once; distinct lines share the credit reservation
+  ---
+  duration_ms: 3.9451
+  type: 'test'
+  ...
+# Subtest: eight independent POSTs overlap, sharing one handshake, history and credit snapshot
+ok 5 - eight independent POSTs overlap, sharing one handshake, history and credit snapshot
+  ---
+  duration_ms: 26.262
+  type: 'test'
+  ...
+# Subtest: missing package balance does not substitute API dollars
+ok 6 - missing package balance does not substitute API dollars
+  ---
+  duration_ms: 3.0033
+  type: 'test'
+  ...
+# Subtest: no retries or secret leaks after an ambiguous charge
+ok 7 - no retries or secret leaks after an ambiguous charge
+  ---
+  duration_ms: 3.1411
+  type: 'test'
+  ...
+# Subtest: only rejected POSTs and preflight 429 expose a retryable status
+ok 8 - only rejected POSTs and preflight 429 expose a retryable status
+  ---
+  duration_ms: 1821.1819
+  type: 'test'
+  ...
+# Subtest: download failure retries only the CDN and preserves the returned link
+ok 9 - download failure retries only the CDN and preserves the returned link
+  ---
+  duration_ms: 9.9351
+  type: 'test'
+  ...
+# Subtest: reject unrelated audio origins
+ok 10 - reject unrelated audio origins
+  ---
+  duration_ms: 10.0467
+  type: 'test'
+  ...
+# Subtest: logout cancels queued synthesis before any requests
+ok 11 - logout cancels queued synthesis before any requests
+  ---
+  duration_ms: 3.1471
+  type: 'test'
+  ...
+# Subtest: provider reuses audio validation and never falls through to API even with saved key
+ok 12 - provider reuses audio validation and never falls through to API even with saved key
+  ---
+  duration_ms: 13.5846
+  type: 'test'
+  ...
+# Subtest: poll delayed job without resubmitting speech
+ok 13 - poll delayed job without resubmitting speech
+  ---
+  duration_ms: 1822.8558
+  type: 'test'
+  ...
+# Subtest: S3 Pro、S3 Pro Free 与 Drama 3 分别发送精确模型头，非法模型在联网前拒绝
+ok 14 - S3 Pro、S3 Pro Free 与 Drama 3 分别发送精确模型头，非法模型在联网前拒绝
+  ---
+  duration_ms: 49.5867
+  type: 'test'
+  ...
+# Subtest: 旧配置继续按 Drama 3 解释，新配置默认 S3 Pro，切换模型不改凭据和绑定
+ok 15 - 旧配置继续按 Drama 3 解释，新配置默认 S3 Pro，切换模型不改凭据和绑定
+  ---
+  duration_ms: 13.0723
+  type: 'test'
+  ...
+# Subtest: 费用按实际 UTF-8 请求字节计算，模型价格和 D3 活动价保持既定合同
+ok 16 - 费用按实际 UTF-8 请求字节计算，模型价格和 D3 活动价保持既定合同
+  ---
+  duration_ms: 1.3245
+  type: 'test'
+  ...
+# Subtest: MCP 整轮并发 默认 4 路，保留配置并复用缓存
+ok 17 - MCP 整轮并发 默认 4 路，保留配置并复用缓存
+  ---
+  duration_ms: 231.9531
+  type: 'test'
+  ...
+# Subtest: MCP 整轮并发 1 路，保留配置并复用缓存
+ok 18 - MCP 整轮并发 1 路，保留配置并复用缓存
+  ---
+  duration_ms: 329.169
+  type: 'test'
+  ...
+# Subtest: MCP 整轮并发 8 路，保留配置并复用缓存
+ok 19 - MCP 整轮并发 8 路，保留配置并复用缓存
+  ---
+  duration_ms: 137.9258
+  type: 'test'
+  ...
+# Subtest: MCP 并发 429 取最长冷却，后续串行且每个被拒片段只重排一次
+ok 20 - MCP 并发 429 取最长冷却，后续串行且每个被拒片段只重排一次
+  ---
+  duration_ms: 276.7125
+  type: 'test'
+  ...
+# Subtest: MCP 重复限流或结果不明时保留部分缓存，不重发已提交片段
+ok 21 - MCP 重复限流或结果不明时保留部分缓存，不重发已提交片段
+  ---
+  duration_ms: 118.5049
+  type: 'test'
+  ...
+# Subtest: MCP 冷却期间取消立即退出，不再调度合成
+ok 22 - MCP 冷却期间取消立即退出，不再调度合成
+  ---
+  duration_ms: 90.3902
+  type: 'test'
+  ...
+# Subtest: 整轮配音并发合成：在飞不超过网页上限，片段全部落盘且进度单调
+ok 23 - 整轮配音并发合成：在飞不超过网页上限，片段全部落盘且进度单调
+  ---
+  duration_ms: 119.2044
+  type: 'test'
+  ...
+# Subtest: 429 限流：被拒片段排到队尾重试一次，整轮仍全部落盘
+ok 24 - 429 限流：被拒片段排到队尾重试一次，整轮仍全部落盘
+  ---
+  duration_ms: 70.8214
+  type: 'test'
+  ...
+# Subtest: 试听等非整轮调用保持串行，不改变原有付费节奏
+ok 25 - 试听等非整轮调用保持串行，不改变原有付费节奏
+  ---
+  duration_ms: 157.8483
+  type: 'test'
+  ...
+# Subtest: 全局失败后不再发起新的合成请求
+ok 26 - 全局失败后不再发起新的合成请求
+  ---
+  duration_ms: 96.5789
+  type: 'test'
+  ...
+# 18 s3-pro-free [轻声、稍慢] 第一句公开对白。 429
+# 30 s3-pro-free [平静] 第二句公开对白。 200
+# 44 s3-pro-free [轻声、稍慢] 第一句公开对白。 200
+# Subtest: Free route=false scene=true first=429
+ok 27 - Free route=false scene=true first=429
+  ---
+  duration_ms: 109.9889
+  type: 'test'
+  ...
+# 3 s3-pro-free [轻声、稍慢] 第一句公开对白。 500
+# Subtest: Free route=false scene=false first=500
+ok 28 - Free route=false scene=false first=500
+  ---
+  duration_ms: 18.6577
+  type: 'test'
+  ...
+# 1 s3-pro-free [轻声、稍慢] 第一句公开对白。 200
+# 4 s3-pro-free [平静] 第二句公开对白。 200
+# Subtest: Free route=true scene=false first=200
+ok 29 - Free route=true scene=false first=200
+  ---
+  duration_ms: 20.3996
+  type: 'test'
+  ...
+# 4 drama-3 [轻声、稍慢] 第一句公开对白。 200
+# 6 drama-3 [平静] 第二句公开对白。 200
+# all [
+#   {
+#     text: '公开',
+#     voice_id: 'fixture',
+#     model: 's3-pro-free',
+#     allow_api_fallback: false
+#   },
+#   {
+#     text: '公开',
+#     voice_id: 'fixture',
+#     model: 'drama-3',
+#     allow_api_fallback: false
+#   }
+# ]
+# other [
+#   { text: '公开', voice_id: 'fixture', allow_api_fallback: false },
+#   {
+#     text: '公开',
+#     voice_id: 'fixture',
+#     model: 'drama-3',
+#     allow_api_fallback: false
+#   }
+# ]
+# none [
+#   { text: '公开', voice_id: 'fixture', allow_api_fallback: false },
+#   { text: '公开', voice_id: 'fixture', allow_api_fallback: false }
+# ]
+# Subtest: Free route=true scene=true first=200
+ok 30 - Free route=true scene=true first=200
+  ---
+  duration_ms: 17.5556
+  type: 'test'
+  ...
+# Subtest: MCP all
+ok 31 - MCP all
+  ---
+  duration_ms: 23.0854
+  type: 'test'
+  ...
+# Subtest: MCP other
+ok 32 - MCP other
+  ---
+  duration_ms: 21.0862
+  type: 'test'
+  ...
+# Subtest: MCP none
+ok 33 - MCP none
+  ---
+  duration_ms: 11.7673
+  type: 'test'
+  ...
+1..33
+# tests 33
+# suites 0
+# pass 33
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3967.8815

@@ -1,0 +1,50 @@
+10 8 7205224 0 0 264 3605
+20 16 7420672 0 0 264 3623
+30 24 7538464 0 0 264 3623
+40 32 7578484 0 0 264 3629
+50 40 7686468 0 0 264 3635
+60 48 7783368 0 0 264 3647
+70 56 7870656 0 0 264 3653
+80 64 7960396 0 0 264 3659
+90 72 8058144 0 0 264 3665
+100 80 8153980 0 0 264 3677
+{
+  send: 1,
+  queued: 1,
+  'submitted/unlocked': 1,
+  preview: 6,
+  running: 5,
+  request: 4,
+  at: 17,
+  response: 4,
+  validated: 4,
+  cached: 4,
+  onClipReady: 4,
+  complete: 1,
+  attempt: 14,
+  playing: 14,
+  resolved: 14,
+  timeupdate: 40,
+  pause: 13,
+  ended: 13,
+  emptied: 14
+}
+┌─────────┬───────┬───────────┬───────────┬──────┬───────────┐
+│ (index) │ ms    │ type      │ clip      │ page │ time      │
+├─────────┼───────┼───────────┼───────────┼──────┼───────────┤
+│ 0       │ 9876  │ 'at'      │ undefined │ 2    │ undefined │
+│ 1       │ 9939  │ 'at'      │ undefined │ 1    │ undefined │
+│ 2       │ 9994  │ 'at'      │ undefined │ 2    │ undefined │
+│ 3       │ 10028 │ 'at'      │ undefined │ 1    │ undefined │
+│ 4       │ 10065 │ 'at'      │ undefined │ 2    │ undefined │
+│ 5       │ 10157 │ 'at'      │ undefined │ 1    │ undefined │
+│ 6       │ 10238 │ 'at'      │ undefined │ 2    │ undefined │
+│ 7       │ 10266 │ 'at'      │ undefined │ 1    │ undefined │
+│ 8       │ 10311 │ 'at'      │ undefined │ 2    │ undefined │
+│ 9       │ 10385 │ 'at'      │ undefined │ 2    │ undefined │
+│ 10      │ 10426 │ 'at'      │ undefined │ 1    │ undefined │
+│ 11      │ 10483 │ 'playing' │ 2         │ 1    │ 0         │
+│ 12      │ 10942 │ 'pause'   │ 2         │ 1    │ 0.4       │
+│ 13      │ 10942 │ 'ended'   │ 2         │ 1    │ 0.4       │
+│ 14      │ 10943 │ 'emptied' │ 2         │ 1    │ undefined │
+└─────────┴───────┴───────────┴───────────┴──────┴───────────┘

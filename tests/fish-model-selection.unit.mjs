@@ -34,7 +34,7 @@ function audioResponse() {
     return new Response(MP3, { headers: { 'Content-Type': 'audio/mpeg' } });
 }
 
-test('S3 Pro 与 Drama 3 分别发送精确模型头，Free 在联网前拒绝', async () => {
+test('S3 Pro、S3 Pro Free 与 Drama 3 分别发送精确模型头，非法模型在联网前拒绝', async () => {
     const provider = loadProvider();
     const request = {
         text: '公开模型选择测试。',
@@ -42,7 +42,7 @@ test('S3 Pro 与 Drama 3 分别发送精确模型头，Free 在联网前拒绝',
         voice: { kind: 'fish-drama3', referenceId: 'public-model-selection-voice' },
     };
 
-    assert.deepEqual(Array.from(provider.models), ['s3-pro', 'drama-3']);
+    assert.deepEqual(Array.from(provider.models), ['s3-pro', 's3-pro-free', 'drama-3']);
     for (const model of provider.models) {
         let sent;
         const result = await provider.synthesize(
@@ -60,11 +60,11 @@ test('S3 Pro 与 Drama 3 分别发送精确模型头，Free 在联网前拒绝',
         assert.equal(result.model, model);
     }
 
-    // Free 不在可选合同内，必须在产生任何网络请求之前明确失败。
+    // 非法模型不在可选合同内，必须在产生任何网络请求之前明确失败。
     let requests = 0;
     await assert.rejects(
         provider.synthesize(
-            { kind: 'fish-drama3', apiKey: PUBLIC_KEY, model: 's3-pro-free' },
+            { kind: 'fish-drama3', apiKey: PUBLIC_KEY, model: 'free' },
             request,
             {
                 fetch: async () => {
@@ -121,7 +121,7 @@ test('旧配置继续按 Drama 3 解释，新配置默认 S3 Pro，切换模型�
     // 即使尚未填写 API Key，保存非法模型也须立刻拒绝。
     await assert.rejects(
         fresh.get('speechConfig').save({ provider: { kind: 'fish-drama3', model: 'free' } }),
-        /仅支持S3 Pro或Drama 3/,
+        /仅支持S3 Pro、S3 Pro Free或Drama 3/,
     );
     assert.equal(fresh.writes.length, 0);
 });
@@ -138,6 +138,13 @@ test('费用按实际 UTF-8 请求字节计算，模型价格和 D3 活动价保
     assert.equal(s21.standardUsdPerMillionBytes, 15);
     assert.equal(s21.promotional, false);
     assert.equal(s21.estimatedUsd, expectedBytes * 15 / 1_000_000);
+
+    const s3Free = provider.estimate(text, direction, '2026-11-25T00:00:00.000Z', 's3-pro-free');
+    assert.equal(s3Free.billableBytes, expectedBytes);
+    assert.equal(s3Free.usdPerMillionBytes, 0);
+    assert.equal(s3Free.standardUsdPerMillionBytes, 0);
+    assert.equal(s3Free.promotional, false);
+    assert.equal(s3Free.estimatedUsd, 0);
 
     const d3Promotion = provider.estimate(text, direction, '2026-11-25T00:00:00.000Z', 'drama-3');
     assert.equal(d3Promotion.billableBytes, expectedBytes);

@@ -13,6 +13,17 @@ var fishAuth = (function () {
     function connected() {
         return !!(session.refresh || (session.access && session.until > Date.now()));
     }
+    function billingAccepted() { return connected() && session.billingAccepted === true; }
+    // Bind the click to this login, not to whichever account is active after the settings write.
+    function billingConfirmation() {
+        if (!connected()) return null;
+        const version = epoch;
+        return async function () {
+            if (refreshing) await refreshing;
+            if (epoch !== version || pending || session.pending || !connected()) throw Error('Fish 授权已变更，请重新确认扣费');
+            if (!billingAccepted()) await persist({ ...session, billingAccepted:true }, version);
+        };
+    }
     function changed() { window.dispatchEvent(new Event('fish-auth-change')); }
     function persist(next, version) {
         const op = writes.then(async function () {
@@ -57,6 +68,7 @@ var fishAuth = (function () {
             throw Error('Fish 未返回有效授权');
         }
         await persist({ client, redirect: fields.redirect_uri || session.redirect, access: result.access_token,
+            billingAccepted: fields.grant_type === 'refresh_token' && session.billingAccepted === true,
             refresh: result.refresh_token || fields.refresh_token,
             until: Date.now() + (Number(result.expires_in) || 3600) * 1000 }, version);
         if (pending && fields.code) pending.authorized = true;
@@ -180,5 +192,5 @@ var fishAuth = (function () {
             }).finally(() => { refreshing = null; });
         return refreshing;
     }
-    return Object.freeze({ connected, login, logout, token, ready });
+    return Object.freeze({ connected, login, logout, token, ready, billingAccepted, billingConfirmation });
 })();

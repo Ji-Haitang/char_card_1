@@ -1,0 +1,26 @@
+off {
+  calls: 8,
+  finished: 8,
+  phases: [
+    'queued',   'running',
+    'running',  'running',
+    'running',  'running',
+    'running',  'running',
+    'running',  'running',
+    'complete'
+  ],
+  cache: [ 8 ]
+}
+diagnostic off {
+  calls: 8,
+  finished: 8,
+  phases: [
+    'queued',   'running',
+    'running',  'running',
+    'running',  'running',
+    'running',  'running',
+    'running',  'running',
+    'complete'
+  ],
+  cache: [ 8 ]
+} []

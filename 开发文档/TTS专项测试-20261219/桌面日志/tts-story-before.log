@@ -1,0 +1,33 @@
+{"mode":"battle","events":{"mode":"battle","voices":[[552,"[自然] 「旧句。」","s3-pro-free"]],"llm":1,"judges":0,"saves":[[454,0]],"phases":[[456,"queued",0],[537,"running",0],[933,"running",1],[937,"complete",1]],"music":[[553,"bgm/平淡/天山派/青山新歌謠 (活俠傳遊戲配樂).mp3"],[697,"bgm/战斗/吾往矣 (活俠傳遊戲配樂).mp3"]],"plays":[[974,"m3:s3-pro-free:sr_1f79eefa268b47f0bc05ed4436496b6c"]],"pending":[{"at":595,"busy":false,"assistant":1,"content":"「旧句。」|山门|12:00|萧白瑚:平静|none","id":"m3:s3-pro-free:sr_1f79eefa268b47f0bc05ed4436496b6c","reason":"stop","cache":[],"delta":0,"quests":0,"phase":"running","sent":1,"saves":1}],"baseMoney":500,"audio":[{"at":974,"type":"playing","battle":true,"time":0,"path":"bgm/战斗/吾往矣 (活俠傳遊戲配樂).mp3","turn":"m3:s3-pro-free:sr_1f79eefa268b47f0bc05ed4436496b6c"}],"original":"bgm/平淡/天山派/青山新歌謠 (活俠傳遊戲配樂).mp3"},"final":{"at":2019,"busy":false,"assistant":1,"content":"「旧句。」|山门|12:00|萧白瑚:平静|none","id":"m3:s3-pro-free:sr_1f79eefa268b47f0bc05ed4436496b6c","reason":"stop","cache":[["m3:s3-pro-free:sr_1f79eefa268b47f0bc05ed4436496b6c",1]],"delta":0,"quests":0,"phase":"complete","sent":1,"saves":1},"errors":[]}
+FAIL battle Expected values to be strictly deep-equal:
++ actual - expected
+
++ [
++   {
++     at: 974,
++     battle: true,
++     path: 'bgm/战斗/吾往矣 (活俠傳遊戲配樂).mp3',
++     time: 0,
++     turn: 'm3:s3-pro-free:sr_1f79eefa268b47f0bc05ed4436496b6c',
++     type: 'playing'
++   }
++ ]
+- []
+     at file:///E:/JJBurst/git/tests/tts-story.browser.mjs:117:12
+FAIL quest stage     at evaluate (evaluate at file:///E:/JJBurst/git/tests/tts-story.browser.mjs:9:11, <anonymous>:28:64)
+{"mode":"battle","events":{"mode":"battle","voices":[[588,"[自然] 「旧句。」","s3-pro-free"]],"llm":1,"judges":0,"saves":[[513,0]],"phases":[[514,"queued",0],[573,"running",0],[787,"running",1],[791,"complete",1]],"music":[[588,"bgm/平淡/天山派/青山新歌謠 (活俠傳遊戲配樂).mp3"],[663,"bgm/战斗/吾往矣 (活俠傳遊戲配樂).mp3"]],"plays":[[814,"m3:s3-pro-free:sr_6dcaf9b5cb6e42b6a9e4e37d4725c6ca"]],"pending":[{"at":613,"busy":false,"assistant":1,"content":"「旧句。」|山门|12:00|萧白瑚:平静|none","id":"m3:s3-pro-free:sr_6dcaf9b5cb6e42b6a9e4e37d4725c6ca","reason":"stop","cache":[],"delta":0,"quests":0,"phase":"running","sent":1,"saves":1}],"baseMoney":500,"audio":[{"at":814,"type":"playing","battle":true,"time":0,"path":"bgm/战斗/吾往矣 (活俠傳遊戲配樂).mp3","turn":"m3:s3-pro-free:sr_6dcaf9b5cb6e42b6a9e4e37d4725c6ca"}],"original":"bgm/平淡/天山派/青山新歌謠 (活俠傳遊戲配樂).mp3"},"final":{"at":1881,"busy":false,"assistant":1,"content":"「旧句。」|山门|12:00|萧白瑚:平静|none","id":"m3:s3-pro-free:sr_6dcaf9b5cb6e42b6a9e4e37d4725c6ca","reason":"stop","cache":[["m3:s3-pro-free:sr_6dcaf9b5cb6e42b6a9e4e37d4725c6ca",1]],"delta":0,"quests":0,"phase":"complete","sent":1,"saves":1},"errors":[]}
+FAIL battle Expected values to be strictly deep-equal:
++ actual - expected
+
++ [
++   {
++     at: 814,
++     battle: true,
++     path: 'bgm/战斗/吾往矣 (活俠傳遊戲配樂).mp3',
++     time: 0,
++     turn: 'm3:s3-pro-free:sr_6dcaf9b5cb6e42b6a9e4e37d4725c6ca',
++     type: 'playing'
++   }
++ ]
+- []
+     at file:///E:/JJBurst/git/tests/tts-story.browser.mjs:117:12

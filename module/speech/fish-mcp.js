@@ -22,7 +22,7 @@ var fishMcp = (function () {
         uncertain.clear();
         budget = { held:0, revision:0 };
     }
-    function run(signal, fn) {
+    function run(signal, fn, paid = false) {
         const generation = epoch;
         return Promise.resolve().then(async () => {
             if (generation !== epoch || signal?.aborted) fail('已取消', 'aborted');
@@ -35,6 +35,8 @@ var fishMcp = (function () {
             try {
                 ctx.token = await fishAuth.token();
                 if (!ctx.token) fail('请先登录 Fish');
+                if (paid && fishAuth.billingAccepted && !fishAuth.billingAccepted())
+                    fail('请在配音设置中重新确认本次登录的网页积分扣费并保存。');
                 if (ctx.signal.aborted) fail('已取消', 'aborted');
                 ctx.initializing = session ||= initialize(ctx);
                 ctx.session = await ctx.initializing;
@@ -300,7 +302,7 @@ var fishMcp = (function () {
                 result = await call(ctx, 'get_speech', {task_id:task});
             }
             fail('Fish 合成超时');
-        }).finally(() => {
+        }, true).finally(() => {
             if (pending.get(key) === job) pending.delete(key);
         });
         if (!line.signal?.aborted) pending.set(key, job);

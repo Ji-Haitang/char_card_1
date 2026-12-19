@@ -1,0 +1,165 @@
+TAP version 13
+# Subtest: Android uses native transport and reads package_balance independently of API funds
+ok 1 - Android uses native transport and reads package_balance independently of API funds
+  ---
+  duration_ms: 19.6888
+  type: 'test'
+  ...
+# Subtest: native recovery uses exact history and anonymous CDN request, no paid call
+ok 2 - native recovery uses exact history and anonymous CDN request, no paid call
+  ---
+  duration_ms: 1.9087
+  type: 'test'
+  ...
+# Subtest: stopQueued during credit check releases the reservation; stopping after POST keeps audio
+ok 3 - stopQueued during credit check releases the reservation; stopping after POST keeps audio
+  ---
+  duration_ms: 2.9191
+  type: 'test'
+  ...
+# Subtest: identical concurrent lines only charge once; distinct lines share the credit reservation
+ok 4 - identical concurrent lines only charge once; distinct lines share the credit reservation
+  ---
+  duration_ms: 1.6398
+  type: 'test'
+  ...
+# Subtest: eight independent POSTs overlap, sharing one handshake, history and credit snapshot
+ok 5 - eight independent POSTs overlap, sharing one handshake, history and credit snapshot
+  ---
+  duration_ms: 8.9889
+  type: 'test'
+  ...
+# Subtest: missing package balance does not substitute API dollars
+ok 6 - missing package balance does not substitute API dollars
+  ---
+  duration_ms: 1.5159
+  type: 'test'
+  ...
+# Subtest: no retries or secret leaks after an ambiguous charge
+ok 7 - no retries or secret leaks after an ambiguous charge
+  ---
+  duration_ms: 1.4277
+  type: 'test'
+  ...
+# Subtest: only rejected POSTs and preflight 429 expose a retryable status
+ok 8 - only rejected POSTs and preflight 429 expose a retryable status
+  ---
+  duration_ms: 1812.981
+  type: 'test'
+  ...
+# Subtest: download failure retries only the CDN and preserves the returned link
+ok 9 - download failure retries only the CDN and preserves the returned link
+  ---
+  duration_ms: 5.0644
+  type: 'test'
+  ...
+# Subtest: reject unrelated audio origins
+ok 10 - reject unrelated audio origins
+  ---
+  duration_ms: 3.0242
+  type: 'test'
+  ...
+# Subtest: logout cancels queued synthesis before any requests
+ok 11 - logout cancels queued synthesis before any requests
+  ---
+  duration_ms: 2.0564
+  type: 'test'
+  ...
+# Subtest: provider reuses audio validation and never falls through to API even with saved key
+ok 12 - provider reuses audio validation and never falls through to API even with saved key
+  ---
+  duration_ms: 6.4798
+  type: 'test'
+  ...
+# Subtest: poll delayed job without resubmitting speech
+ok 13 - poll delayed job without resubmitting speech
+  ---
+  duration_ms: 1815.078
+  type: 'test'
+  ...
+# 4 s3-pro-free [轻声、稍慢] 第一句公开对白。 429
+# 5 s3-pro-free [平静] 第二句公开对白。 200
+# 9 s3-pro-free [轻声、稍慢] 第一句公开对白。 200
+# Subtest: Free route=false scene=true first=429
+ok 14 - Free route=false scene=true first=429
+  ---
+  duration_ms: 33.0975
+  type: 'test'
+  ...
+# 1 s3-pro-free [轻声、稍慢] 第一句公开对白。 500
+# Subtest: Free route=false scene=false first=500
+ok 15 - Free route=false scene=false first=500
+  ---
+  duration_ms: 4.7699
+  type: 'test'
+  ...
+# 2 s3-pro-free [轻声、稍慢] 第一句公开对白。 200
+# 3 s3-pro-free [平静] 第二句公开对白。 200
+# Subtest: Free route=true scene=false first=200
+ok 16 - Free route=true scene=false first=200
+  ---
+  duration_ms: 5.2257
+  type: 'test'
+  ...
+# 1 drama-3 [轻声、稍慢] 第一句公开对白。 200
+# 2 drama-3 [平静] 第二句公开对白。 200
+# all [
+#   {
+#     text: '公开',
+#     voice_id: 'fixture',
+#     model: 's3-pro-free',
+#     allow_api_fallback: false
+#   },
+#   {
+#     text: '公开',
+#     voice_id: 'fixture',
+#     model: 'drama-3',
+#     allow_api_fallback: false
+#   }
+# ]
+# other [
+#   { text: '公开', voice_id: 'fixture', allow_api_fallback: false },
+#   {
+#     text: '公开',
+#     voice_id: 'fixture',
+#     model: 'drama-3',
+#     allow_api_fallback: false
+#   }
+# ]
+# none [
+#   { text: '公开', voice_id: 'fixture', allow_api_fallback: false },
+#   { text: '公开', voice_id: 'fixture', allow_api_fallback: false }
+# ]
+# Subtest: Free route=true scene=true first=200
+ok 17 - Free route=true scene=true first=200
+  ---
+  duration_ms: 4.7494
+  type: 'test'
+  ...
+# Subtest: MCP all
+ok 18 - MCP all
+  ---
+  duration_ms: 5.5907
+  type: 'test'
+  ...
+# Subtest: MCP other
+ok 19 - MCP other
+  ---
+  duration_ms: 2.4976
+  type: 'test'
+  ...
+# Subtest: MCP none
+ok 20 - MCP none
+  ---
+  duration_ms: 2.2234
+  type: 'test'
+  ...
+1..20
+# tests 20
+# suites 0
+# pass 20
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3765.4857

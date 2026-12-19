@@ -1,0 +1,12 @@
+A authorized {"posts":[{"account":"A","fallback":false,"credits":false}],"balance":1,"refresh":0,"downloads":1,"sessions":1}
+B without consent {
+  checked: false,
+  balance: 1000,
+  say: '请在配音设置中重新确认本次登录的网页积分扣费并保存。',
+  calls: 1
+}
+switch {"posts":[{"account":"A","fallback":false,"credits":false}],"balance":2,"refresh":0,"downloads":1,"sessions":2}
+B authorized {"posts":[{"account":"B","fallback":false,"credits":false}],"balance":1,"refresh":0,"downloads":1,"sessions":1}
+refresh, balance, unknown, expired {"posts":[{"account":"B","fallback":false,"credits":false},{"account":"B","fallback":false,"credits":false}],"balance":3,"refresh":2,"downloads":1,"sessions":1}
+direct relogin {"posts":[{"account":"B","fallback":false,"credits":false},{"account":"B","fallback":false,"credits":false},{"account":"A","fallback":false,"credits":false}],"balance":4,"refresh":2,"downloads":2,"sessions":2}
+stale confirmation rejected

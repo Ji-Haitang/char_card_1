@@ -31,6 +31,8 @@ const stageStoryMedia = (() => {
         }
         let progressive=null, pageUnits=[];
         function sync() {
+            // 隐藏时不消费页面身份或预览交接，回前台再按当前页读取已落盘录音。
+            if (document.hidden) return;
             const v=read();
             const candidate=typeof speechRound!=='undefined' && speechRound.preview?.(v.source);
             const live=candidate?.published ? (candidate.id===v.record?.roundSpeech?.draftId && candidate) : !v.history && candidate;
@@ -47,7 +49,7 @@ const stageStoryMedia = (() => {
             const handoff=progressive && !live;
             const newPreview=live && progressive!==live;
             progressive=live || null;
-            if (!v.page || !v.enabled || document.hidden) return;
+            if (!v.page || !v.enabled) return;
             if (live) {
                 if (changed || newPreview) {
                     const blocks=speechPlan.documentFor(v.source).blocks;
@@ -94,6 +96,8 @@ const stageStoryMedia = (() => {
         }
         function play(clips=available,automatic=false) {
             if (active) {stop();return;}
+            // 战斗遮罩不改变 document.hidden。保留已就绪按钮和首播资格，不让迟到的剧情对白抢播。
+            if (automatic && document.getElementById('battle-modal')?.style?.display === 'block') return;
             if (!clips.length || button.hidden || !read().enabled || document.hidden) return;
             const n=++epoch,ctx=mediaContext.capture();
             const valid=()=>epoch===n && !signal.aborted && !document.hidden && mediaContext.isCurrent(ctx);

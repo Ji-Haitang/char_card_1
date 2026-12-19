@@ -1,0 +1,26 @@
+free {
+  calls: 8,
+  finished: 8,
+  phases: [
+    'queued',   'running',
+    'running',  'running',
+    'running',  'running',
+    'running',  'running',
+    'running',  'running',
+    'complete'
+  ],
+  cache: [ 8 ]
+}
+diagnostic free {
+  calls: 8,
+  finished: 8,
+  phases: [
+    'queued',   'running',
+    'running',  'running',
+    'running',  'running',
+    'running',  'running',
+    'running',  'running',
+    'complete'
+  ],
+  cache: [ 8 ]
+} []

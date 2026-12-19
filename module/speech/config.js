@@ -175,11 +175,13 @@ var speechConfig = (function () {
             next.provider.model !== undefined &&
             !speechDrama3.models.includes(next.provider.model)
         )
-            throw new Error('仅支持S3 Pro或Drama 3配音模型');
+            throw new Error('仅支持S3 Pro、S3 Pro Free或Drama 3配音模型');
         if (next.enabled || next.provider.apiKey) speechDrama3.normalizeConfig(next.provider);
         verify();
         await speechStore.setSetting('config:' + id, next);
         verify();
+        if (patch.provider && typeof speechBackground !== 'undefined')
+            speechBackground.onProviderSaved?.(next.provider);
         return next;
     }
     async function putReference(blob, text, workspaceId) {

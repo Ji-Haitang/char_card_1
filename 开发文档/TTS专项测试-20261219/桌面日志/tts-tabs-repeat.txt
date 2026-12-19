@@ -1,0 +1,42 @@
+remote {
+  calls: 4,
+  finished: 4,
+  phases: [ 'queued', 'running', 'stopped' ],
+  cache: []
+}
+PASS remote
+free {
+  calls: 4,
+  finished: 4,
+  phases: [ 'queued', 'running', 'stopped' ],
+  cache: [ 4 ]
+}
+PASS free
+off {
+  calls: 4,
+  finished: 4,
+  phases: [ 'queued', 'running', 'stopped' ],
+  cache: [ 4 ]
+}
+PASS off
+remote {
+  calls: 4,
+  finished: 4,
+  phases: [ 'queued', 'running', 'stopped' ],
+  cache: []
+}
+PASS remote
+free {
+  calls: 4,
+  finished: 4,
+  phases: [ 'queued', 'running', 'stopped' ],
+  cache: [ 4 ]
+}
+PASS free
+off {
+  calls: 4,
+  finished: 4,
+  phases: [ 'queued', 'running', 'stopped' ],
+  cache: [ 4 ]
+}
+PASS off

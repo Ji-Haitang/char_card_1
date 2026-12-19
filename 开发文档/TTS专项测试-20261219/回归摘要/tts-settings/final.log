@@ -1,0 +1,22 @@
+6730 {"paste":false,"v":"abc","value":"8","badInput":false,"valid":true,"before":1,"submitted":1,"reopened":"8"}
+7308 {"paste":false,"v":"1e","value":"","badInput":true,"valid":false,"before":3,"submitted":0,"reopened":"8"}
+7921 {"paste":false,"v":"0","value":"0","badInput":false,"valid":false,"before":4,"submitted":0,"reopened":"8"}
+8476 {"paste":false,"v":"9","value":"9","badInput":false,"valid":false,"before":5,"submitted":0,"reopened":"8"}
+9032 {"paste":false,"v":"-1","value":"-1","badInput":false,"valid":false,"before":6,"submitted":0,"reopened":"8"}
+9659 {"paste":false,"v":"1.5","value":"1.5","badInput":false,"valid":false,"before":7,"submitted":0,"reopened":"8"}
+10166 {"paste":false,"v":"","value":"","badInput":false,"valid":true,"before":8,"submitted":1,"reopened":""}
+10825 {"paste":true,"v":"abc","value":"8","badInput":false,"valid":true,"before":10,"submitted":1,"reopened":"8"}
+11463 {"paste":true,"v":"1e","value":"","badInput":true,"valid":false,"before":12,"submitted":0,"reopened":"8"}
+12148 {"paste":true,"v":"0","value":"0","badInput":false,"valid":false,"before":13,"submitted":0,"reopened":"8"}
+12880 {"paste":true,"v":"9","value":"9","badInput":false,"valid":false,"before":14,"submitted":0,"reopened":"8"}
+14127 {"paste":true,"v":"-1","value":"-1","badInput":false,"valid":false,"before":15,"submitted":0,"reopened":"8"}
+15427 {"paste":true,"v":"1.5","value":"1.5","badInput":false,"valid":false,"before":16,"submitted":0,"reopened":"8"}
+15430 {"label":"S3 Pro Free（免费 · 公平使用限流）","price":"S3 Pro Free：$0/百万字节，受 Fish 公平使用限流。","route":false,"overflow":0}
+15541 {"label":"S3 Pro Free（免费 · 公平使用限流）","price":"S3 Pro Free：$0/百万字节，受 Fish 公平使用限流。亲密指导回合整轮改用付费 Drama 3：$10/百万字节。","route":true,"overflow":0}
+15792 {"label":"S3 Pro Free（按积分计费）","price":"所有模型均按积分计费：每 UTF-8 字节 1 积分，部分认证声线双倍。工具不支持所选模型时使用 Fish 默认模型。","route":true,"overflow":0}
+15967 {"connected":false,"saved":"api","status":"请先登录 Fish 网页积分账号。"}
+17131 {"label":"S3 Pro Free（按积分计费）","price":"所有模型均按积分计费：每 UTF-8 字节 1 积分，部分认证声线双倍。工具不支持所选模型时使用 Fish 默认模型。","route":true,"overflow":0}
+17222 {"acceptedAfterSwitch":false}
+17350 {"label":"Drama 3（戏剧表现力）","price":"台词及语气提示按 UTF-8 字节估算：$10/百万字节。活动至2026-12-01 08:00 UTC，之后标准价 $50。","route":true,"overflow":0} "2026-01-01T00:00:00.000Z"
+17393 "MCP 拒绝、同意保存、重开、API 往返清除确认通过"
+游戏与标题页共用语音设置；关闭时模型和独立Key可存，绑定重开保留，普通回合一次发布、零合成。

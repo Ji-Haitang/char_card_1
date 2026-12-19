@@ -1,0 +1,48 @@
+TAP version 13
+# Subtest: 第八句未就绪时翻走，晚到不抢播，回翻首播一次
+ok 1 - 第八句未就绪时翻走，晚到不抢播，回翻首播一次
+  ---
+  duration_ms: 6.6822
+  type: 'test'
+  ...
+# Subtest: 停留原页时 ready 自动播放，切页后晚到的查询无效
+ok 2 - 停留原页时 ready 自动播放，切页后晚到的查询无效
+  ---
+  duration_ms: 3.1613
+  type: 'test'
+  ...
+# Subtest: 启动失败、取消、失效回调均保留首播资格
+ok 3 - 启动失败、取消、失效回调均保留首播资格
+  ---
+  duration_ms: 2.1439
+  type: 'test'
+  ...
+# Subtest: 同页多句只自动播放尚未开始的片段
+ok 4 - 同页多句只自动播放尚未开始的片段
+  ---
+  duration_ms: 1.2629
+  type: 'test'
+  ...
+# Subtest: 配音合成期只停播放：stopPlayback 不中止整轮合成，片段照常落盘
+ok 5 - 配音合成期只停播放：stopPlayback 不中止整轮合成，片段照常落盘
+  ---
+  duration_ms: 43.2069
+  type: 'test'
+  ...
+# Subtest: 显式取消仍然中止整轮合成：stop 之后不再落盘任何片段
+ok 6 - 显式取消仍然中止整轮合成：stop 之后不再落盘任何片段
+  ---
+  duration_ms: 9.3426
+  type: 'test'
+  ...
+1..6
+# tests 6
+# suites 0
+# pass 6
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 179.3744
+乱序到达、当前句自动播放、回翻及竖屏后台生成期间点播通过。
+PASS BGM playing before first TTS reply, committed and unlocked without replay

@@ -36,6 +36,35 @@ var speechBackground = (function () {
             if (visible) notify(visible,visible===running ? 'running' : 'queued');
         }
     }
+    function blockedByFree(provider, model) {
+        return provider.model === 's3-pro-free' && model !== provider.model &&
+            model !== speechDrama3.modelForScene(provider, true);
+    }
+    // Web Locks 只保护同一轮的合成；设置与清缓存在同源标签间共享。
+    // 只通知收紧权限的操作，不广播凭据、正文或允许启动任务的指令。
+    const controlKey = 'speech-background-control-v1';
+    function signalTabs(action) {
+        try { localStorage.setItem(controlKey, JSON.stringify([mediaContext.workspaceId(), action, crypto.randomUUID()])); }
+        catch (_) {} // 禁用本地存储时保留本页控制。
+    }
+    if (typeof window !== 'undefined') window.addEventListener?.('storage', event => {
+        if (event.key !== controlKey || !event.newValue) return;
+        let data;
+        try { data = JSON.parse(event.newValue); } catch (_) { return; }
+        if (!Array.isArray(data) || data[0] !== mediaContext.workspaceId()) return;
+        if (data[1] === 'clear') { cancel(); speechService.stop(); }
+        else if (data[1] === 'off') stop();
+        else if (data[1] === 'free' || data[1] === 'free-scene')
+            stopDisallowed({model:'s3-pro-free', sceneD3:data[1] === 'free-scene'});
+    });
+    function onProviderSaved(provider) {
+        stopDisallowed(provider);
+        if (provider.model === 's3-pro-free') signalTabs(provider.sceneD3 === true ? 'free-scene' : 'free');
+    }
+    function stopDisallowed(provider) {
+        // 仅停止尚未派发的收费片段，已提交的请求仍可落盘。排队任务在 drain 中复核。
+        if (running && blockedByFree(provider, running.saved.audioModel)) stop(running.id);
+    }
     function cancel() {
         epoch++;
         stop();
@@ -88,6 +117,8 @@ var speechBackground = (function () {
                 if (record.content !== plan.source || record.roundSpeech.audioTurnId !== saved.audioTurnId ||
                     record.roundSpeech.planHash !== plan.planHash || record.roundSpeech.rawSource !== plan.rawSource)
                     throw Error('正文已变化，未继续配音。');
+                if (blockedByFree(settings.provider, saved.audioModel))
+                    throw Error(`当前选择 Free，未提交原模型 ${saved.audioModel} 的付费请求。请先切回原模型再补配。`);
                 // Use the original render model even when preferences have since changed.
                 settings.provider.model = saved.audioModel;
                 settings.provider.sceneD3 = false;
@@ -163,5 +194,5 @@ var speechBackground = (function () {
         }
         return success;
     }
-    return {publish, advance, stop, cancel, retry, policy, setPolicy};
+    return {publish, advance, stop, cancel, retry, policy, setPolicy, onProviderSaved, signalTabs};
 })();

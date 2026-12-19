@@ -207,6 +207,8 @@ var speechStore = (function () {
     }
     async function clearWorkspace(workspaceId) {
         var database = await db();
+        if (typeof speechBackground !== 'undefined' && workspaceId === mediaContext.workspaceId())
+            speechBackground.signalTabs?.('clear');
         return new Promise(function (resolve, reject) {
             var tx = database.transaction(['turns', 'clips'], 'readwrite'),
                 turns = tx.objectStore('turns'),

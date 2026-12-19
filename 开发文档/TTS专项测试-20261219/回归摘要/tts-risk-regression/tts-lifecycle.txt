@@ -1,0 +1,86 @@
+export {
+  check: [
+    { vectors: false, bytes: 7078, bound: 8 },
+    { vectors: true, bytes: 7078, bound: 8 }
+  ],
+  calls: 8,
+  finished: 8,
+  phases: [
+    'queued',   'running',
+    'running',  'running',
+    'running',  'running',
+    'running',  'running',
+    'running',  'running',
+    'complete'
+  ],
+  cache: [ 8 ]
+}
+PASS export
+legacy {
+  check: [
+    { vectors: false, bytes: 7078, bound: 0 },
+    { vectors: true, bytes: 3908, bound: 0 }
+  ],
+  calls: 8,
+  finished: 8,
+  phases: [
+    'queued',   'running',
+    'running',  'running',
+    'running',  'running',
+    'running',  'running',
+    'running',  'running',
+    'complete'
+  ],
+  cache: [ 8 ]
+}
+PASS legacy
+local {
+  calls: 4,
+  finished: 4,
+  phases: [ 'queued', 'running', 'stopped' ],
+  cache: []
+}
+PASS local
+lock {
+  phases: [
+    [ 'queued', '' ],
+    [ 'running', '' ],
+    [ 'failed', '另一页面正在准备此正文语音，请等待后重试' ]
+  ],
+  calls: 0
+}
+lock {
+  calls: 8,
+  finished: 8,
+  phases: [
+    'queued',   'running',
+    'running',  'running',
+    'running',  'running',
+    'running',  'running',
+    'running',  'running',
+    'complete'
+  ],
+  cache: [ 8 ]
+}
+PASS lock
+remote {
+  calls: 4,
+  finished: 4,
+  phases: [ 'queued', 'running', 'stopped' ],
+  cache: []
+}
+PASS remote
+free {
+  calls: 4,
+  finished: 4,
+  phases: [ 'queued', 'running', 'stopped' ],
+  cache: [ 4 ]
+}
+PASS free
+off {
+  calls: 4,
+  finished: 4,
+  phases: [ 'queued', 'running', 'stopped' ],
+  cache: [ 4 ]
+}
+PASS off

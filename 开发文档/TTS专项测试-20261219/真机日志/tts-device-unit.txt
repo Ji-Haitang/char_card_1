@@ -1,0 +1,52 @@
+TAP version 13
+# Subtest: 隐藏期间整轮完成，返回同页恢复按钮与未听首播；二次恢复不重播
+ok 1 - 隐藏期间整轮完成，返回同页恢复按钮与未听首播；二次恢复不重播
+  ---
+  duration_ms: 5.3162
+  type: 'test'
+  ...
+# Subtest: 第八句未就绪时翻走，晚到不抢播，回翻首播一次
+ok 2 - 第八句未就绪时翻走，晚到不抢播，回翻首播一次
+  ---
+  duration_ms: 2.0729
+  type: 'test'
+  ...
+# Subtest: 停留原页时 ready 自动播放，切页后晚到的查询无效
+ok 3 - 停留原页时 ready 自动播放，切页后晚到的查询无效
+  ---
+  duration_ms: 1.0695
+  type: 'test'
+  ...
+# Subtest: 启动失败、取消、失效回调均保留首播资格
+ok 4 - 启动失败、取消、失效回调均保留首播资格
+  ---
+  duration_ms: 1.4384
+  type: 'test'
+  ...
+# Subtest: 同页多句只自动播放尚未开始的片段
+ok 5 - 同页多句只自动播放尚未开始的片段
+  ---
+  duration_ms: 1.1782
+  type: 'test'
+  ...
+# Subtest: 配音合成期只停播放：stopPlayback 不中止整轮合成，片段照常落盘
+ok 6 - 配音合成期只停播放：stopPlayback 不中止整轮合成，片段照常落盘
+  ---
+  duration_ms: 45.959
+  type: 'test'
+  ...
+# Subtest: 显式取消仍然中止整轮合成：stop 之后不再落盘任何片段
+ok 7 - 显式取消仍然中止整轮合成：stop 之后不再落盘任何片段
+  ---
+  duration_ms: 8.4732
+  type: 'test'
+  ...
+1..7
+# tests 7
+# suites 0
+# pass 7
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 157.6154

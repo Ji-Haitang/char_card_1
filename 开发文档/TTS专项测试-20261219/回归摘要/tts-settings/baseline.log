@@ -1,0 +1,17 @@
+2776 {"paste":false,"v":"abc","value":"","badInput":false,"valid":true,"before":1,"submitted":1,"reopened":""}
+3328 {"paste":false,"v":"1e","value":"","badInput":true,"valid":false,"before":3,"submitted":0,"reopened":"8"}
+3849 {"paste":false,"v":"0","value":"0","badInput":false,"valid":false,"before":4,"submitted":0,"reopened":"8"}
+4379 {"paste":false,"v":"9","value":"9","badInput":false,"valid":false,"before":5,"submitted":0,"reopened":"8"}
+4901 {"paste":false,"v":"-1","value":"-1","badInput":false,"valid":false,"before":6,"submitted":0,"reopened":"8"}
+5418 {"paste":false,"v":"1.5","value":"1.5","badInput":false,"valid":false,"before":7,"submitted":0,"reopened":"8"}
+5931 {"paste":false,"v":"","value":"","badInput":false,"valid":true,"before":8,"submitted":1,"reopened":""}
+6482 {"paste":true,"v":"abc","value":"","badInput":false,"valid":true,"before":10,"submitted":1,"reopened":""}
+7036 {"paste":true,"v":"1e","value":"","badInput":true,"valid":false,"before":12,"submitted":0,"reopened":"8"}
+7570 {"paste":true,"v":"0","value":"0","badInput":false,"valid":false,"before":13,"submitted":0,"reopened":"8"}
+8087 {"paste":true,"v":"9","value":"9","badInput":false,"valid":false,"before":14,"submitted":0,"reopened":"8"}
+8667 {"paste":true,"v":"-1","value":"-1","badInput":false,"valid":false,"before":15,"submitted":0,"reopened":"8"}
+9196 {"paste":true,"v":"1.5","value":"1.5","badInput":false,"valid":false,"before":16,"submitted":0,"reopened":"8"}
+9197 {"label":"S3 Pro Free（免费 · 公平使用限流）","price":"免费模型（$0/百万字节，受 Fish 公平使用限流，适合测试与日常体验）。","route":false,"overflow":0}
+9469 {"label":"S3 Pro Free（免费 · 公平使用限流）","price":"免费模型（$0/百万字节，受 Fish 公平使用限流，适合测试与日常体验）。","route":true,"overflow":0}
+9487 {"label":"S3 Pro Free（免费 · 公平使用限流）","price":"每 UTF-8 字节 1 积分，部分认证声线双倍计费。","route":true,"overflow":0}
+9661 {"connected":false,"saved":"mcp","status":"配音模型和声线配置已保存到本机。"}

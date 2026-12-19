@@ -1,0 +1,22 @@
+A authorized {"posts":[{"account":"A","fallback":false,"credits":false}],"balance":1,"refresh":0,"downloads":1,"sessions":1}
+B without consent { checked: false, balance: 1000, say: 'B', calls: 2 }
+switch {"posts":[{"account":"A","fallback":false,"credits":false},{"account":"B","fallback":false,"credits":false}],"balance":3,"refresh":0,"downloads":2,"sessions":2}
+node:internal/modules/run_main:123
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+2 !== 1
+
+    at file:///E:/JJBurst/git/tests/tts-account.browser.mjs:70:78
+    at async withPublicRound (file:///E:/JJBurst/git/tests/voice-route-candidate.browser.mjs:91:9)
+    at async file:///E:/JJBurst/git/tests/tts-account.browser.mjs:5:1 {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: 2,
+  expected: 1,
+  operator: 'strictEqual'
+}
+
+Node.js v22.17.1

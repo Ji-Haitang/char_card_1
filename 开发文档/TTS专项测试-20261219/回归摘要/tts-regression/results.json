@@ -1,0 +1,207 @@
+[
+  {
+    "name": "baseline",
+    "args": [
+      "--test",
+      "tests/fish-model-selection.unit.mjs",
+      "tests/fish-model-cache.unit.mjs",
+      "tests/speech-drama3.unit.mjs",
+      "tests/speech-parallel-prepare.test.mjs",
+      "tests/fish-mcp.unit.mjs"
+    ],
+    "status": 0,
+    "ms": 3889
+  },
+  {
+    "name": "extended",
+    "args": [
+      "--test",
+      "tests/media-speech.unit.mjs",
+      "tests/speech-background-service.test.mjs",
+      "tests/speech-direction-projection.test.mjs",
+      "tests/speech-direction.unit.mjs",
+      "tests/speech-inline.unit.mjs",
+      "tests/speech-intimate-stage-routing.unit.mjs",
+      "tests/speech-layout.unit.mjs",
+      "tests/speech-msgpack.unit.mjs",
+      "tests/speech-native.unit.mjs",
+      "tests/speech-proxy.unit.mjs",
+      "tests/speech-runtime-instruction.unit.mjs",
+      "tests/speech-stage-first-play.test.mjs",
+      "tests/speech-stop-playback.test.mjs",
+      "tests/speech-voice-defaults.unit.mjs",
+      "tests/tts-settings.unit.mjs",
+      "tests/worker-voice-failure.test.mjs"
+    ],
+    "status": 0,
+    "ms": 1656
+  },
+  {
+    "name": "ai-speech-settings",
+    "args": [
+      "tests/ai-speech-settings.browser.mjs"
+    ],
+    "status": 0,
+    "ms": 5813
+  },
+  {
+    "name": "speech-background-rounds",
+    "args": [
+      "tests/speech-background-rounds.browser.mjs"
+    ],
+    "status": 0,
+    "ms": 13311
+  },
+  {
+    "name": "speech-opening-and-special-event",
+    "args": [
+      "tests/speech-opening-and-special-event.browser.mjs"
+    ],
+    "status": 0,
+    "ms": 9072
+  },
+  {
+    "name": "fish-single-model",
+    "args": [
+      "tests/fish-single-model.browser.mjs"
+    ],
+    "status": 0,
+    "ms": 3244
+  },
+  {
+    "name": "stage-progressive-order",
+    "args": [
+      "tests/stage-progressive-order.browser.mjs"
+    ],
+    "status": 0,
+    "ms": 4066
+  },
+  {
+    "name": "stage-progressive",
+    "args": [
+      "tests/stage-progressive.browser.mjs"
+    ],
+    "status": 0,
+    "ms": 3490
+  },
+  {
+    "name": "stage-voice-preview",
+    "args": [
+      "tests/stage-voice-preview.browser.mjs"
+    ],
+    "status": 0,
+    "ms": 9012
+  },
+  {
+    "name": "portrait-voice-preview",
+    "args": [
+      "tests/portrait-voice-preview.browser.mjs"
+    ],
+    "status": 0,
+    "ms": 14724
+  },
+  {
+    "name": "speech-failure-notification",
+    "args": [
+      "tests/speech-failure-notification.browser.mjs"
+    ],
+    "status": 0,
+    "ms": 3044
+  },
+  {
+    "name": "speech-restore-defaults",
+    "args": [
+      "tests/speech-restore-defaults.browser.mjs"
+    ],
+    "status": 0,
+    "ms": 8806
+  },
+  {
+    "name": "fish-web-local",
+    "args": [
+      "tests/fish-web-local.browser.mjs"
+    ],
+    "status": 0,
+    "ms": 2642
+  },
+  {
+    "name": "fish-web-enable",
+    "args": [
+      "tests/fish-web-enable.browser.mjs"
+    ],
+    "status": 0,
+    "ms": 3001
+  },
+  {
+    "name": "speech-web",
+    "args": [
+      "tests/speech-web.browser.mjs"
+    ],
+    "status": 0,
+    "ms": 4930
+  },
+  {
+    "name": "speech-round-scene",
+    "args": [
+      "tests/speech-round-scene.browser.mjs"
+    ],
+    "status": 0,
+    "ms": 8121
+  },
+  {
+    "name": "voice-route-candidate",
+    "args": [
+      "tests/voice-route-candidate.browser.mjs"
+    ],
+    "status": 0,
+    "ms": 10980
+  },
+  {
+    "name": "opening-music",
+    "args": [
+      "tests/opening-music.browser.mjs"
+    ],
+    "status": 0,
+    "ms": 3194
+  },
+  {
+    "name": "tts-queue",
+    "args": [
+      "tests/tts-queue.browser.mjs"
+    ],
+    "status": 0,
+    "ms": 43306
+  },
+  {
+    "name": "tts-perf",
+    "args": [
+      "tests/tts-perf.browser.mjs"
+    ],
+    "status": 0,
+    "ms": 11627
+  },
+  {
+    "name": "tts-endurance",
+    "args": [
+      "tests/tts-endurance.browser.mjs"
+    ],
+    "status": 0,
+    "ms": 16681
+  },
+  {
+    "name": "tts-settings",
+    "args": [
+      "tests/tts-settings.browser.mjs"
+    ],
+    "status": 0,
+    "ms": 10958
+  },
+  {
+    "name": "tts-play",
+    "args": [
+      "tests/tts-play.browser.mjs"
+    ],
+    "status": 0,
+    "ms": 72786
+  }
+]

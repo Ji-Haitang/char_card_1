@@ -1,0 +1,3 @@
+{"view":[411,914],"form":true,"overflow":0,"models":["s3-pro","s3-pro-free","drama-3"],"range":["1","8"],"available":true,"bridge":"android-native","hasSpeechToggle":true,"hidden":false}
+PASS settings open/close without saving
+{"samePid":true,"pssKiB":"233518","appErrorCount":0}

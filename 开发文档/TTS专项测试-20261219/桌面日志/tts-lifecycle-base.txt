@@ -1,0 +1,139 @@
+TAP version 13
+# Subtest: openai non-stream preserves actual completion reason and text
+ok 1 - openai non-stream preserves actual completion reason and text
+  ---
+  duration_ms: 34.0408
+  type: 'test'
+  ...
+# Subtest: gemini non-stream preserves actual completion reason and text
+ok 2 - gemini non-stream preserves actual completion reason and text
+  ---
+  duration_ms: 5.9146
+  type: 'test'
+  ...
+# Subtest: OpenAI stream records a terminal reason even without a delta object
+ok 3 - OpenAI stream records a terminal reason even without a delta object
+  ---
+  duration_ms: 2.8413
+  type: 'test'
+  ...
+# Subtest: Gemini stream records completion-only final candidate
+ok 4 - Gemini stream records completion-only final candidate
+  ---
+  duration_ms: 2.7049
+  type: 'test'
+  ...
+# Subtest: OpenAI DONE without a model reason stays unconfirmed
+ok 5 - OpenAI DONE without a model reason stays unconfirmed
+  ---
+  duration_ms: 2.7144
+  type: 'test'
+  ...
+# Subtest: validated tool output keeps its tool_calls completion identity
+ok 6 - validated tool output keeps its tool_calls completion identity
+  ---
+  duration_ms: 4.0945
+  type: 'test'
+  ...
+# Subtest: persistent audio namespace is stable while restoration changes the live epoch
+ok 7 - persistent audio namespace is stable while restoration changes the live epoch
+  ---
+  duration_ms: 5.8152
+  type: 'test'
+  ...
+# Subtest: a replaced game state invalidates a captured reference even with identical contents
+ok 8 - a replaced game state invalidates a captured reference even with identical contents
+  ---
+  duration_ms: 1.7341
+  type: 'test'
+  ...
+# Subtest: publication identity ignores reading cursor but binds game progress
+ok 9 - publication identity ignores reading cursor but binds game progress
+  ---
+  duration_ms: 10.6201
+  type: 'test'
+  ...
+# Subtest: side-quest choices and the upstream wider busy state are exposed
+ok 10 - side-quest choices and the upstream wider busy state are exposed
+  ---
+  duration_ms: 2.7353
+  type: 'test'
+  ...
+# Subtest: new-action gate waits for initial pending load without changing isBusy or blocking config reads
+ok 11 - new-action gate waits for initial pending load without changing isBusy or blocking config reads
+  ---
+  duration_ms: 19.8935
+  type: 'test'
+  ...
+# Subtest: known pending survives storage read failure and direct begin cannot fall back to text
+ok 12 - known pending survives storage read failure and direct begin cannot fall back to text
+  ---
+  duration_ms: 13.6585
+  type: 'test'
+  ...
+# Subtest: unseen optional audio-store failure still permits default-off text capability
+ok 13 - unseen optional audio-store failure still permits default-off text capability
+  ---
+  duration_ms: 1.2855
+  type: 'test'
+  ...
+# Subtest: completed discard clears the synchronous gate only after persistence
+ok 14 - completed discard clears the synchronous gate only after persistence
+  ---
+  duration_ms: 4.8415
+  type: 'test'
+  ...
+# Subtest: an older in-flight null read cannot overwrite a successfully persisted pending observation
+ok 15 - an older in-flight null read cannot overwrite a successfully persisted pending observation
+  ---
+  duration_ms: 4.8364
+  type: 'test'
+  ...
+# Subtest: failed terminal write retains pending while committing remains a distinct inspection-only warning
+ok 16 - failed terminal write retains pending while committing remains a distinct inspection-only warning
+  ---
+  duration_ms: 4.5209
+  type: 'test'
+  ...
+# Subtest: localStorage 降级的保存和删除串行提交，旧格式其余槽 id 在刷新后不漂移
+ok 17 - localStorage 降级的保存和删除串行提交，旧格式其余槽 id 在刷新后不漂移
+  ---
+  duration_ms: 5.2744
+  type: 'test'
+  ...
+# Subtest: localStorage 删除写入失败不改变缓存和持久化，后续操作仍可提交
+ok 18 - localStorage 删除写入失败不改变缓存和持久化，后续操作仍可提交
+  ---
+  duration_ms: 1.4733
+  type: 'test'
+  ...
+# Subtest: localStorage 保存失败不留下假目录，队列失败后仍可删除旧档
+ok 19 - localStorage 保存失败不留下假目录，队列失败后仍可删除旧档
+  ---
+  duration_ms: 1.3669
+  type: 'test'
+  ...
+# Subtest: localStorage 两个实例增删后同时同步最新目录与完整正文，不遗留其他实例删除的缓存
+ok 20 - localStorage 两个实例增删后同时同步最新目录与完整正文，不遗留其他实例删除的缓存
+  ---
+  duration_ms: 2.1226
+  type: 'test'
+  ...
+1..20
+# tests 20
+# suites 0
+# pass 20
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 190.3403
+导入等待真实 IDB 提交才跳转；重开命中；目录写中止无假目录或孤立正文，并发导入不覆盖目录。
+importSavePayload / save-first: 缓存、正文、目录和重新打开结果一致
+importSavePayload / delete-first: 缓存、正文、目录和重新打开结果一致
+createSave / save-first: 缓存、正文、目录和重新打开结果一致
+createSave / delete-first: 缓存、正文、目录和重新打开结果一致
+importSavePayload / 双标签页：删除和新增都补齐外部正文，清理已删除缓存，重开目录一致
+createSave / 双标签页：删除和新增都补齐外部正文，清理已删除缓存，重开目录一致
+删除中止原子回滚、缓存不假删除、失败后队列继续、并发删除保留其他槽：通过
+删除失败时真实界面弹窗提示，原存档仍可读取：通过
