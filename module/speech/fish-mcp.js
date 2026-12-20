@@ -18,7 +18,7 @@ var fishMcp = (function () {
             enabled = cfg?.corsProxyEnabled === true && [relay, relay + '/'].includes(cfg.corsProxyUrl?.trim());
         } catch (_) { /* do not fall back to direct fetch */ }
         try { enabled ||= sessionStorage.getItem(relayConsent) === relay; } catch (_) {}
-        return {url: relay + '/?target=' + encodeURIComponent(endpoint), label:'项目代理', needsConsent:!enabled};
+        return {url: relay + '/?target=' + encodeURIComponent(endpoint), audioRelay:relay + '/_fish/audio', label:'项目代理', needsConsent:!enabled};
     }
     function allowProjectRelay() {
         sessionStorage.setItem(relayConsent, relay);
@@ -66,7 +66,7 @@ var fishMcp = (function () {
                 if (session === ctx.initializing && (!ctx.session || e.invalidSession)) session = null;
                 if (signal?.aborted || epoch !== generation) fail('已取消', 'aborted');
                 if (e.status === 429 && (!submitted || e.rejectedSubmission)) throw e;
-                const reason = e.code === 'mcp' ? e.message : 'Fish ' + ctx.stage + (controller.signal.aborted ? '超时' : e instanceof SyntaxError ? '响应格式错误' : '连接失败');
+                const reason = e.code === 'mcp' || e.code === 'download' ? e.message : 'Fish ' + ctx.stage + (controller.signal.aborted ? '超时' : e instanceof SyntaxError ? '响应格式错误' : '连接失败');
                 fail(submitted ? reason + '；可能已扣费，请先查看 Fish 生成历史，勿直接重试' : reason);
             } finally {
                 clearTimeout(timer);
@@ -180,7 +180,11 @@ var fishMcp = (function () {
         let cursor;
         for (let page = 0; page < 12; page++) {
             const result = await rpc(ctx, state, 'tools/list', {cursor});
-            if (result.tools.some(t => t.name === 'list_speech_history')) state.historySupported = true;
+            const history = result.tools.find(t => t.name === 'list_speech_history');
+            if (history) {
+                const max = history.inputSchema?.properties?.limit?.maximum;
+                state.historyLimit = Number.isSafeInteger(max) && max > 0 ? Math.min(max, 100) : 20;
+            }
             const tool = result.tools.find(t => t.name === 'text_to_speech');
             if (tool?.inputSchema) return Object.assign(state, {schema:tool.inputSchema});
             cursor = result.nextCursor;
@@ -241,13 +245,20 @@ var fishMcp = (function () {
             for (let i = 0; i < bytes.length; i++) bytes[i] = binary.charCodeAt(i);
             return new Blob([bytes], {type:'audio/mpeg'});
         }
-        const viaRelay = localRelay && url.hostname === 'platform.r2.fish.audio';
-        const response = await fetch(viaRelay ? '/_fish/audio' : url.href, {
-            ...(viaRelay ? {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:url.href})} : {}),
+        const knownCdn = url.hostname === 'platform.r2.fish.audio' || url.hostname === 'cdn.fish.audio';
+        const audioRelay = localRelay && url.hostname === 'platform.r2.fish.audio' ? '/_fish/audio' :
+            knownCdn ? ctx.route.audioRelay : null;
+        ctx.stage = audioRelay ? '下载录音（' + ctx.route.label + '）' : '下载录音（Fish 直连）';
+        const response = await fetch(audioRelay || url.href, {
+            ...(audioRelay ? {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:url.href})} : {}),
             signal:ctx.signal, credentials:'omit', redirect:'error', referrerPolicy:'no-referrer', cache:'no-store'
         });
-        if (response.status >= 500 && response.status < 600) throw new Error('CDN');
-        if (!response.ok || !response.body) fail('Fish 音频下载失败');
+        if (response.status !== 200 || !response.body) {
+            response.body?.cancel().catch(() => {});
+            const message = 'Fish ' + ctx.stage + '失败，HTTP ' + response.status;
+            if (response.status >= 500) throw Object.assign(new Error(message), {code:'download'});
+            fail(message);
+        }
         const reader = response.body.getReader(), parts = [];
         let size = 0;
         try {
@@ -288,10 +299,10 @@ var fishMcp = (function () {
             // Verified third-party voices cost twice the normal UTF-8 byte rate.
             ctx.bytes = new TextEncoder().encode(line.text).length;
             // Recover prior successful charges before requesting new speech. Never match truncated previews.
-            if (session.historySupported) {
+            if (session.historyLimit) {
                 if (!session.recent || Date.now() - session.checkedAt > 60000) {
                     session.checkedAt = Date.now();
-                    session.recent = call(ctx, 'list_speech_history', {limit:20}).then(history => {
+                    session.recent = call(ctx, 'list_speech_history', {limit:session.historyLimit}).then(history => {
                         if (!Array.isArray(history.speeches)) fail('无法核对 Fish 历史录音，已暂停合成');
                         return history.speeches;
                     }).catch(error => { session.recent = null; throw error; });

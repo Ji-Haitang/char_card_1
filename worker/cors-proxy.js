@@ -73,6 +73,64 @@ async function fishFailureCode(response) {
   }
 }
 
+// Recording links grant access to audio. Keep them out of the Worker URL and error responses.
+const AUDIO_ORIGINS = new Set(['https://platform.r2.fish.audio', 'https://cdn.fish.audio']);
+const MAX_AUDIO = 16 * 1024 * 1024;
+async function fishRecording(request) {
+  const headers = { ...CORS_HEADERS, 'Cache-Control':'no-store', 'X-Content-Type-Options':'nosniff' };
+  const error = status => new Response(null, {status, headers});
+  if (request.method !== 'POST') return error(405);
+  if (request.headers.get('content-type')?.split(';')[0].trim() !== 'application/json') return error(415);
+  if (!request.body) return error(400);
+  const reader = request.body.getReader();
+  let url;
+  try {
+    const data = new Uint8Array(16384);
+    let n = 0;
+    for (;;) {
+      const {value,done} = await reader.read();
+      if (done) break;
+      if (n + value.byteLength > data.length) return error(413);
+      data.set(value, n);
+      n += value.byteLength;
+    }
+    const input = JSON.parse(new TextDecoder().decode(data.subarray(0, n)));
+    if (typeof input?.url !== 'string') return error(400);
+    url = new URL(input.url);
+  } catch (_) { return error(400); }
+  finally { reader.cancel().catch(() => {}); }
+  if (url.protocol !== 'https:' || !AUDIO_ORIGINS.has(url.origin) || url.username || url.password || url.hash) return error(403);
+  if (request.signal.aborted) return error(499);
+  let audio;
+  try {
+    // Deliberately build a fresh anonymous GET. No Authorization, cookies or MCP session.
+    audio = await fetch(url.href, {method:'GET', redirect:'manual', signal:request.signal, cache:'no-store'});
+  } catch (_) { return error(request.signal.aborted ? 499 : 502); }
+  const type = audio.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
+  const tooLarge = Number(audio.headers.get('content-length')) > MAX_AUDIO;
+  if (audio.redirected || audio.status !== 200 || !audio.body || tooLarge ||
+      (type && !type.startsWith('audio/') && type !== 'application/octet-stream' && type !== 'binary/octet-stream')) {
+    audio.body?.cancel().catch(() => {});
+    return error(tooLarge ? 413 : audio.status >= 400 ? audio.status : 502);
+  }
+  const stream = audio.body.getReader();
+  let size = 0;
+  const body = new ReadableStream({
+    async pull(controller) {
+      const {value, done} = await stream.read();
+      if (done) return controller.close();
+      size += value.byteLength;
+      if (size > MAX_AUDIO) {
+        controller.error(new Error('Recording too large'));
+        return stream.cancel();
+      }
+      controller.enqueue(value);
+    },
+    cancel() { return stream.cancel(); },
+  });
+  return new Response(body, {headers:{...headers, 'Content-Type':'audio/mpeg'}});
+}
+
 export default {
   async fetch(request, env, ctx) {
     // 处理 OPTIONS 预检请求
@@ -84,6 +142,7 @@ export default {
     }
 
     const url = new URL(request.url);
+    if (url.pathname === '/_fish/audio') return fishRecording(request);
     const target = url.searchParams.get('target');
 
     // 参数校验

@@ -19,9 +19,11 @@ await withPublicRound([],async p=>{
     window.fetch=async(url,o)=>{
         const u=new URL(url,location.href);
         if(u.origin===location.origin)return original(url,o);
-        if(u.origin==='https://cdn.fish.audio'){
-            if(o.headers?.Authorization)throw Error('unexpected CDN auth');
-            trace.downloads++;return new Response(u.pathname.slice(1));
+        if(u.origin===relay && u.pathname==='/_fish/audio'){
+            const cdn=new URL(JSON.parse(o.body).url);
+            if(cdn.origin!=='https://cdn.fish.audio'||o.method!=='POST'||o.credentials!=='omit'||
+               Object.keys(o.headers).join()!=='Content-Type')throw Error('unexpected recording request');
+            trace.downloads++;return new Response(cdn.pathname.slice(1));
         }
         if(u.origin===relay){
             if(u.pathname!=='/'||u.searchParams.get('target')!=='https://api.fish.audio/mcp')throw Error('unexpected relay target');
