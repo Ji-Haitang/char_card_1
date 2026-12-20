@@ -939,6 +939,7 @@ var pipeline = (function() {
                 || (_rawMainText && _rawMainText !== parsed.mainText ? _rawMainText : null);
 
             // 3. 应用 SIDE_NOTE 和摘要到全局变量
+            const fallbackTime = typeof turnDisplayTime === 'function' ? turnDisplayTime(parsed.sideNote) : null;
             _applyParsedSideNote(parsed);
             _applySummaryUpdate(parsed);
 
@@ -986,7 +987,7 @@ var pipeline = (function() {
 
             // 5. 最终渲染（完整解析后的 mainText）
             if (typeof renderMainText === 'function') {
-                renderMainText(parsed.mainText, _speakerRawSource ? { rawSource: _speakerRawSource } : undefined);
+                renderMainText(parsed.mainText, { rawSource: _speakerRawSource, fallbackTime });
             }
             // 5.1 操作层表情立绘统一切换（仅 GameMode 0；取本次回复各 NPC 末次表情，仅 commit 路径应用一次）
             if (typeof updateNpcTurnEmotions === 'function' && typeof refreshNpcEmotionPortraits === 'function') {
@@ -1095,7 +1096,7 @@ var pipeline = (function() {
                 var _publishedId=typeof _assistantMsgId !== 'undefined' ? _assistantMsgId : ('a' + Date.now());
                 var _readingPlan=null;
                 if(typeof presentationPlan!=='undefined')try{
-                    _readingPlan=media&&media.readingPlan?presentationPlan.withCurrentWorld(parsed.mainText,media.readingPlan):presentationPlan.captureCurrent(parsed.mainText,'committed','');
+                    _readingPlan=media&&media.readingPlan?presentationPlan.withCurrentWorld(parsed.mainText,media.readingPlan,fallbackTime):presentationPlan.captureCurrent(parsed.mainText,'committed','',fallbackTime);
                 }catch(e){console.warn('[Presentation] 计划未保存:',e.message);}
                 var _speakerSource = (!media || !media.roundSpeech) && _speakerRawSource && _speakerRawSource !== parsed.mainText
                     ? {
@@ -1598,6 +1599,7 @@ var pipeline = (function() {
             }
 
             // 2. 应用 SIDE_NOTE
+            const fallbackTime = typeof turnDisplayTime === 'function' ? turnDisplayTime(parsed.sideNote) : null;
             if (parsed.sideNote && typeof parseLLMResponse === 'function') {
                 try {
                     parseLLMResponse(parsed.sideNote, parsed.mainText);
@@ -1625,8 +1627,8 @@ var pipeline = (function() {
             if (parsed.mainText && typeof presentationPlan !== 'undefined') {
                 try {
                     _readingPlan = media && media.readingPlan
-                        ? presentationPlan.withCurrentWorld(parsed.mainText, media.readingPlan)
-                        : presentationPlan.captureCurrent(parsed.mainText, 'committed', '');
+                        ? presentationPlan.withCurrentWorld(parsed.mainText, media.readingPlan, fallbackTime)
+                        : presentationPlan.captureCurrent(parsed.mainText, 'committed', '', fallbackTime);
                 } catch (e) {
                     console.warn('[Presentation] 开场白计划未保存:', e.message);
                 }
@@ -1661,7 +1663,7 @@ var pipeline = (function() {
 
             // 5. 渲染最终正文与操作层立绘/显示（在 appendUIConversation 之后，便于竖屏 speechPlaybackUI 立即绑定录音）
             if (parsed.mainText && typeof renderMainText === 'function') {
-                renderMainText(parsed.mainText, _speakerRawSource ? { rawSource: _speakerRawSource } : undefined);
+                renderMainText(parsed.mainText, { rawSource: _speakerRawSource, fallbackTime });
             }
             if (typeof updateNpcTurnEmotions === 'function' && typeof refreshNpcEmotionPortraits === 'function') {
                 try {

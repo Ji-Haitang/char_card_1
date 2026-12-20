@@ -370,11 +370,15 @@ function resolveTurnTime(frames, sideNote) {
     if (fromFrames) return { time: fromFrames, source: 'frame' };
     const raw = sideNote && sideNote.时间;
     if (raw) {
-        const m = String(raw).match(/(\d{1,2}):(\d{2})/);
-        if (m) return { time: m[0], source: 'sideNote' };
+        const m = String(raw).match(/(?:^|[^\d])(\d{1,2})[:：](\d{2})(?!\d)/);
+        if (m && +m[1] < 24 && +m[2] < 60) return { time: m[1] + ':' + m[2], source: 'sideNote' };
         return { time: null, source: 'invalid', raw: String(raw) };
     }
     return { time: null, source: 'none' };
+}
+// 在结算前取值，防止首帧误用本轮后续帧的时间。只用于展示，不写入存档变量。
+function turnDisplayTime(sideNote) {
+    return resolveTurnTime([], sideNote).time || (typeof currentGameTime === 'string' ? currentGameTime : null);
 }
 // 将解析出的时间写入 currentGameTime / dayNightStatus / 3D 精确光照，并刷新场景背景。
 // 跨回合回退合法（LLM 可能重述），仅 warn 不拦截。

@@ -51,12 +51,8 @@ function selectProfilePage(panel, page) {
 }
 
 function setRelationshipPortrait(img, id) {
-    const modern = galPortraitStyle.modernStill(npcs[id].name);
-    img.onerror = modern ? () => {
-        img.onerror = null;
-        img.src = npcPortraits[id];
-    } : null;
-    img.src = modern || npcPortraits[id];
+    const stills = galPortraitStyle.menuCandidates(id, npcs[id].name, null, true);
+    galPortraitStyle.setMenuPortrait(img, stills);
 }
 
 galPortraitStyle.onChange(() => {

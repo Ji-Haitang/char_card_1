@@ -238,7 +238,9 @@ var galPortraitEffects = (function () {
         var actor = task.actor;
         finishImageTask(task); actor.failed = true; actor.pendingAction = actor.pendingEntry = null;
         if (task.image !== actor.image && task.image.parentNode) task.image.parentNode.removeChild(task.image);
-        if (actor.image === task.image && !actor.loadedUrl) { actor.image.style.visibility = 'hidden'; actor.ready = false; }
+        // 等待期间保留旧图避免闪烁；链耗尽后不可把上一表情继续当作当前页。
+        if (actor.image) actor.image.style.visibility = 'hidden';
+        actor.ready = false;
         if (actor.spec.removeOnFail && actor.node.parentNode) actor.node.parentNode.removeChild(actor.node);
         syncBreathing(task.runtime, actor);
     }
@@ -283,6 +285,8 @@ var galPortraitEffects = (function () {
         cancelImage(actor); actor.imageKey = key; actor.imageVersion++; actor.failed = false;
         if (actor.loadedUrl && spec.urls[0] === actor.loadedUrl) {
             actor.ready = true;
+            actor.image.style.visibility = '';
+            actor.image.alt = spec.alt;
             if (actor.node.parentNode !== runtime.root) runtime.root.appendChild(actor.node);
             return;
         }

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { loadPresentation, readFixture } from './_sandbox.mjs';
 
 const companions = ['雨烛', '安慕'];
-const gm1Opts = { mask: true, allowEnamor: true, recordLastValid: true, mode: 1 };
+const gm1Opts = { mask: true, allowEnamor: true, recordLastValid: true, mode: 1, portraitFallback: true };
 const gm0Opts = { mask: true, allowEnamor: false, recordLastValid: false, mode: 0, portraitFallback: true };
 
 function render(box, frame, opts) {
@@ -32,7 +32,9 @@ test('single NPC frame → one .slg-emotion-layer without cast class; scene/emot
   const img = imgOf(emo[0]);
   assert.equal(typeof img.onerror, 'function', '演员 runtime 统一处理图片加载失败');
   img.dispatch('error');
-  assert.equal(img.src, 'img/表情差分和CG/雨烛/表情差分/微笑.webp', 'GM1 未配置基础立绘候选，失败不回退到 GM0 头像');
+  assert.equal(img.src, 'img/表情差分和CG/雨烛/表情差分/平静.webp');
+  img.dispatch('error');
+  assert.equal(img.src, 'img/NPC/雨烛.webp', 'GM1 经典平静也失败才回退静态立绘');
 });
 
 test('dual cast → .slg-cast-left then .slg-cast-right in cast order; focus (first) drives __lastValid* and CG', () => {
@@ -79,6 +81,10 @@ test('GM0 scene URL (G6): sect location → {name}_{昼|夜}; anything else (inc
   const img = imgOf(box.emotionLayers()[0]);
   assert.equal(typeof img.onerror, 'function');
   img.onerror();
+  assert.equal(img.src, 'img/表情差分和CG/天山派人设新差分/施延年/平静.webp');
+  img.onerror();
+  assert.equal(img.src, 'img/NPC/天山派人设新/施延年.webp');
+  img.onerror();
   assert.equal(img.src, box.get('npcPortraits[npcNameToId["施延年"]]'));
 });
 
@@ -89,7 +95,7 @@ test('GM1 scene URL: legacySceneOptions → img/location/{name}_{昼}; none scen
   assert.equal(url('沙漠'), 'img/location/scene_webp/龟兹/昼/沙漠.webp');
   assert.equal(url('none'), null);
   const frames = box.run('parseSlgMainText')('甲。|沙漠|10:00|雨烛:微笑|none\n乙。|none|10:10|雨烛:微笑|none');
-  // GM1 拒 none 场景帧，故此处直接构造一个 none 场景帧验证渲染层
+  // 无标记纯文本仍可产生 none 场景
   render(box, { ...frames[0], scene: 'none' }, gm1Opts);
   assert.equal(box.dom.viewport.querySelector('.slg-scene-layer'), null);
   assert.equal(box.emotionLayers().length, 1);
@@ -288,7 +294,7 @@ test('逐页昼夜：本帧 time → 逆序最近前序帧 time → 全局 dayNi
   ], '阈值与 applyTurnTime 一致：6:00–17:59 为昼');
   // 无时间帧（旧格式）沿用前序最近有时间帧；全无时间 → 全局
   const mixed = box.setFrames('甲。|藏经阁|10:00|none|none\n乙。|none|藏经阁|none|none\n丙。|none|藏经阁|none|none');
-  assert.equal(mixed[1].time, null);
+  assert.equal(mixed[1].time, '10:00');
   assert.equal(url(mixed[1], 0), 'img/location/藏经阁_昼.webp', '前一帧有时间 → 沿用');
   assert.equal(url(mixed[2], 0), 'img/location/藏经阁_昼.webp', '逆序跨多帧查找');
   const noTime = box.setFrames('甲。|none|藏经阁|none|none');

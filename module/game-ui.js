@@ -51,7 +51,7 @@ let slgModeData = [];  // 新增：存储SLG模式的数据
 // GAL 解析层：把 MAIN_TEXT 按行解析为演出帧 frames[]，新旧两种段尾格式同一入口。
 //   旧五元组：正文|NPC|场景|表情|CG                 → legacy=true, time=null, cast≤1
 //   新格式：  正文|场景|HH:MM|NPC:表情;NPC:表情|NSFW → legacy=false, cast≤2（首个为焦点）
-// 判定只看第 3 段是否形如 HH:MM。纯函数：不读 DOM、不写全局，所有匹配/白名单能力经 ctx 注入，
+// 第 3 段为时刻，或第 4 段具有明确角色标记时按新格式解析。匹配规则由 ctx 注入，
 // 便于在 node 沙箱按 GAL_PARSER_BEGIN/END 切片单测（见 tests/gal/）。
 const GalParser = (() => {
     const cleanToken = (str) => (str || '').replace(/[^\u4e00-\u9fff\u3400-\u4dbfa-zA-Z0-9]/g, '').trim();
@@ -92,16 +92,25 @@ const GalParser = (() => {
         const normalized = ctx.matchNpc ? ctx.matchNpc(raw) : raw;
         return normalized && normalized !== 'none' ? normalized : null;
     };
-    // GameMode 0 场景不做模糊匹配，原样保留（渲染层按门派地点精确回退）；GameMode 1 沿用 matchScene
-    const resolveScene = (raw, ctx) => {
-        if (raw === 'none') return 'none';
-        if (ctx.gameMode === 0) return raw;
-        return ctx.matchScene ? ctx.matchScene(raw) : raw;
-    };
+    // 只从当前回复向前找场景，首帧使用本次解析传入的所在地。
+    function resolveScene(raw, ctx, previous) {
+        const scene = ctx.gameMode === 0 ? raw : (ctx.matchScene ? ctx.matchScene(raw) : raw);
+        if (scene && scene !== 'none' && (!ctx.validScene || ctx.validScene(scene))) return scene;
+        return previous || ctx.defaultScene || 'none';
+    }
+    // 时间缺失或格式错误时，仍可通过角色列表辨识新格式。旧格式的角色名优先于歧义字段。
+    function isNewFormat(parts, ctx) {
+        if (parseTime(parts[2]) !== undefined || /[:：;；]/.test(parts[3])) return true;
+        const second = normalizeNone(parts[1]);
+        if (second !== 'none' && strictMatchNpc(second, ctx.roster || [])) return false;
+        if (second !== 'none' && ctx.knownScene?.(second)) return true;
+        const actor = normalizeNone(parts[3]);
+        return /^\s*\d+[:：]/.test(parts[2]) || (actor !== 'none' && !!strictMatchNpc(actor, ctx.roster || []));
+    }
     // 新格式第 4 段：NPC:表情;NPC:表情 → cast（去重、最多 2 个、丢弃非法者）
     const parseCast = (raw, ctx, dropped) => {
         const cleaned = cleanToken(raw);
-        if (!cleaned || cleaned === '无' || cleaned.toLowerCase() === 'none') return { cast: [], requested: 0 };
+        if (!cleaned || cleaned === '无' || cleaned.toLowerCase() === 'none') return [];
         const items = (raw || '').split(/[;；]/).map(s => s.trim()).filter(Boolean);
         const cast = [];
         const seen = new Set();
@@ -116,7 +125,7 @@ const GalParser = (() => {
             cast.push({ npc: name, emotion: normalizeEmotion(normalizeNone(emoTok), ctx) });
             if (cast.length >= 2) break;
         }
-        return { cast, requested: items.length };
+        return cast;
     };
 
     const makeFrame = (text, display) => ({
@@ -132,7 +141,7 @@ const GalParser = (() => {
 
     /**
      * @param {string} mainText MAIN_TEXT 原文（可为流式未完文本）
-     * @param {object} ctx { gameMode, roster:[{id,name}], matchNpc, isNpcAllowed, matchScene, matchEmotion, matchCG, log }
+     * @param {object} ctx 角色、素材与本次解析的场景/时间默认值；不读上轮演出缓存
      * @returns {Array} frames；末尾无标记残文作为最后一帧（tail=true），沿用上一有效展示配置
      */
     function parseFrames(mainText, ctx) {
@@ -148,24 +157,21 @@ const GalParser = (() => {
             const rawLine = lines[i];
             if (!rawLine || !rawLine.trim()) continue;
             const parts = rawLine.split('|');
-            // 需要恰好 5 段才是标记行，否则累积为纯正文
+            // 分隔符数量不符时无法可靠判断字段边界，保留整行，不能截断正文。
             if (parts.length !== 5) {
-                const textOnly = (parts[0] || rawLine).trim();
-                if (textOnly) currentTextBlock.push(textOnly);
+                currentTextBlock.push(rawLine.trim());
                 continue;
             }
-            const textPart = (parts[0] || '').trim();
-            const time = parseTime(parts[2]);
+            const textPart = parts[0].trim();
             let display;
-            let accept;
-            if (time === undefined) {
+            if (!isNewFormat(parts, ctx)) {
                 // 旧五元组：正文|NPC|场景|表情|CG
                 const npcRaw = normalizeNone(parts[1]);
                 const sceneRaw = normalizeNone(parts[2]);
                 const emotionRaw = normalizeNone(parts[3]);
                 const cgRaw = normalizeNone(parts[4]);
                 const npc = resolveNpc(npcRaw, ctx);
-                const scene = resolveScene(sceneRaw, ctx);
+                const scene = resolveScene(sceneRaw, ctx, lastValidDisplay?.scene);
                 const emotion = normalizeEmotion(emotionRaw, ctx);
                 const cg = normalizeCG(cgRaw, ctx);
                 const npcOk = npc !== null;
@@ -176,16 +182,15 @@ const GalParser = (() => {
                     cast: finalNpc !== 'none' ? [{ npc: finalNpc, emotion }] : [],
                     npc: finalNpc, emotion
                 };
-                // 旧格式 GM1：NPC 解析失败或场景为 none 时，正文并入后续帧；非随行 NPC 也可独立出场。
-                accept = ctx.gameMode === 0 ? true : (npcOk && scene !== 'none');
             } else {
+                const time = parseTime(parts[2]) || null;
                 // 新格式：正文|场景|HH:MM|NPC:表情;NPC:表情|NSFW
                 const sceneRaw = normalizeNone(parts[1]);
                 const cgRaw = normalizeNone(parts[4]);
-                const scene = resolveScene(sceneRaw, ctx);
+                const scene = resolveScene(sceneRaw, ctx, lastValidDisplay?.scene);
                 const cg = normalizeCG(cgRaw, ctx);
                 const dropped = [];
-                const { cast, requested } = parseCast(parts[3], ctx, dropped);
+                const cast = parseCast(parts[3], ctx, dropped);
                 if (dropped.length) log(`[GalParser] 丢弃不合法 NPC: ${dropped.map(d => `"${d}"`).join(', ')}`);
                 const focus = cast[0];
                 display = {
@@ -193,14 +198,9 @@ const GalParser = (() => {
                     npc: focus ? focus.npc : 'none',
                     emotion: focus ? focus.emotion : 'none'
                 };
-                // GM1：场景 none 时拒收，不再因 NPC 被丢弃而整帧合并；GM0 一律接受
-                accept = ctx.gameMode === 0 ? true : (scene !== 'none');
             }
-
-            if (!accept) {
-                if (textPart) currentTextBlock.push(textPart);
-                continue;
-            }
+            // 只继承时间和地点，不从前一帧复制角色、表情或 CG。
+            display.time ||= lastValidDisplay?.time || ctx.fallbackTime || null;
             let mergedText = textPart;
             if (currentTextBlock.length > 0) {
                 mergedText = currentTextBlock.join('\n\n') + (textPart ? '\n\n' + textPart : '');
@@ -236,9 +236,18 @@ function buildGalParseContext(mode) {
     const gameMode = (typeof mode === 'number') ? mode : ((typeof GameMode !== 'undefined' && GameMode === 1) ? 1 : 0);
     const table = (typeof npcs !== 'undefined' && npcs) ? npcs : {};
     const roster = Object.keys(table).map(id => ({ id, name: table[id] && table[id].name })).filter(n => n.name);
+    const locations = typeof locationNames === 'undefined' ? {} : locationNames;
+    const world = { mode: gameMode, locationNames: locations,
+        userLocation: typeof userLocation === 'string' ? userLocation : '',
+        mapLocation: typeof mapLocation === 'string' ? mapLocation : '' };
+    const resources = typeof galSceneResources !== 'undefined' && galSceneResources;
+    const sect = name => resources ? resources.isValidSectScene(name, locations) : Object.values(locations).includes(name);
     return {
         gameMode,
         roster,
+        defaultScene: resources ? resources.defaultScene(world) : 'none',
+        validScene: gameMode === 0 && resources ? sect : null,
+        knownScene: name => sect(name) || (typeof slgSceneOptions !== 'undefined' && slgSceneOptions.includes(name)),
         matchNpc: (name) => (typeof matchNPC === 'function') ? matchNPC(name) : name,
         matchScene: (scene) => (typeof matchScene === 'function') ? matchScene(scene) : scene,
         matchEmotion: (emo) => (typeof matchEmotion === 'function') ? matchEmotion(emo) : emo,
@@ -248,8 +257,11 @@ function buildGalParseContext(mode) {
 }
 
 // 将 MAIN_TEXT 解析为 slgModeData（新旧格式、两种 GameMode 通用；支持流式未完文本）
-function parseSlgMainText(mainText, mode) {
-    return GalParser.parseFrames(mainText, buildGalParseContext(mode));
+function parseSlgMainText(mainText, mode, fallbackTime) {
+    const context = buildGalParseContext(mode);
+    // 结算解析不注入默认值，避免把显示用的当前时间误当成本轮 AI 给出的时间。
+    context.fallbackTime = GalParser.parseTime(fallbackTime) || null;
+    return GalParser.parseFrames(mainText, context);
 }
 // ==== GAL_PARSER_END ====
 
@@ -329,6 +341,7 @@ const galPresentation = (() => {
         const list = frames();
         return {
             mode,
+            userLocation: typeof userLocation === 'string' ? userLocation : '',
             skin: skinFor(mode),
             seasonStatus: (typeof seasonStatus !== 'undefined') ? seasonStatus : '',
             dayNightStatus: (typeof dayNightStatus !== 'undefined') ? dayNightStatus : 'daytime',
@@ -343,6 +356,7 @@ const galPresentation = (() => {
         return Object.assign(base, {
             assetUrl,
             locationNames: (typeof locationNames !== 'undefined' && locationNames) ? locationNames : {},
+            slgSceneOptions: typeof slgSceneOptions !== 'undefined' ? slgSceneOptions : undefined,
             legacySceneOptions: (typeof legacySceneOptions !== 'undefined' && Array.isArray(legacySceneOptions)) ? legacySceneOptions : [],
         });
     }
@@ -439,9 +453,9 @@ const galPresentation = (() => {
         }
         const scene = galSceneResources.sceneFor(frame, ctx);
         const sceneUrl = scene.background || null;
-        const sceneUrls = candidatesOf([sceneUrl, pixel ? galSceneResources.sceneFor(frame, Object.assign({}, ctx, { skin: 'normal' })).background : null], missing);
+        const sceneUrls = candidatesOf(galSceneResources.sceneCandidates(frame, ctx), missing);
         if (opts.recordLastValid && sceneUrl) { try { window.__lastValidSceneUrl = sceneUrl; } catch (e) {} }
-        plate('scene', 'slg-layer slg-scene-layer', sceneUrls, `${frame.scene || 'none'}`, !!missing);
+        plate('scene', 'slg-layer slg-scene-layer', sceneUrls, `${frame.scene || 'none'}`, true);
 
         // 2) NPC 表情图层：1 人居中；2 人 .slg-cast-left / .slg-cast-right。
         //    竖屏合页使用按页重算的左右序；冻结帧使用 anchor；其他原帧沿用站位记忆。
@@ -795,7 +809,7 @@ function _slgLayerOptsGm1() {
     const needsMask = !!(activeScene &&
         activeScene.id !== 'player-stats-scene' &&
         activeScene.id !== 'relationships-scene');
-    return { mask: needsMask, allowEnamor: true, recordLastValid: true, mode: 1 };
+    return { mask: needsMask, allowEnamor: true, recordLastValid: true, mode: 1, portraitFallback: true };
 }
 
 // 更新日期显示
@@ -1025,7 +1039,7 @@ function stripInlineSpeechMarkers(text) {
 }
 
 // 把一回合 assistant 原文渲染为与当时观看体验一致的分页 HTML（不含事件描述页/图层逻辑）：
-// 复刻 updateStoryText 核心——帧解析 + markdownit；有标记帧→页=帧；无标记→自然段分页并剥离“|”段尾
+// 复刻 updateStoryText 核心：有标记帧按帧分页；否则按自然段保留正文中的竖线。
 function _buildHistoryPages(text, record) {
     const rawInput = text;
     text = stripInlineSpeechMarkers(text);
@@ -1056,12 +1070,12 @@ function _buildHistoryPages(text, record) {
     processedText = processedText.replace(/(\r\n)+/g, '\n');
     processedText = processedText.replace(/\r+/g, '\n');
     const rawParagraphs = processedText.split('\n').filter(part => part.trim());
-    const cleanedParagraphs = rawParagraphs.map(part => part.split('|')[0].trim()).filter(p => p.length > 0);
+    const cleanedParagraphs = rawParagraphs.map(part => part.trim()).filter(Boolean);
     if (cleanedParagraphs.length > 0) {
         const speakers = _extractStoryFrameSpeakers(text, rawSource, cleanedParagraphs);
         return cleanedParagraphs.map((p, i) => _renderStoryBlockHtml(md.render(p), speakers[i], true, i));
     }
-    const stripped = processedText.split('\n').map(line => line.split('|')[0].trim()).join('\n');
+    const stripped = processedText.trim();
     return [md.render(stripped)];
 }
 
@@ -1196,7 +1210,8 @@ function updateStoryText(text, options) {
     
     // 两种 GameMode 都先解析为演出帧：GameMode 1 页=帧（同现状）；GameMode 0 有标记行时页=帧一一对应，
     // 无任何标记行（如 newWeek 周报）时回退为原自然段分页
-    const parsed = parseSlgMainText(text);
+    const parsed = parseSlgMainText(text, GameMode, options?.fallbackTime ??
+        (typeof currentGameTime === 'string' ? currentGameTime : null));
     const hasFrames = Array.isArray(parsed) && parsed.some(f => !f.tail);
     const md = window.markdownit({
         html: true,
@@ -1237,14 +1252,14 @@ function updateStoryText(text, options) {
             return html;
         });
     } else {
-        // 普通模式：按自然段分页，并丢弃每段“|”分隔的补充信息
+        // 普通模式：无有效标记时保留每段全文。
         slgModeData = [];
         let processedText = text.replace(/\n+/g, '\n');
         processedText = processedText.replace(/(\r\n)+/g, '\n');
         processedText = processedText.replace(/\r+/g, '\n');
         
         const rawParagraphs = processedText.split('\n').filter(part => part.trim());
-        const cleanedParagraphs = rawParagraphs.map(part => part.split('|')[0].trim()).filter(p => p.length > 0);
+        const cleanedParagraphs = rawParagraphs.map(part => part.trim()).filter(Boolean);
         
         if (cleanedParagraphs.length > 0) {
             const speakers = _extractStoryFrameSpeakers(text, rawSource, cleanedParagraphs);
@@ -1257,7 +1272,7 @@ function updateStoryText(text, options) {
                 return html;
             });
         } else {
-            const stripped = processedText.split('\n').map(line => line.split('|')[0].trim()).join('\n');
+            const stripped = processedText.trim();
             const rendered = md.render(stripped);
             storyPages = [rendered];
             storySpeechPages.push({text:stripped, html:rendered, wrapped:false, dialogue:false, speakerId:null, htmlEnabled:true, event:false});

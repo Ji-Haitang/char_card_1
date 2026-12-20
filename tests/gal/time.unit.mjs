@@ -103,8 +103,8 @@ test('GM1 非随行 NPC 的有效帧参与时间结算', () => {
   assert.deepEqual(resolved, { time: '12:00', source: 'frame' });
 });
 
-test('GM1 场景为 none 的拒收帧不覆盖上一有效时间', () => {
+test('GM1 场景为 none 时仍采用当前帧有效时间', () => {
   const box = loadTime({ GameMode: 1, companionNPC: companions });
   const { resolved } = box.applyFrom('甲。|沙漠|09:00|雨烛:平静|none\n乙。|none|12:00|施延年:平静|none', sideNote('10:00'));
-  assert.deepEqual(resolved, { time: '09:00', source: 'frame' });
+  assert.deepEqual(resolved, { time: '12:00', source: 'frame' });
 });

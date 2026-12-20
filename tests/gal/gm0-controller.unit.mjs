@@ -223,12 +223,12 @@ test('GM0 same-target goto applies the CG switch in the retained root without re
   await box.pres().exit({ reason: 'test', curtain: false });
 });
 
-test('GM0 演出场景标签：子场景帧显示子场景名、回退帧显示天山派、时间随帧有无；CG 帧标签在 CG 层之下', async () => {
+test('GM0 演出场景标签：子场景帧显示子场景名、场景与时间独立向前继承；CG 帧标签在 CG 层之下', async () => {
   const box = gm0({ cgContentEnabled: true, randIdx: 1 });
   box.setFrames([
     '甲。|藏经阁|09:00|雨烛:微笑|none',   // 0 子场景 + 时间
-    '乙。|龟兹驿馆|10:00|雨烛:微笑|none', // 1 非门派场景 → 场景图回退天山派
-    '丙。|雨烛|伙房|微笑|none',           // 2 旧格式（time=null）子场景无时间
+    '乙。|龟兹驿馆|10:00|雨烛:微笑|none', // 1 非门派场景 → 继承藏经阁
+    '丙。|雨烛|伙房|微笑|none',           // 2 旧格式沿用前帧时间
     '丁。|伙房|11:00|雨烛:微笑|露胸',     // 3 CG 帧
   ].join('\n'));
   await box.pres().enter({ source: 'page', pageIndex: 0, curtain: false });
@@ -240,10 +240,10 @@ test('GM0 演出场景标签：子场景帧显示子场景名、回退帧显示�
     };
   };
   assert.deepEqual(readTag(), { name: '藏经阁', time: '09:00' });
-  await box.pres().goto(1); // 藏经阁图 → 天山派回退图，场景变化播纸。
-  assert.deepEqual(readTag(), { name: '天山派', time: '10:00' }, '回退天山派图的帧显示天山派');
+  await box.pres().goto(1); // 沿用藏经阁。
+  assert.deepEqual(readTag(), { name: '藏经阁', time: '10:00' }, '回退场景不影响时间');
   await box.pres().goto(2);
-  assert.deepEqual(readTag(), { name: '伙房', time: null }, '旧格式帧无时间不渲染时间元素');
+  assert.deepEqual(readTag(), { name: '伙房', time: '10:00' }, '旧格式继承时间但使用自己的场景');
   await box.pres().goto(3); // 无→有 CG 播纸
   assert.deepEqual(readTag(), { name: '伙房', time: '11:00' }, 'CG 帧标签仍渲染');
   const kids = box.layers()[0].children;

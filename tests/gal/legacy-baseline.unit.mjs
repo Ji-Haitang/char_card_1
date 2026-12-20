@@ -21,11 +21,11 @@ test('legacy GameMode 1 parse output matches frozen snapshot', async () => {
   assert.deepEqual(frames, expected);
 });
 
-test('GM1 旧格式：非随行 NPC 独立成帧，none 场景并入下一帧，残文沿用最后展示', async () => {
+test('GM1 旧格式：非随行 NPC 独立成帧，none 场景继承上帧，残文沿用最后展示', async () => {
   const box = loadParser({ GameMode: 1, companionNPC: companions });
   const frames = box.parse(await readFixture('legacy-gm1.txt'));
-  assert.equal(frames.length, 5);
-  const [first, visitor, companion, cave, tail] = frames;
+  assert.equal(frames.length, 6);
+  const [first, visitor, companion, inherited, cave, tail] = frames;
   const display = f => [f.npc, f.scene, f.emotion, f.cg];
   assert.ok(first.text.startsWith('你们一行人踏着晨光'), '开头纯文本并入首帧');
   assert.deepEqual(display(first), ['雨烛', '沙漠', '大笑', 'none']);
@@ -34,7 +34,9 @@ test('GM1 旧格式：非随行 NPC 独立成帧，none 场景并入下一帧，
   assert.equal(companion.npc, '安慕');
   assert.match(companion.text, /沙王/);
   assert.doesNotMatch(companion.text, /牵驼的老汉/);
-  assert.match(cave.text, /绕什么[\s\S]*篝火/);
+  assert.deepEqual(display(inherited), ['雨烛', '沙漠', '平静', 'none']);
+  assert.equal(inherited.text, '雨烛耸耸肩：「绕什么，正面走。」');
+  assert.match(cave.text, /^夜里.*篝火/);
   assert.deepEqual(display(cave), ['雨烛', '山洞', '发情', '露胸']);
   assert.equal(tail.tail, true);
   assert.equal(tail.text, '天快亮的时候，你被一阵驼铃声惊醒');

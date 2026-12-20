@@ -114,6 +114,7 @@ export function makeSandbox(globals = {}, extra = {}) {
   const context = vm.createContext(sandbox);
   vm.runInContext(configSource, context);
   vm.runInContext(utilsSource, context);
+  vm.runInContext(resourcesSource, context);
   const defaults = { GameMode: 1, companionNPC: [], seasonStatus: 'spring', dayNightStatus: 'daytime', enamor: 0, cgContentEnabled: true, randIdx: 0, newWeek: 0, isStoryExpanded: false, currentPage: 0, slgModeData: [], storyPages: [], currentGameTime: '08:00' };
   const merged = { ...defaults, ...globals };
   const decl = Object.entries(merged).map(([k, v]) => `${k}=${JSON.stringify(v)}`).join(', ');
@@ -180,7 +181,6 @@ export function loadPresentation(globals = {}, extra = {}) {
   };
   const box = makeSandbox(globals, { document: dom.document, GameSceneBridge, ...extra });
   box.run(parserSlice());
-  box.run(resourcesSource); // galPresentation.renderLayers 的素材规则收口在 galSceneResources
   box.run(styleSource); // 演出立绘风格设置（沙箱无 localStorage → 读写都走会话内兜底）
   box.run(actorSource); // 普通 script 演员 runtime 必须先于共享 presentation 就绪
   box.run(presentationSlice());

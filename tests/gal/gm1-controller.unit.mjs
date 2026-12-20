@@ -75,14 +75,14 @@ test('GM1 and GM0 keep curtains for CG identity changes while same-background ca
     '癸。|沙漠|10:30|雨烛:害羞;安慕:平静|none',
   ].join('\n');
   const downhill = gm1(), sect = loadPresentation({ GameMode: 0, randIdx: 1 });
-  downhill.setFrames(text); sect.setFrames(text);
+  downhill.setFrames(text); sect.setFrames(text.replaceAll('沙漠', '山门'));
   go(downhill, 0);
   await sect.pres().enter({ pageIndex: 0, curtain: false });
   const expected = [2, 2, 4, 6, 8, 8, 8, 8, 8];
   for (let i = 1; i < 10; i++) {
     await go(downhill, i); await sect.pres().goto(i);
     assert.equal(downhill.bridgeCalls.curtain.length, expected[i - 1], `frame ${i}`);
-    assert.deepEqual(downhill.bridgeCalls.curtain, sect.bridgeCalls.curtain);
+    assert.deepEqual(downhill.bridgeCalls.curtain.map(c => c.detail ? {...c, detail: c.detail.replace('沙漠', '山门')} : c), sect.bridgeCalls.curtain);
   }
   assert.deepEqual(downhill.bridgeCalls.curtain[0], { cover: true, label: '第二回', detail: '09:10 · 沙漠', seal: '话本' });
   assert.deepEqual(downhill.emotionLayers().map(layer => imgOf(layer).alt), ['雨烛-害羞', '安慕-平静']);

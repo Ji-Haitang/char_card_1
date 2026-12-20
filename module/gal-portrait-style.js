@@ -31,9 +31,31 @@ var galPortraitStyle = (function () {
         return Number(mode) === 1 && style === 'pixel' ? 'modern' : style;
     }
     function onChange(listener) { if (typeof listener === 'function') listeners.push(listener); }
-    // 好感卡和山上 2D 操作层共用静态图；像素只用于演出，不改变这两处原有画风。
-    function modernStill(name) {
-        return read() === 'modern' ? _assetUrl('img/NPC/天山派人设新/' + name + '.webp') : null;
+    // 好感卡仅取静态图，操作层还取表情；像素只用于演出，两处继续沿用经典画风。
+    function menuCandidates(id, name, emotion, staticOnly) {
+        return galSceneResources.portraitCandidates({ npc: name, emotion: emotion }, {
+            skin: read() === 'modern' ? 'modern' : 'normal',
+            assetUrl: typeof _assetUrl === 'function' ? _assetUrl : null,
+            basePortrait: npcPortraits[id], staticOnly: staticOnly
+        });
     }
-    return Object.freeze({ KEY: KEY, read: read, write: write, resolve: resolve, onChange: onChange, modernStill: modernStill });
+    // 已耗尽时隐藏破图；重新切换风格或表情可以恢复。失败回调不得覆盖较新的选图。
+    function setMenuPortrait(img, urls, onMissing) {
+        var index = 0;
+        function load() {
+            var src = urls[index];
+            img.style.visibility = src ? '' : 'hidden';
+            if (src) img.src = src;
+            else img.onerror = null;
+        }
+        img.onerror = function failed() {
+            if (img.onerror !== failed) return;
+            if (onMissing) onMissing(urls[index]);
+            index++;
+            load();
+        };
+        load();
+    }
+    return Object.freeze({ KEY: KEY, read: read, write: write, resolve: resolve, onChange: onChange,
+        menuCandidates: menuCandidates, setMenuPortrait: setMenuPortrait });
 })();

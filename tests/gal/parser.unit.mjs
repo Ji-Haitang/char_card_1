@@ -6,7 +6,7 @@ import { loadParser, readFixture, read, pick, plain, uiHasParserBlock } from './
 assert.ok(uiHasParserBlock(), 'game-ui.js 应含 GAL_PARSER_BEGIN/END 切片标记');
 const companions = ['雨烛', '安慕'];
 
-test('legacy GM1 through GalParser still equals Phase 0 snapshot (byte-for-byte subset)', async () => {
+test('legacy GM1 through GalParser matches per-field snapshot (byte-for-byte subset)', async () => {
   const box = loadParser({ GameMode: 1, companionNPC: companions });
   const frames = box.parse(await readFixture('legacy-gm1.txt'));
   assert.deepEqual(pick(frames), JSON.parse(await read('tests/gal/fixtures/legacy-gm1.expected.json')));
@@ -45,14 +45,15 @@ test('new format GM1: non-companion cast members are kept without merging frames
   assert.deepEqual(frames[2].cast, [{ npc: '安慕', emotion: '平静' }]);
 });
 
-test('new format GM1: none scene is still rejected (G14 behaviour parity with legacy)', () => {
+test('new format GM1: first invalid scene defaults locally', () => {
   const box = loadParser({ GameMode: 1, companionNPC: companions });
   const frames = box.parse('甲。|none|09:00|雨烛:微笑|none\n乙。|沙漠|09:10|雨烛:平静|none');
-  assert.equal(frames.length, 1);
-  assert.equal(frames[0].text, '甲。\n\n乙。');
+  assert.deepEqual(frames.map(f => [f.text, f.scene, f.time, f.emotion]), [
+    ['甲。', '市集', '09:00', '微笑'], ['乙。', '沙漠', '09:10', '平静'],
+  ]);
 });
 
-test('new format GM0 fixture: whitelist = full roster, strict match, no fuzzy, scenes passthrough, frames never rejected', async () => {
+test('new format GM0 fixture: whitelist = full roster, strict match, no fuzzy, local scenes, frames never rejected', async () => {
   const box = loadParser({ GameMode: 0, companionNPC: [] });
   const frames = box.parse(await readFixture('new-gm0.txt'));
   assert.equal(frames.length, 10, 'GM0 每个标记行都是一帧');
@@ -69,8 +70,8 @@ test('new format GM0 fixture: whitelist = full roster, strict match, no fuzzy, s
   assert.deepEqual(frames[3].cast, [{ npc: '破阵子', emotion: 'none' }]); assert.equal(frames[3].time, '08:05');
   // 5 none cast
   assert.deepEqual(frames[4].cast, []); assert.equal(frames[4].npc, 'none'); assert.equal(frames[4].emotion, 'none');
-  // 6 非门派场景原样保留（渲染层负责回退）
-  assert.equal(frames[5].scene, '龟兹驿馆'); assert.deepEqual(frames[5].cast, [{ npc: '施延年', emotion: '害羞' }]);
+  // 6 非门派场景继承上帧
+  assert.equal(frames[5].scene, '伙房'); assert.deepEqual(frames[5].cast, [{ npc: '施延年', emotion: '害羞' }]);
   // 7 三个 NPC 只取前两个
   assert.deepEqual(frames[6].cast, [{ npc: '唐沐梨', emotion: '严肃' }, { npc: '洛潜幽', emotion: '不满' }]);
   // 8 “唐沐梨的侍女”（长度 6 > 3+2）丢弃，同段唐沐梨保留且不重复
@@ -99,14 +100,14 @@ test('GM0 strict NPC match: no similarity layer, +2 suffix tolerance, exact id',
   assert.equal(strict('none'), 'none');
 });
 
-test('GM0 legacy special-event sample: parsed, legacy=true, time=null, scene passthrough, non-roster NPC → none', async () => {
+test('GM0 legacy special-event sample: parsed, legacy=true, time=null, scene inheritance, non-roster NPC → none', async () => {
   const box = loadParser({ GameMode: 0 });
   const frames = box.parse(await readFixture('legacy-special-event.txt'));
   assert.equal(frames.length, 5);
   for (const f of frames) { assert.equal(f.legacy, true); assert.equal(f.time, null); }
   assert.deepEqual(frames[0].cast, [{ npc: '施延年', emotion: '悲伤' }]); assert.equal(frames[0].scene, '藏经阁');
   assert.equal(frames[2].npc, 'none'); assert.equal(frames[2].emotion, '悲伤'); assert.deepEqual(frames[2].cast, []);
-  assert.equal(frames[3].scene, '武侠门派', 'GM0 不走 matchScene，原样保留');
+  assert.equal(frames[3].scene, '藏经阁', 'GM0 延续上个门派地点');
 });
 
 test('GM0 legacy: non-roster NPC in legacy line is dropped but frame kept', () => {

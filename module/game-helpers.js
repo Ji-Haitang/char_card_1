@@ -580,42 +580,16 @@ const _npcOpaqueCanvasCache = new WeakMap();
 let npcTurnEmotions = {};
 const _npcEmotionDead = new Set(); // 按完整 URL 隔离不同画风的缺图记录
 
-function _npcEmotionCandidates(npc, emotion) {
-    const url = p => (typeof _assetUrl === 'function') ? _assetUrl(p) : p;
-    const still = typeof galPortraitStyle !== 'undefined' && galPortraitStyle.modernStill(npc.name);
-    const list = [];
-    for (const mood of new Set([emotion || '平静', '平静'])) {
-        const src = still
-            ? galSceneResources.portraitCandidates({ npc: npc.name, emotion: mood }, { skin: 'modern', assetUrl: url })[0]
-            : url(`img/表情差分和CG/${npc.name}/表情差分/${mood}.webp`);
-        if (!_npcEmotionDead.has(src)) list.push({ key: src, src });
-    }
-    if (still && !_npcEmotionDead.has(still)) list.push({ key: still, src: still });
-    if (typeof npcPortraits !== 'undefined' && npcPortraits && npcPortraits[npc.id]) {
-        list.push({ key: null, src: npcPortraits[npc.id] }); // npcPortraits 已含 _assetUrl 前缀，不可再包
-    }
-    return list;
-}
-
-// 给立绘 img 设置表情图源（404 逐级兜底：表情 → 平静 → npcPortraits 常规立绘）
+// 复用 GAL 候选顺序，按 URL 跳过本会话已知缺图；切换表情后重新计算透明点击区域。
 function setNpcEmotionPortrait(img, npc, emotion) {
-    const candidates = _npcEmotionCandidates(npc, emotion);
-    if (!candidates.length) return;
-    if (img.dataset.emotionSrc === candidates[0].src) return; // 已是目标图：避免重复加载与 opaque 缓存失效
-    img.dataset.emotionSrc = candidates[0].src;
-    _npcOpaqueCanvasCache.delete(img); // 不同表情剪影不同，透明度点击判定必须重画
-    let i = 0;
-    img.onerror = function () {
-        if (candidates[i].key) _npcEmotionDead.add(candidates[i].key);
-        i++;
-        if (i < candidates.length) {
-            img.dataset.emotionSrc = candidates[i].src;
-            this.src = candidates[i].src;
-        } else {
-            this.onerror = null;
-        }
-    };
-    img.src = candidates[0].src;
+    const urls = galPortraitStyle.menuCandidates(npc.id, npc.name, emotion, false)
+        .filter(src => !_npcEmotionDead.has(src));
+    if (urls.length && img.getAttribute('src') === urls[0] && img.style.visibility !== 'hidden') return;
+    _npcOpaqueCanvasCache.delete(img);
+    galPortraitStyle.setMenuPortrait(img, urls, src => {
+        _npcEmotionDead.add(src);
+        _npcOpaqueCanvasCache.delete(img);
+    });
 }
 
 // 解析后的帧 → 回合表情表：同一 NPC 后出现覆盖先出现；花名册外的名字不记录（与演出白名单同口径）

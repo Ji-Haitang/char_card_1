@@ -28,10 +28,10 @@ test('only the upstream parser/controller exist; projection adds IDs without mut
     assert.equal(frames[0].sourceLine,null);assert.equal(frames[0].cgOwnerId,'A');
 });
 
-test('projection retains two-NPC and GM1 companion admission instead of importing a local roster',()=>{
+test('projection retains two-NPC and GM1 non-companion admission instead of importing a local roster',()=>{
     const b=setup(1);b.set('companionNPC',[b.names.A.name]);
     const frames=plain(b.get('presentationFrames').parseFrames(line(b,'正文','08:00',['A','B','C']),b.get('buildGalParseContext')(1)));
-    assert.deepEqual(frames[0].cast.map(a=>a.id),['A']);
+    assert.deepEqual(frames[0].cast.map(a=>a.id),['A','B']);
     b.set('GameMode',0);assert.equal(b.get('presentationFrames').parseFrames(line(b,'正文','08:00',['A','B','C']),b.get('buildGalParseContext')(0))[0].cast.length,2);
 });
 
@@ -112,5 +112,5 @@ test('shared renderer paints a frozen reading frame: snapshot world, anchor seat
     pres.clearLayers(stage);assert.equal(stage.children.length,0);
     // Live path is unchanged: no inline seats, scene tag present, live season/clock used.
     const live=pres.renderLayers(b.dom.viewport,{scene:'none',time:null,cast:[{npc:b.names.A.name,emotion:'平静'},{npc:b.names.B.name,emotion:'平静'}]},{mode:0});
-    assert.equal(live.querySelector('.slg-scene-layer img').src,'img/location/天山派_夏_昼.webp');assert.ok(live.querySelector('.slg-scene-tag'));assert.deepEqual(live.querySelectorAll('.slg-emotion-layer').map(l=>l.style.left),['',''],'居中演员不写百分比锚点');
+    assert.equal(live.querySelector('.slg-scene-layer img').src,'img/location/演武场_昼.webp');assert.ok(live.querySelector('.slg-scene-tag'));assert.deepEqual(live.querySelectorAll('.slg-emotion-layer').map(l=>l.style.left),['',''],'居中演员不写百分比锚点');
 });

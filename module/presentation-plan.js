@@ -78,12 +78,19 @@ var presentationPlan = (function () {
         var normalized={schema:value.schema,origin:value.origin,layout:value.layout,sourceHash:value.sourceHash,world:world(w),eventText:value.eventText,frames:frames,units:units};
         if(value.planHash!==hash(JSON.stringify(normalized)))bad('plan-hash');normalized.planHash=value.planHash;return normalized;
     }
-    function captureCurrent(source,origin,eventDescription){
+    function captureCurrent(source,origin,eventDescription,fallbackTime){
+        var parseContext=buildGalParseContext(GameMode);
+        parseContext.fallbackTime=GalParser.parseTime(fallbackTime)||null;
         var event=(typeof currentBattleEvent!=='undefined'&&currentBattleEvent)||(typeof currentRandomEvent!=='undefined'&&currentRandomEvent);
-        return create(source,{origin:origin,mode:GameMode,mapLocation:mapLocation,seasonStatus:seasonStatus,dayNightStatus:dayNightStatus,cgVariant:typeof randIdx==='undefined'?1:randIdx,parseContext:buildGalParseContext(GameMode),eventText:typeof eventDescription==='string'?eventDescription:(event&&typeof event.事件描述==='string'?event.事件描述:'')});
+        return create(source,{origin:origin,mode:GameMode,mapLocation:mapLocation,seasonStatus:seasonStatus,dayNightStatus:dayNightStatus,cgVariant:typeof randIdx==='undefined'?1:randIdx,parseContext:parseContext,eventText:typeof eventDescription==='string'?eventDescription:(event&&typeof event.事件描述==='string'?event.事件描述:'')});
     }
-    function withCurrentWorld(source,prepared){
+    function withCurrentWorld(source,prepared,fallbackTime){
         var plan=validate(source,prepared);
+        // 配音预排早于结算；只在正文及分页完全一致时更新展示字段，保持语音单元定位不变。
+        if(arguments.length>2){
+            var current=captureCurrent(source,plan.origin,plan.eventText,fallbackTime);
+            if(current.frames.length===plan.frames.length && current.frames.every(function(f,i){return f.text===plan.frames[i].text;}))return current;
+        }
         plan.world=world({mode:GameMode,mapLocation:mapLocation,seasonStatus:seasonStatus,dayNightStatus:dayNightStatus,cgVariant:typeof randIdx==='undefined'?1:randIdx});
         delete plan.planHash;plan.planHash=hash(JSON.stringify(plan));
         return validate(source,plan);

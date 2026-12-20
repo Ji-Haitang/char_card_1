@@ -1281,17 +1281,17 @@
     <script src="module/game-utils.js"></script>
     <script src="module/game-state.js?v=20261216-defaults"></script>
     <!-- 舞台素材规则（场景图/立绘/CG/地点匾）唯一来源：galPresentation.renderLayers 与横屏阅卷共用 -->
-    <script src="module/gal-scene-resources.js?v=20261215-portraits"></script>
+    <script src="module/gal-scene-resources.js?v=20261220-fallback"></script>
     <!-- 演出立绘风格（与「启用3D场景」解耦的独立显示偏好）：须先于 game-ui.js / presentation-adapter.js -->
-    <script src="module/gal-portrait-style.js?v=20261220-npc"></script>
+    <script src="module/gal-portrait-style.js?v=20261220-fallback"></script>
     <!-- 演出动效强度（关/标准/强）：须先于 gal-portrait-effects.js -->
     <script src="module/gal-portrait-motion.js?v=20261213-gal-motion"></script>
     <script src="module/gal-portrait-marks.js?v=20261216-rays"></script>
-    <script src="module/gal-portrait-effects.js?v=20261215-marks"></script>
-    <script src="module/game-ui.js?v=background-1218"></script>
-    <script src="module/profile-folio.js?v=20261220-npc"></script>
-    <script src="module/game-helpers.js?v=20261220-npc"></script>
-    <script src="module/game-events.js?v=bounty-return-1"></script>
+    <script src="module/gal-portrait-effects.js?v=20261220-fallback"></script>
+    <script src="module/game-ui.js?v=20261220-fallback"></script>
+    <script src="module/profile-folio.js?v=20261220-fallback"></script>
+    <script src="module/game-helpers.js?v=20261220-fallback"></script>
+    <script src="module/game-events.js?v=20261220-fallback"></script>
     <script src="module/special-event.js"></script>
     <script src="module/game-skills.js?v=stage-unify-20261118c"></script>
     
@@ -1330,7 +1330,7 @@
     <script src="module/side-quest-service.js?v=stage-unify-20261118c"></script>
     <script src="module/side-quest-runner.js?v=stage-unify-20261118c"></script>
     <script src="module/side-quest-panel.js?v=task-info-1"></script>
-    <script src="module/pipeline.js?v=background-1218"></script>
+    <script src="module/pipeline.js?v=20261220-fallback"></script>
     
     <!-- UI 模块 -->
     <script src="ui/config-modal.js?v=ai-speech-settings-1201"></script>
@@ -1351,7 +1351,7 @@
     <script src="module/speech/service.js?v=background-1218"></script>
 
     <script src="module/presentation-adapter.js?v=20261215-portraits"></script>
-    <script src="module/presentation-plan.js?v=import-commit-1203"></script>
+    <script src="module/presentation-plan.js?v=20261220-fallback"></script>
 
     <script src="module/speech/background.js?v=background-1218"></script>
     <script src="ui/speech/background.js?v=background-1218"></script>

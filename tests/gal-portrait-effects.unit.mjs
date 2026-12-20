@@ -162,6 +162,24 @@ test('候选失败记missing，成功才可复用；耗尽与超时释放回调�
   env.effects.dispose(env.root);
 });
 
+test('传统演出耗尽所有候选后不残留上一表情，回翻恢复已解码图片', async () => {
+  const env = environment();
+  const stable = portrait('A', '平静', { removeOnFail: false });
+  env.effects.update(env.root, [stable], options(0, 'enter'));
+  await ready(env, 'A.png');
+  const original = env.actor('A').querySelector('img');
+  env.effects.update(env.root, [portrait('A', '惊讶', { urls:['missing.png','still.png'], removeOnFail:false })], options(1));
+  env.pending('missing.png').reject(); await flush();
+  assert.notEqual(original.style.visibility, 'hidden');
+  env.pending('still.png').reject(); await flush();
+  assert.equal(original.style.visibility, 'hidden');
+  env.effects.update(env.root, [stable], options(0, 'seek'));
+  assert.equal(env.actor('A').querySelector('img'), original);
+  assert.equal(original.style.visibility, '');
+  assert.equal(env.requests.length, 3);
+  env.effects.dispose(env.root);
+});
+
 test('图片失败摘除演员后回看已缓存表情会重新挂载，不重复请求图片', async () => {
   const env = environment();
   env.effects.update(env.root, [portrait('A', '平静')], options(0, 'enter'));
