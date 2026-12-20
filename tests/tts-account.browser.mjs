@@ -13,6 +13,8 @@ await withPublicRound([],async p=>{
         ch.postMessage({url:location.origin+location.pathname+'?state='+state+'&code='+who});ch.close();
     }}});
     window.signIn=async user=>{who=user;await fishMcp.login()};
+    const relay='https://jxz-cors-proxy.nicholaswuai.workers.dev';
+    apiService.updateConfig({corsProxyEnabled:true,corsProxyUrl:relay+'/'});
     const original=window.fetch;
     window.fetch=async(url,o)=>{
         const u=new URL(url,location.href);
@@ -21,7 +23,9 @@ await withPublicRound([],async p=>{
             if(o.headers?.Authorization)throw Error('unexpected CDN auth');
             trace.downloads++;return new Response(u.pathname.slice(1));
         }
-        if(u.origin!=='https://api.fish.audio')throw Error('fixture boundary');
+        if(u.origin===relay){
+            if(u.pathname!=='/'||u.searchParams.get('target')!=='https://api.fish.audio/mcp')throw Error('unexpected relay target');
+        }else if(u.origin!=='https://api.fish.audio'||!u.pathname.startsWith('/oauth/'))throw Error('fixture boundary');
         if(u.pathname==='/oauth/register')return Response.json({client_id:'local'});
         if(u.pathname==='/oauth/revoke')return new Response(null,{status:204});
         if(u.pathname==='/oauth/token'){
@@ -29,7 +33,7 @@ await withPublicRound([],async p=>{
             if(!f.get('code')){trace.refresh++;if(window.expire)return Response.json({error:'invalid_grant'},{status:400})}
             return Response.json({token_type:'Bearer',access_token:user,refresh_token:user,expires_in:3600});
         }
-        if(u.pathname!=='/mcp')throw Error('unexpected route');
+        if(u.origin!==relay)throw Error('unexpected route');
         const user=o.headers.Authorization.split(' ')[1];
         if(!['A','B'].includes(user))throw Error('bad fake user');
         const {id,method,params}=JSON.parse(o.body);
