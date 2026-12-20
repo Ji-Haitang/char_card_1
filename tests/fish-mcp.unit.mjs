@@ -18,8 +18,9 @@ test('Android uses native transport and reads package_balance independently of A
     }}}};
     const api=vm.runInNewContext(source+'\nfishMcp',{Capacitor,fishAuth:{token:async()=>'fixture'},Response,AbortController,setTimeout,clearTimeout,TextEncoder});
     assert.equal(await api.balance(),0);
+    assert.deepEqual(methods,['initialize','notifications/initialized','tools/call']);
     await assert.rejects(api.synthesize(line),/不足/);
-    assert.deepEqual(methods,['initialize','notifications/initialized','tools/list','tools/call','tools/call']);
+    assert.deepEqual(methods,['initialize','notifications/initialized','tools/call','tools/list','tools/call']);
 });
 test('native recovery uses exact history and anonymous CDN request, no paid call',async()=>{
     const calls=[];

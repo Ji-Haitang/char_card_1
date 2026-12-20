@@ -23,6 +23,31 @@ for(const kind of ['JSON','MessagePack'])test('Fish '+kind+' request and MP3 res
         const upstream=new Response(mp3,{status:201,statusText:'Created',headers:{'Content-Type':'audio/mpeg','Content-Length':String(mp3.length),'X-Fixture':'retained'}});upstreamBody=upstream.body;return upstream;});
     const response=await proxy.fetch(incoming);assert.equal(response.body,upstreamBody);assert.equal(response.status,201);assert.equal(response.statusText,'Created');assert.equal(response.headers.get('content-type'),'audio/mpeg');assert.equal(response.headers.get('x-fixture'),'retained');assert.deepEqual(Buffer.from(await response.arrayBuffer()),mp3);assert.equal(calls,1);
 });
+test('Fish MCP forwards only account headers, exposes the session and preserves SSE',async()=>{
+    const target='https://api.fish.audio/mcp';
+    const upstream=new Response('data: fixture\n\n',{headers:{'Content-Type':'text/event-stream','Mcp-Session-Id':'next','X-Echo':TOKEN}});
+    const response=await worker(async(url,init)=>{
+        assert.equal(url,target);assert.equal(init.redirect,'manual');
+        assert.deepEqual([...init.headers.keys()].sort(),['accept','authorization','content-type','mcp-protocol-version','mcp-session-id']);
+        assert.equal(init.headers.get('mcp-session-id'),'current');
+        return upstream;
+    }).fetch(request({target,headers:{Accept:'application/json, text/event-stream','Mcp-Session-Id':'current','MCP-Protocol-Version':'2025-06-18','X-API-Key':'other'}}));
+    assert.equal(response.body,upstream.body);
+    assert.equal(response.headers.get('mcp-session-id'),'next');
+    assert.equal(response.headers.get('x-echo'),null);
+    assert.match(response.headers.get('access-control-expose-headers'),/mcp-session-id/);
+    await response.body.cancel();
+});
+test('Fish MCP distinguishes upstream rejection from relay failure and never follows redirects',async()=>{
+    for(const status of [403,429,307]){
+        let calls=0;
+        const r=await worker(async()=>{calls++;return new Response(TOKEN,{status,headers:{Location:'https://example.invalid','Retry-After':'4'}})}).fetch(request({target:'https://api.fish.audio/mcp'}));
+        assert.equal(calls,1);assert.equal(r.status,status===307?502:status);
+        assert.equal(r.headers.get('x-jxz-mcp-source'),status===307?'relay':'upstream');
+        assert.equal(r.headers.get('location'),null);assert.equal(await r.text(),'');
+        if(status===429)assert.equal(r.headers.get('retry-after'),'4');
+    }
+});
 test('model is forwarded exactly and not invented when absent',async()=>{
     for(const model of ['drama-3','fixture-model']){const response=await worker(async(url,init)=>{assert.equal(init.headers.get('model'),model);return new Response(mp3,{headers:{'content-type':'audio/mpeg'}});}).fetch(request({headers:{model}}));assert.equal(response.status,200);await response.body.cancel();}
     const incoming=request();incoming.headers.delete('model');const response=await worker(async(url,init)=>{assert.equal(init.headers.has('model'),false);return new Response(null,{status:204});}).fetch(incoming);assert.equal(response.status,204);

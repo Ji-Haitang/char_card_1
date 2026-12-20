@@ -1,22 +1,27 @@
 // Fish Account MCP. Round workers bound concurrency; only initialization and budget snapshots are shared.
 var fishMcp = (function () {
     'use strict';
-    // Only the bundled loopback server advertises the relay. Never send OAuth tokens to a configured public proxy.
+    // OAuth credentials must never follow a user-configurable chat proxy.
     const localRelay = globalThis.location?.hostname === '127.0.0.1' &&
         globalThis.document?.querySelector?.('meta[name="fish-local-relay"]')?.content === 'enabled';
-    const endpoint = localRelay ? '/_fish/mcp' : 'https://api.fish.audio/mcp';
-    function resolveEndpoint() {
-        if (localRelay) return endpoint;
+    const endpoint = 'https://api.fish.audio/mcp';
+    const relay = 'https://jxz-cors-proxy.nicholaswuai.workers.dev';
+    const relayConsent = 'fish.mcp.project-relay.v1';
+    function connection() {
+        const cap = globalThis.Capacitor;
+        if (cap?.isNativePlatform?.() && cap.getPlatform() === 'android') return {url:endpoint, label:'安卓原生'};
+        if (localRelay) return {url:'/_fish/mcp', label:'本机服务'};
+        if (!/^https?:$/.test(globalThis.location?.protocol)) return {url:endpoint, label:'Fish 直连'};
+        let enabled = false;
         try {
             const cfg = globalThis.apiService?.getConfig?.();
-            if (cfg?.corsProxyEnabled === true && typeof cfg.corsProxyUrl === 'string' && cfg.corsProxyUrl.trim()) {
-                const u = new URL(cfg.corsProxyUrl.trim());
-                if (u.protocol === 'https:' && !u.username && !u.password && !u.search && !u.hash) {
-                    return u.href.replace(/\/+$/, '') + '?target=' + encodeURIComponent(endpoint);
-                }
-            }
-        } catch (_) {}
-        return endpoint;
+            enabled = cfg?.corsProxyEnabled === true && [relay, relay + '/'].includes(cfg.corsProxyUrl?.trim());
+        } catch (_) { /* do not fall back to direct fetch */ }
+        try { enabled ||= sessionStorage.getItem(relayConsent) === relay; } catch (_) {}
+        return {url: relay + '/?target=' + encodeURIComponent(endpoint), label:'项目代理', needsConsent:!enabled};
+    }
+    function allowProjectRelay() {
+        sessionStorage.setItem(relayConsent, relay);
     }
     const version = '2025-06-18';
     const maxAudio = 16 * 1024 * 1024;
@@ -46,6 +51,8 @@ var fishMcp = (function () {
             const timer = setTimeout(stop, 180000);
             let submitted = false, ctx = { signal: controller.signal, stage: '授权' };
             try {
+                ctx.route = connection();
+                if (ctx.route.needsConsent) fail('请在语音配置中允许本标签页使用项目代理查询 Fish 积分。');
                 ctx.token = await fishAuth.token();
                 if (!ctx.token) fail('请先登录 Fish');
                 if (paid && fishAuth.billingAccepted && !fishAuth.billingAccepted())
@@ -121,8 +128,9 @@ var fishMcp = (function () {
         } finally { reader.cancel().catch(() => {}); }
     }
     async function rpc(ctx, state, method, params) {
-        ctx.stage = params.arguments?.dry_run ? '免费报价' : ({list_speech_history:'读取录音历史', get_credit_balance:'查询积分', text_to_speech:'提交合成', get_speech:'查询任务'})[params.name] || (method === 'tools/list' ? '获取模型列表' : '初始化');
         const notify = method === 'notifications/initialized';
+        ctx.stage = params.arguments?.dry_run ? '免费报价' : ({list_speech_history:'读取录音历史', get_credit_balance:'查询积分', text_to_speech:'提交合成', get_speech:'查询任务'})[params.name] ||
+            (notify ? '确认初始化' : method === 'tools/list' ? '获取语音工具' : '初始化');
         const id = notify ? undefined : ++sequence;
         const headers = { Authorization: 'Bearer ' + ctx.token, Accept: 'application/json, text/event-stream', 'Content-Type': 'application/json' };
         if (state.id) headers['Mcp-Session-Id'] = state.id;
@@ -140,7 +148,7 @@ var fishMcp = (function () {
             const body = typeof result.data === 'string' ? result.data : JSON.stringify(result.data);
             response = new Response(notify || result.status === 204 ? null : body, {status:result.status, headers:result.headers});
         } else {
-            response = await fetch(resolveEndpoint(), {method:'POST', headers, signal:ctx.signal, credentials:'omit', redirect:'error', referrerPolicy:'no-referrer', body:JSON.stringify(data)});
+            response = await fetch(ctx.route.url, {method:'POST', headers, signal:ctx.signal, credentials:'omit', redirect:'error', referrerPolicy:'no-referrer', body:JSON.stringify(data)});
         }
         if (response.status === 429) {
             const raw = response.headers.get('retry-after');
@@ -148,10 +156,13 @@ var fishMcp = (function () {
             throw Object.assign(new Error('Fish 请求限流（429）'), {code:'mcp', status:429,
                 rejectedSubmission:params.name === 'text_to_speech', retryAfterMs:Math.max(1000, delay || 1000)});
         }
-        if (response.status === 401 || response.status === 404) {
-            throw Object.assign(new Error('Fish 会话失效，请重新连接'), {code:'mcp', invalidSession:true});
+        if (!response.ok) {
+            const origin = response.headers.get('x-jxz-mcp-source');
+            const source = origin === 'upstream' ? 'Fish 上游' : origin === 'relay' ? '项目代理' : ctx.route.label;
+            const hint = response.status === 401 || response.status === 404 ? '，请重新登录 Fish' : '';
+            throw Object.assign(new Error(`Fish MCP ${ctx.stage}失败（${source} HTTP ${response.status}）${hint}`),
+                {code:'mcp', invalidSession:[401,403,404].includes(response.status)});
         }
-        if (!response.ok) fail('Fish MCP 请求失败（' + response.status + '）');
         if (notify) return;
         if (method === 'initialize') state.id = response.headers.get('mcp-session-id');
         const msg = await reply(response, id);
@@ -163,6 +174,9 @@ var fishMcp = (function () {
         const init = await rpc(ctx, state, 'initialize', {protocolVersion:version, capabilities:{}, clientInfo:{name:'jjburst-speech', version:'1.0'}});
         state.version = init.protocolVersion;
         await rpc(ctx, state, 'notifications/initialized', {});
+        return state;
+    }
+    async function loadSpeechTools(ctx, state) {
         let cursor;
         for (let page = 0; page < 12; page++) {
             const result = await rpc(ctx, state, 'tools/list', {cursor});
@@ -265,6 +279,10 @@ var fishMcp = (function () {
         if (!line.signal?.aborted && pending.has(key)) return pending.get(key);
         const job = run(line.signal, async (ctx, markSubmitted) => {
             const session = ctx.session;
+            // Balance is a standalone MCP tool. Only synthesis needs the voice schema.
+            session.tools ||= loadSpeechTools(ctx, session).catch(error => { session.tools = null; throw error; });
+            await session.tools;
+            if (ctx.signal.aborted) fail('已取消', 'aborted');
             const args = argumentsFor(line, session);
             if (recordings.has(key)) return fetchRecording(ctx, key, recordings.get(key));
             // Verified third-party voices cost twice the normal UTF-8 byte rate.
@@ -322,9 +340,14 @@ var fishMcp = (function () {
         return job;
     }
     return {
+        connection, allowProjectRelay,
         connected: () => fishAuth.connected(),
         login: async () => { reset(); return fishAuth.login(); },
-        logout: async () => { reset(); return fishAuth.logout(); },
+        logout: async () => {
+            reset();
+            try { globalThis.sessionStorage?.removeItem(relayConsent); } catch (_) {}
+            return fishAuth.logout();
+        },
         balance: () => run(null, async ctx => (await readCredits(ctx)).balance), synthesize
     };
 })();

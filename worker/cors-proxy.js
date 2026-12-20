@@ -112,9 +112,24 @@ export default {
       });
     }
 
-    // 构建转发请求头（只透传白名单 header）
+    const isMcp = targetUrl.href === 'https://api.fish.audio/mcp';
+    const mcpHeaders = {
+      ...CORS_HEADERS,
+      'Access-Control-Expose-Headers': 'mcp-session-id, retry-after, x-jxz-mcp-source',
+      'Cache-Control': 'no-store',
+      'X-JXZ-MCP-Source': 'relay',
+    };
+    function mcpError(status, source = 'relay', retryAfter = null) {
+      const headers = new Headers(mcpHeaders);
+      headers.set('X-JXZ-MCP-Source', source);
+      if (retryAfter) headers.set('Retry-After', retryAfter);
+      return new Response(null, {status, headers});
+    }
+    if (isMcp && request.method !== 'POST') return mcpError(405);
+    // Do not forward unrelated API credentials to the account endpoint.
     const forwardHeaders = new Headers();
-    for (const key of ALLOWED_HEADERS) {
+    const allowed = isMcp ? ['authorization', 'accept', 'content-type', 'mcp-session-id', 'mcp-protocol-version'] : ALLOWED_HEADERS;
+    for (const key of allowed) {
       const val = request.headers.get(key);
       if (val) forwardHeaders.set(key, val);
     }
@@ -141,9 +156,10 @@ export default {
         body: request.method !== 'GET' && request.method !== 'HEAD' ? request.body : undefined,
         // 保持流式传输
         duplex: 'half',
-        ...(isFishSpeech?{redirect:'manual',signal:request.signal}:{}),
+        ...(isFishSpeech || isMcp ? {redirect:'manual',signal:request.signal} : {}),
       });
     } catch (e) {
+      if (isMcp) return mcpError(request.signal.aborted ? 499 : 502);
       if(isFishSpeech)return speechError(request.signal.aborted?499:502,request.signal.aborted?'Speech request cancelled':'Speech upstream request failed');
       return new Response(JSON.stringify({ error: 'Upstream request failed: ' + e.message }), {
         status: 502,
@@ -151,6 +167,20 @@ export default {
       });
     }
 
+    if (isMcp) {
+      const { status, headers, body, redirected } = upstreamResponse;
+      if (redirected || !upstreamResponse.ok) {
+        body?.cancel().catch(() => {});
+        if (redirected || (status >= 300 && status < 400)) return mcpError(502);
+        return mcpError(status, 'upstream', headers.get('retry-after'));
+      }
+      const outgoing = new Headers(mcpHeaders);
+      outgoing.set('X-JXZ-MCP-Source', 'upstream');
+      for (const name of ['content-type', 'mcp-session-id']) {
+        if (headers.has(name)) outgoing.set(name, headers.get(name));
+      }
+      return new Response(body, {status, headers:outgoing});
+    }
     if(isFishSpeech){
       if(request.signal.aborted)return speechError(499,'Speech request cancelled');
       if(upstreamResponse.redirected||(upstreamResponse.status>=300&&upstreamResponse.status<400))return speechError(502,'Speech upstream redirect refused');

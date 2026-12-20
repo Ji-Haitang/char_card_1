@@ -28,5 +28,5 @@ try{
     }
     page.on('request',r=>{if(r.url().includes('/_fish/'))console.log(r.method(),r.headers().origin)});
     const result=await page.evaluate(async()=>{window.fishAuth={token:async()=>'fixture',connected:()=>true};return [await fishMcp.balance(),await (await fishMcp.synthesize({text:'hi',reference_id:'test',model:'s3-pro'})).text()]});
-    assert.deepEqual(result,[42,'ID3test']);assert.deepEqual(calls,['initialize','notifications/initialized','tools/list','get_credit_balance','list_speech_history','audio']);console.log('PASS browser relay and isolation');
+    assert.deepEqual(result,[42,'ID3test']);assert.deepEqual(calls,['initialize','notifications/initialized','get_credit_balance','tools/list','list_speech_history','audio']);console.log('PASS browser relay and isolation');
 }finally{await browser?.close();server.closeAllConnections();server.close()}

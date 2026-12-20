@@ -648,6 +648,14 @@ var speechUI = (function () {
         const connected = !!globalThis.fishMcp?.connected();
         if (!connected || (event?.type === 'fish-auth-change' && globalThis.fishAuth?.billingAccepted?.() === false))
             panel.querySelector('[name=acceptMcp]').checked = false;
+        const route = globalThis.fishMcp?.connection?.();
+        const consent = panel.querySelector('[data-mcp-relay]');
+        const hint = panel.querySelector('[data-mcp-route]');
+        if (hint && consent) {
+            hint.textContent = route?.label === '项目代理' ? '网页积分查询和配音会经项目代理 jxz-cors-proxy.nicholaswuai.workers.dev 转发 Fish 授权和请求，不使用自定义代理。' : '';
+            hint.hidden = !hint.textContent;
+            consent.hidden = !route?.needsConsent;
+        }
         panel.querySelector('[data-account]').textContent = connected ? '已登录' : '未登录';
         panel.querySelector('[data-action="login"]').hidden = connected;
         panel.querySelector('[data-action="logout"]').hidden = !connected;
@@ -694,6 +702,8 @@ var speechUI = (function () {
                 '<div id="speech-mcp" class="speech-mcp-box" hidden>' +
                 '<p class="speech-hint">网页积分不足时，Fish 可能后备扣除 API 余额。生成音频持链接即可访问，链接长期有效。</p>' +
                 '<label class="speech-checkbox-row"><input type="checkbox" name="acceptMcp"><span>我已了解并同意上述扣费和音频访问方式</span></label>' +
+                '<p class="speech-hint" data-mcp-route hidden></p>' +
+                '<button type="button" class="modal-btn" data-mcp-relay hidden>仅本标签页允许使用项目代理</button>' +
                 '<p class="speech-status" data-account role="status"></p>' +
                 '<div class="speech-actions-row"><button class="modal-btn" type="button" data-action="login">登录 Fish</button>' +
                 '<button class="modal-btn" type="button" data-action="balance">查询积分</button>' +
@@ -786,6 +796,14 @@ var speechUI = (function () {
                 displayChannel();
             };
             displayChannel();
+            panel.querySelector('[data-mcp-relay]').onclick = () => {
+                try {
+                    fishMcp.allowProjectRelay();
+                    refreshAccount();
+                } catch (_) {
+                    panel.querySelector('[data-account]').textContent = '无法保存授权，请允许当前标签页使用会话存储。';
+                }
+            };
             const actions = panel.querySelectorAll('[data-action]');
             actions.forEach(button => {
                 button.onclick = async () => {
