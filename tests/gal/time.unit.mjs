@@ -97,9 +97,14 @@ test('GM0 new-format fixture: last frame 08:30 wins even though earlier frames a
   assert.equal(box.get('currentGameTime'), '08:30');
 });
 
-test('frames rejected by GM1 whitelist do not contribute time (parity with what is rendered)', () => {
+test('GM1 非随行 NPC 的有效帧参与时间结算', () => {
   const box = loadTime({ GameMode: 1, companionNPC: companions });
-  // 第二行 NPC 非随行 → 整帧拒收并入残文 → 其时间不生效
   const { resolved } = box.applyFrom('甲。|沙漠|09:00|雨烛:平静|none\n乙。|沙漠|12:00|施延年:平静|none', sideNote('10:00'));
+  assert.deepEqual(resolved, { time: '12:00', source: 'frame' });
+});
+
+test('GM1 场景为 none 的拒收帧不覆盖上一有效时间', () => {
+  const box = loadTime({ GameMode: 1, companionNPC: companions });
+  const { resolved } = box.applyFrom('甲。|沙漠|09:00|雨烛:平静|none\n乙。|none|12:00|施延年:平静|none', sideNote('10:00'));
   assert.deepEqual(resolved, { time: '09:00', source: 'frame' });
 });

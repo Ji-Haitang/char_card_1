@@ -578,18 +578,19 @@ const _npcOpaqueCanvasCache = new WeakMap();
 // 回合级操作层表情立绘（仅 GameMode 0）：每回合开始默认全员「平静」，commit 后按本次回复帧中各 NPC
 // 最后出现的表情统一切换。纯展示图源替换，不写任何游戏变量；GameMode 1 与 3D 公告板不受影响。
 let npcTurnEmotions = {};
-const _npcEmotionDead = new Set(); // 已确认 404 的 "中文名|表情"，避免每次刷新重复请求
+const _npcEmotionDead = new Set(); // 按完整 URL 隔离不同画风的缺图记录
 
 function _npcEmotionCandidates(npc, emotion) {
     const url = p => (typeof _assetUrl === 'function') ? _assetUrl(p) : p;
-    const base = `img/表情差分和CG/${npc.name}/表情差分`;
+    const still = typeof galPortraitStyle !== 'undefined' && galPortraitStyle.modernStill(npc.name);
     const list = [];
-    if (emotion && emotion !== '平静' && !_npcEmotionDead.has(`${npc.name}|${emotion}`)) {
-        list.push({ key: `${npc.name}|${emotion}`, src: url(`${base}/${emotion}.webp`) });
+    for (const mood of new Set([emotion || '平静', '平静'])) {
+        const src = still
+            ? galSceneResources.portraitCandidates({ npc: npc.name, emotion: mood }, { skin: 'modern', assetUrl: url })[0]
+            : url(`img/表情差分和CG/${npc.name}/表情差分/${mood}.webp`);
+        if (!_npcEmotionDead.has(src)) list.push({ key: src, src });
     }
-    if (!_npcEmotionDead.has(`${npc.name}|平静`)) {
-        list.push({ key: `${npc.name}|平静`, src: url(`${base}/平静.webp`) });
-    }
+    if (still && !_npcEmotionDead.has(still)) list.push({ key: still, src: still });
     if (typeof npcPortraits !== 'undefined' && npcPortraits && npcPortraits[npc.id]) {
         list.push({ key: null, src: npcPortraits[npc.id] }); // npcPortraits 已含 _assetUrl 前缀，不可再包
     }
@@ -638,9 +639,11 @@ function refreshNpcEmotionPortraits() {
         const npc = (typeof npcs !== 'undefined' && npcs) ? npcs[portrait.dataset.npcId] : null;
         const img = portrait.querySelector('img');
         if (!npc || !img) return;
-        setNpcEmotionPortrait(img, npc, npcTurnEmotions[npc.name] || '平静');
+        setNpcEmotionPortrait(img, { ...npc, id: portrait.dataset.npcId }, npcTurnEmotions[npc.name] || '平静');
     });
 }
+
+if (typeof galPortraitStyle !== 'undefined') galPortraitStyle.onChange(refreshNpcEmotionPortraits);
 
 // 新回合开始：回到默认「平静」并立刻应用
 function resetNpcTurnEmotions() {

@@ -50,6 +50,21 @@ function selectProfilePage(panel, page) {
     panel.querySelector('.folio-scroll').scrollTop = 0;
 }
 
+function setRelationshipPortrait(img, id) {
+    const modern = galPortraitStyle.modernStill(npcs[id].name);
+    img.onerror = modern ? () => {
+        img.onerror = null;
+        img.src = npcPortraits[id];
+    } : null;
+    img.src = modern || npcPortraits[id];
+}
+
+galPortraitStyle.onChange(() => {
+    document.querySelectorAll('#relationship-grid .folio-npc img').forEach(img => {
+        setRelationshipPortrait(img, img.dataset.npcId);
+    });
+});
+
 function updateRelationshipsDisplay() {
     const grid = document.getElementById('relationship-grid');
     const fragment = document.createDocumentFragment();
@@ -58,7 +73,9 @@ function updateRelationshipsDisplay() {
         card.className = 'folio-card';
         card.innerHTML = `<button type="button" class="folio-npc"><img alt=""><span><strong></strong><i class="folio-track"><i></i></i><small></small></span></button><label><input type="checkbox">出场</label>`;
         const button = card.querySelector('button'), check = card.querySelector('input');
-        button.querySelector('img').src = npcPortraits[id];
+        const img = button.querySelector('img');
+        img.dataset.npcId = id;
+        setRelationshipPortrait(img, id);
         button.querySelector('strong').textContent = npc.name;
         button.querySelector('small').textContent = '好感度：' + npcFavorability[id];
         button.querySelector('.folio-track i').style.width = Math.max(0, Math.min(100, npcFavorability[id])) + '%';

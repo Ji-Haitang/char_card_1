@@ -21,19 +21,24 @@ test('legacy GameMode 1 parse output matches frozen snapshot', async () => {
   assert.deepEqual(frames, expected);
 });
 
-test('legacy baseline shape: rejected lines merge into next frame, tail uses last valid display', async () => {
+test('GM1 旧格式：非随行 NPC 独立成帧，none 场景并入下一帧，残文沿用最后展示', async () => {
   const box = loadParser({ GameMode: 1, companionNPC: companions });
   const frames = box.parse(await readFixture('legacy-gm1.txt'));
-  // 5 frames: 开头纯文本并入第1帧；施延年(非随行)与 none 场景两行被拒并入后续；末尾残文兜底
-  assert.equal(frames.length, 4);
-  assert.ok(frames[0].text.startsWith('你们一行人'), '开头纯文本并入首帧');
-  assert.deepEqual([frames[0].npc, frames[0].scene, frames[0].emotion, frames[0].cg], ['雨烛', '沙漠', '大笑', 'none']);
-  assert.ok(frames[1].text.includes('牵驼的老汉') && frames[1].text.includes('沙王'), '非随行 NPC 行文本并入下一帧');
-  assert.equal(frames[1].npc, '安慕');
-  assert.ok(frames[2].text.includes('绕什么') && frames[2].text.includes('篝火'), 'none 场景行文本并入下一帧');
-  assert.deepEqual([frames[2].npc, frames[2].scene, frames[2].emotion, frames[2].cg], ['雨烛', '山洞', '发情', '露胸']);
-  assert.equal(frames[3].text, '天快亮的时候，你被一阵驼铃声惊醒');
-  assert.deepEqual([frames[3].npc, frames[3].scene, frames[3].emotion, frames[3].cg], ['雨烛', '山洞', '发情', '露胸'], '残文沿用上一有效展示');
+  assert.equal(frames.length, 5);
+  const [first, visitor, companion, cave, tail] = frames;
+  const display = f => [f.npc, f.scene, f.emotion, f.cg];
+  assert.ok(first.text.startsWith('你们一行人踏着晨光'), '开头纯文本并入首帧');
+  assert.deepEqual(display(first), ['雨烛', '沙漠', '大笑', 'none']);
+  assert.deepEqual(display(visitor), ['施延年', '山道', '平静', 'none']);
+  assert.match(visitor.text, /牵驼的老汉/);
+  assert.equal(companion.npc, '安慕');
+  assert.match(companion.text, /沙王/);
+  assert.doesNotMatch(companion.text, /牵驼的老汉/);
+  assert.match(cave.text, /绕什么[\s\S]*篝火/);
+  assert.deepEqual(display(cave), ['雨烛', '山洞', '发情', '露胸']);
+  assert.equal(tail.tail, true);
+  assert.equal(tail.text, '天快亮的时候，你被一阵驼铃声惊醒');
+  assert.deepEqual(display(tail), display(cave), '残文沿用上一有效展示');
 });
 
 test('legacy parse: plain text without markers yields a single all-none frame; empty input yields []', () => {

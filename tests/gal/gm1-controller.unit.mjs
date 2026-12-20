@@ -31,10 +31,18 @@ function storyUi(globals = {}) {
   wrapper.appendChild(story); story.parentElement = wrapper; box.dom.body.appendChild(wrapper);
   const scene = box.dom.document.createElement('div'); scene.id = 'map-scene'; scene.className = 'scene active';
   box.dom.viewport.appendChild(scene);
-  box.run(uiSource.slice(uiSource.indexOf('function _slgLayerOptsGm1()'), uiSource.indexOf('// 更新日期显示')));
-  box.run(uiSource.slice(uiSource.indexOf('const INLINE_SPEECH_MARKER_RE'), uiSource.indexOf('function _buildHistoryPages')));
-  box.run(uiSource.slice(uiSource.indexOf('function updateStoryText(text)'), uiSource.indexOf('\n// =========================================================================', uiSource.indexOf('function updateStoryDisplay()'))));
-  box.run(uiSource.slice(uiSource.indexOf('function doGoToPage('), uiSource.indexOf('// 显示弹窗', uiSource.indexOf('function doGoToPage('))));
+  function loadSection(begin, end) {
+    const start = uiSource.indexOf(begin);
+    const stop = uiSource.indexOf(end, start + begin.length);
+    assert.ok(start >= 0 && stop > start, `game-ui.js 切片边界失效：${begin} → ${end}`);
+    box.run(uiSource.slice(start, stop));
+  }
+  loadSection('function _slgLayerOptsGm1(', 'function updateDateDisplay(');
+  loadSection('const INLINE_SPEECH_MARKER_RE', 'function _buildHistoryPages(');
+  // 包含原文解析、说话人及正文渲染依赖；不绑定 updateStoryText 的形参列表。
+  loadSection('function _escapeStoryHtml(', 'function displaySideQuestChoice(');
+  loadSection('function doGoToPage(', 'function showModal(');
+  assert.equal(box.run('typeof updateStoryText'), 'function', '正文切片缺少 updateStoryText');
   return box;
 }
 

@@ -176,7 +176,7 @@ const GalParser = (() => {
                     cast: finalNpc !== 'none' ? [{ npc: finalNpc, emotion }] : [],
                     npc: finalNpc, emotion
                 };
-                // GM1 沿用原规则：NPC 非随行或场景 none → 整帧拒收，文本并入下一帧；GM0 一律接受
+                // 旧格式 GM1：NPC 解析失败或场景为 none 时，正文并入后续帧；非随行 NPC 也可独立出场。
                 accept = ctx.gameMode === 0 ? true : (npcOk && scene !== 'none');
             } else {
                 // 新格式：正文|场景|HH:MM|NPC:表情;NPC:表情|NSFW
@@ -231,7 +231,7 @@ const GalParser = (() => {
     return Object.freeze({ parseFrames, lastTime, strictMatchNpc, parseTime });
 })();
 
-// 由宿主全局组装解析上下文：GameMode 1 白名单 = companionNPC；GameMode 0 白名单 = npcs 全花名册
+// 两种模式共用完整 NPC 花名册，不以随行名单限制出场。
 function buildGalParseContext(mode) {
     const gameMode = (typeof mode === 'number') ? mode : ((typeof GameMode !== 'undefined' && GameMode === 1) ? 1 : 0);
     const table = (typeof npcs !== 'undefined' && npcs) ? npcs : {};

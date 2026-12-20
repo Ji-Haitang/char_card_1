@@ -31,5 +31,9 @@ var galPortraitStyle = (function () {
         return Number(mode) === 1 && style === 'pixel' ? 'modern' : style;
     }
     function onChange(listener) { if (typeof listener === 'function') listeners.push(listener); }
-    return Object.freeze({ KEY: KEY, read: read, write: write, resolve: resolve, onChange: onChange });
+    // 好感卡和山上 2D 操作层共用静态图；像素只用于演出，不改变这两处原有画风。
+    function modernStill(name) {
+        return read() === 'modern' ? _assetUrl('img/NPC/天山派人设新/' + name + '.webp') : null;
+    }
+    return Object.freeze({ KEY: KEY, read: read, write: write, resolve: resolve, onChange: onChange, modernStill: modernStill });
 })();
