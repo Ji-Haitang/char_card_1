@@ -686,9 +686,6 @@ var speechUI = (function () {
                 's3-pro-free': 'S3 Pro Free（免费 · 公平使用限流）',
                 'drama-3': 'Drama 3（戏剧表现力）',
             };
-            const modelOptions = speechDrama3.models
-                .map(model => `<option value="${model}">${modelLabels[model] || model}</option>`)
-                .join('');
             root.innerHTML =
                 '<p class="speech-intro">Fish 配音：主回复同次提供台词归属与简短表现描述。整轮朗读默认关闭；连接与参考保存于本机，声音按相应按钮或开关生成。</p>' +
                 '<div id="speech-round-controls" class="speech-card"></div>' +
@@ -697,7 +694,7 @@ var speechUI = (function () {
                 '<h4 class="speech-card-title">连接与模型</h4>' +
                 '<div class="speech-grid-2">' +
                 '<label class="speech-field">配音渠道<select name="channel"><option value="api">Fish API</option><option value="mcp">Fish 网页积分（MCP）</option></select></label>' +
-                `<label class="speech-field">配音模型<select name="model">${modelOptions}</select></label>` +
+                '<label class="speech-field">配音模型<select name="model"></select></label>' +
                 '</div>' +
                 '<div id="speech-mcp" class="speech-mcp-box" hidden>' +
                 '<p class="speech-hint">网页积分不足时，Fish 可能后备扣除 API 余额。生成音频持链接即可访问，链接长期有效。</p>' +
@@ -763,9 +760,15 @@ var speechUI = (function () {
                 };
             field('channel').value = settings.provider.channel || 'api';
             field('acceptMcp').checked = settings.provider.channel === 'mcp' && globalThis.fishAuth?.billingAccepted?.() !== false;
-            field('model').value = settings.provider.model ?? speechDrama3.model;
+            const savedModel = settings.provider.model ?? speechDrama3.model;
+            const selectedModels = { [field('channel').value]: savedModel };
+            if (field('channel').value === 'mcp') selectedModels.api = settings.provider.apiModel ?? savedModel;
             field('sceneD3').checked = settings.provider.sceneD3 === true;
-            field('model').onchange = field('sceneD3').onchange = showPrice;
+            field('model').onchange = () => {
+                selectedModels[field('channel').value] = field('model').value;
+                showPrice();
+            };
+            field('sceneD3').onchange = showPrice;
             // Chromium 会先删除选区，再过滤字母，导致非法替换被当成主动清空。
             field('concurrency').onbeforeinput = event => {
                 if (event.data && /[^0-9eE+.,-]/.test(event.data)) event.preventDefault();
@@ -775,12 +778,18 @@ var speechUI = (function () {
             field('concurrency').value = settings.provider.concurrency ? String(settings.provider.concurrency) : '';
             const panel = root.querySelector('#speech-mcp');
             function displayChannel() {
-                const mcp = field('channel').value === 'mcp';
+                const channel = field('channel').value;
+                const mcp = channel === 'mcp';
                 const connection = mcp ? null : speechTransport.describe();
-                for (const option of field('model').options) {
-                    const label = modelLabels[option.value] || option.value;
-                    option.textContent = mcp ? label.split('（')[0] + '（按积分计费）' : label;
-                }
+                const select = field('model');
+                const selected = selectedModels[channel] ?? select.value;
+                const models = speechDrama3.models.filter(model => channel === 'api' || model !== 's3-pro-free');
+                select.replaceChildren(...models.map(model => {
+                    const label = modelLabels[model] || model;
+                    return new Option(mcp ? label.split('（')[0] + '（按积分计费）' : label, model);
+                }));
+                select.value = models.includes(selected) ? selected : 's3-pro';
+                selectedModels[channel] = select.value;
                 panel.hidden = !mcp;
                 root.querySelector('#speech-api').hidden = mcp;
                 root.querySelector('#speech-api-note').hidden = mcp;
@@ -900,6 +909,7 @@ var speechUI = (function () {
                         apiKey: field('apiKey').value.trim(),
                         speed: Number(field('speed').value),
                         model: field('model').value,
+                        apiModel: selectedModels.api,
                         sceneD3: ['s3-pro', 's3-pro-free'].includes(field('model').value) && field('sceneD3').checked,
                         // 留空即清除已保存值，回到按路由自动选择。
                         concurrency: concurrency === '' ? null : Number(concurrency),

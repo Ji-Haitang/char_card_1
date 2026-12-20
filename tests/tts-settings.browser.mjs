@@ -20,7 +20,17 @@ await withPublicRound(['「公开测试。」【D；平静】|山门|12:00|萧�
  }
  const price=()=>p.evaluate(()=>({label:document.querySelector('#speech-config-form [name=model]').selectedOptions[0].text,price:document.querySelector('#speech-price').innerText,route:document.querySelector('#speech-scene-d3').checked,overflow:document.querySelector('#speech-config-form').scrollWidth-document.querySelector('#speech-config-form').clientWidth}));
  const off=await price();log(off);await click('#speech-scene-d3');const on=await price();log(on);
- await p.select(field('channel'),'mcp');const mcp=await price();log(mcp);await click(field('acceptMcp'));await click(save);
+ const models=()=>p.$eval(field('model'),x=>[...x.options].map(option=>option.value));
+ const selected=()=>p.$eval(field('model'),x=>x.value);
+ const checkMcp=async()=>{
+  assert.deepEqual(await models(),['s3-pro','drama-3']);
+  assert.equal(await selected(),'s3-pro');
+ };
+ assert.deepEqual(await models(),['s3-pro','s3-pro-free','drama-3']);
+ await p.select(field('channel'),'mcp');await checkMcp();
+ await p.select(field('channel'),'api');assert.equal(await selected(),'s3-pro-free');
+ await p.select(field('channel'),'mcp');await checkMcp();
+ const mcp=await price();log(mcp);await click(field('acceptMcp'));await click(save);
  await p.waitForFunction(()=>document.querySelector('#speech-status').textContent);
  const result=await p.evaluate(async()=>({connected:fishMcp.connected(),saved:(await speechService.getConfig()).provider.channel,status:document.querySelector('#speech-status').textContent}));log(result);
  if(process.env.BASELINE)return;
@@ -35,5 +45,12 @@ await withPublicRound(['「公开测试。」【D；平静】|山门|12:00|萧�
  await p.select(field('model'),'drama-3');const d3=await price();log(d3,await p.evaluate(()=>new Date().toISOString()));
  if(!process.env.PROBE){assert.equal(accepted,false);assert.doesNotMatch(d3.label,/\$/)}
  await p.select(field('channel'),'mcp');assert.equal(await p.$eval(field('acceptMcp'),x=>x.checked),false);
- log('MCP 拒绝、同意保存、重开、API 往返清除确认通过');
+ await checkMcp();
+ await p.select(field('model'),'drama-3');
+ await p.select(field('channel'),'api');assert.equal(await selected(),'drama-3');
+ await p.select(field('channel'),'mcp');assert.equal(await selected(),'drama-3');
+ await p.evaluate(()=>speechService.saveConfig({provider:{kind:'fish-drama3',channel:'mcp',model:'s3-pro-free'}}).then(()=>undefined));
+ await reopen();await checkMcp();
+ await p.select(field('channel'),'api');assert.equal(await selected(),'s3-pro-free');
+ log('MCP 隐藏 Free、旧配置、渠道切换和保存重开验证通过');
 });
