@@ -5,6 +5,19 @@ var fishMcp = (function () {
     const localRelay = globalThis.location?.hostname === '127.0.0.1' &&
         globalThis.document?.querySelector?.('meta[name="fish-local-relay"]')?.content === 'enabled';
     const endpoint = localRelay ? '/_fish/mcp' : 'https://api.fish.audio/mcp';
+    function resolveEndpoint() {
+        if (localRelay) return endpoint;
+        try {
+            const cfg = globalThis.apiService?.getConfig?.();
+            if (cfg?.corsProxyEnabled === true && typeof cfg.corsProxyUrl === 'string' && cfg.corsProxyUrl.trim()) {
+                const u = new URL(cfg.corsProxyUrl.trim());
+                if (u.protocol === 'https:' && !u.username && !u.password && !u.search && !u.hash) {
+                    return u.href.replace(/\/+$/, '') + '?target=' + encodeURIComponent(endpoint);
+                }
+            }
+        } catch (_) {}
+        return endpoint;
+    }
     const version = '2025-06-18';
     const maxAudio = 16 * 1024 * 1024;
     let sequence = 0, epoch = 0, session;
@@ -127,7 +140,7 @@ var fishMcp = (function () {
             const body = typeof result.data === 'string' ? result.data : JSON.stringify(result.data);
             response = new Response(notify || result.status === 204 ? null : body, {status:result.status, headers:result.headers});
         } else {
-            response = await fetch(endpoint, {method:'POST', headers, signal:ctx.signal, credentials:'omit', redirect:'error', referrerPolicy:'no-referrer', body:JSON.stringify(data)});
+            response = await fetch(resolveEndpoint(), {method:'POST', headers, signal:ctx.signal, credentials:'omit', redirect:'error', referrerPolicy:'no-referrer', body:JSON.stringify(data)});
         }
         if (response.status === 429) {
             const raw = response.headers.get('retry-after');

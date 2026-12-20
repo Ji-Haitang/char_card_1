@@ -12,9 +12,9 @@ function request({target=FISH,method='POST',body='{"text":"公开测试。","ref
 const deferred=()=>{let resolve;const promise=new Promise(r=>{resolve=r;});return{promise,resolve};};
 async function safeError(response,status){assert.equal(response.status,status);assert.equal(response.headers.get('content-type'),'application/json');assert.equal(response.headers.get('access-control-allow-origin'),'*');assert.equal(response.headers.get('location'),null);const text=await response.text();assert.ok(!text.includes(TOKEN));assert.ok(!text.includes('untrusted-echo'));assert.equal(typeof JSON.parse(text).error,'string');assert.ok(!response.statusText.includes(TOKEN));}
 
-test('preflight adds model to the existing upstream allowlist only',async()=>{
-    let calls=0;const response=await worker(()=>{calls++;throw Error('No preflight upstream');}).fetch(request({method:'OPTIONS',headers:{Origin:'https://game.example','Access-Control-Request-Method':'POST','Access-Control-Request-Headers':'authorization,content-type,model'}}));
-    assert.equal(response.status,204);assert.equal(calls,0);assert.deepEqual(response.headers.get('access-control-allow-headers').split(',').map(s=>s.trim()).sort(),['content-type','authorization','model','x-api-key','anthropic-version','anthropic-beta','x-goog-api-key'].sort());assert.equal(response.headers.get('access-control-max-age'),'86400');
+test('preflight adds model and MCP headers to the existing upstream allowlist only',async()=>{
+    let calls=0;const response=await worker(()=>{calls++;throw Error('No preflight upstream');}).fetch(request({method:'OPTIONS',headers:{Origin:'https://game.example','Access-Control-Request-Method':'POST','Access-Control-Request-Headers':'authorization,content-type,model,accept,mcp-session-id,mcp-protocol-version'}}));
+    assert.equal(response.status,204);assert.equal(calls,0);assert.deepEqual(response.headers.get('access-control-allow-headers').split(',').map(s=>s.trim()).sort(),['content-type','authorization','model','accept','mcp-session-id','mcp-protocol-version','x-api-key','anthropic-version','anthropic-beta','x-goog-api-key'].sort());assert.equal(response.headers.get('access-control-expose-headers'),'mcp-session-id');assert.equal(response.headers.get('access-control-max-age'),'86400');
 });
 for(const kind of ['JSON','MessagePack'])test('Fish '+kind+' request and MP3 response bytes are transparent',async()=>{
     const bytes=kind==='JSON'?Buffer.from('{"text":"[轻声] 公开测试。","reference_id":"fixture","format":"mp3"}'):new Uint8Array([0x81,0xa4,0x74,0x65,0x78,0x74,0xa2,0x68,0x69]);

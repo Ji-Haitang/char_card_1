@@ -24,12 +24,16 @@ const ALLOWED_HEADERS = [
   'anthropic-beta',
   'x-goog-api-key',
   'model',
+  'accept',
+  'mcp-session-id',
+  'mcp-protocol-version',
 ];
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
   'Access-Control-Allow-Headers': ALLOWED_HEADERS.join(', '),
+  'Access-Control-Expose-Headers': 'mcp-session-id',
   'Access-Control-Max-Age': '86400',
 };
 
