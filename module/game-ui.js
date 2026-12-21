@@ -93,10 +93,20 @@ const GalParser = (() => {
         return normalized && normalized !== 'none' ? normalized : null;
     };
     // 只从当前回复向前找场景，首帧使用本次解析传入的所在地。
-    function resolveScene(raw, ctx, previous) {
-        const scene = ctx.gameMode === 0 ? raw : (ctx.matchScene ? ctx.matchScene(raw) : raw);
-        if (scene && scene !== 'none' && (!ctx.validScene || ctx.validScene(scene))) return scene;
-        return previous || ctx.defaultScene || 'none';
+    function resolveScene(field, ctx, previous, line) {
+        const raw = normalizeNone(field);
+        const scene = ctx.gameMode === 0 ? (ctx.normalizeSectScene?.(raw) ?? raw) : (ctx.matchScene ? ctx.matchScene(raw) : raw);
+        if (scene && scene !== 'none' && (!ctx.validScene || ctx.validScene(scene))) {
+            if (scene !== raw) ctx.log?.('[GalScene] 场景归一化', { line, field, scene });
+            else if (ctx.gameMode === 0 && scene !== (previous || ctx.defaultScene)) {
+                ctx.log?.('[GalScene] 模型指定转场', { line, field, from: previous || ctx.defaultScene, scene });
+            }
+            return scene;
+        }
+        const fallback = previous || ctx.defaultScene || 'none';
+        ctx.log?.('[GalScene] 场景回退', { line, field, reason: raw === 'none' ? '未指定' : '未知场景',
+            source: previous ? '本轮前段' : '默认地点', fallback });
+        return fallback;
     }
     // 时间缺失或格式错误时，仍可通过角色列表辨识新格式。旧格式的角色名优先于歧义字段。
     function isNewFormat(parts, ctx) {
@@ -159,6 +169,7 @@ const GalParser = (() => {
             const parts = rawLine.split('|');
             // 分隔符数量不符时无法可靠判断字段边界，保留整行，不能截断正文。
             if (parts.length !== 5) {
+                if (parts.length > 1 && i < lines.length - 1) log('[GalScene] 字段数量异常，合并正文', { line: i + 1, fields: parts.length });
                 currentTextBlock.push(rawLine.trim());
                 continue;
             }
@@ -167,11 +178,11 @@ const GalParser = (() => {
             if (!isNewFormat(parts, ctx)) {
                 // 旧五元组：正文|NPC|场景|表情|CG
                 const npcRaw = normalizeNone(parts[1]);
-                const sceneRaw = normalizeNone(parts[2]);
+                const sceneRaw = parts[2];
                 const emotionRaw = normalizeNone(parts[3]);
                 const cgRaw = normalizeNone(parts[4]);
                 const npc = resolveNpc(npcRaw, ctx);
-                const scene = resolveScene(sceneRaw, ctx, lastValidDisplay?.scene);
+                const scene = resolveScene(sceneRaw, ctx, lastValidDisplay?.scene, i + 1);
                 const emotion = normalizeEmotion(emotionRaw, ctx);
                 const cg = normalizeCG(cgRaw, ctx);
                 const npcOk = npc !== null;
@@ -185,9 +196,9 @@ const GalParser = (() => {
             } else {
                 const time = parseTime(parts[2]) || null;
                 // 新格式：正文|场景|HH:MM|NPC:表情;NPC:表情|NSFW
-                const sceneRaw = normalizeNone(parts[1]);
+                const sceneRaw = parts[1];
                 const cgRaw = normalizeNone(parts[4]);
-                const scene = resolveScene(sceneRaw, ctx, lastValidDisplay?.scene);
+                const scene = resolveScene(sceneRaw, ctx, lastValidDisplay?.scene, i + 1);
                 const cg = normalizeCG(cgRaw, ctx);
                 const dropped = [];
                 const cast = parseCast(parts[3], ctx, dropped);
@@ -241,13 +252,15 @@ function buildGalParseContext(mode) {
         userLocation: typeof userLocation === 'string' ? userLocation : '',
         mapLocation: typeof mapLocation === 'string' ? mapLocation : '' };
     const resources = typeof galSceneResources !== 'undefined' && galSceneResources;
+    const normalizeSectScene = name => gameMode === 0 && resources ? resources.normalizeSectScene(name, locations) : name;
     const sect = name => resources ? resources.isValidSectScene(name, locations) : Object.values(locations).includes(name);
     return {
         gameMode,
         roster,
         defaultScene: resources ? resources.defaultScene(world) : 'none',
         validScene: gameMode === 0 && resources ? sect : null,
-        knownScene: name => sect(name) || (typeof slgSceneOptions !== 'undefined' && slgSceneOptions.includes(name)),
+        normalizeSectScene,
+        knownScene: name => sect(normalizeSectScene(name)) || (typeof slgSceneOptions !== 'undefined' && slgSceneOptions.includes(name)),
         matchNpc: (name) => (typeof matchNPC === 'function') ? matchNPC(name) : name,
         matchScene: (scene) => (typeof matchScene === 'function') ? matchScene(scene) : scene,
         matchEmotion: (emo) => (typeof matchEmotion === 'function') ? matchEmotion(emo) : emo,
@@ -383,7 +396,7 @@ const galPresentation = (() => {
         return out;
     }
     // 一个图层一张 img：按候选链逐个尝试；缺图记入 missing；链耗尽时 removeOnFail 决定整层移除（CG 层、阅卷）还是保留（原演出场景/立绘口径）
-    function mountImage(layer, urls, alt, missing, removeOnFail) {
+    function mountImage(layer, urls, alt, missing, removeOnFail, key) {
         const d = doc();
         const img = d.createElement('img');
         let at = 0;
@@ -393,6 +406,7 @@ const galPresentation = (() => {
             img.onerror = function () {
                 if (missing) missing.add(urls[at]);
                 if (img.isConnected === false) { img.onerror = null; return; }
+                if (key === 'scene') console.warn('[GalScene] 背景加载失败', { scene: alt, failed: urls[at], next: urls[at + 1] || null });
                 at++;
                 if (at < urls.length) img.src = urls[at];
                 else { img.onerror = null; if (removeOnFail) layer.remove(); }
@@ -446,7 +460,7 @@ const galPresentation = (() => {
             owned.plates.delete(key);
             if (!urls.length) return null;
             const layer = d.createElement('div'); layer.className = className;
-            mountImage(layer, urls, alt, missing, removeOnFail);
+            mountImage(layer, urls, alt, missing, removeOnFail, key);
             owned.plates.set(key, { signature, layer });
             container.appendChild(layer);
             return layer;

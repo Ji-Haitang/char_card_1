@@ -413,13 +413,13 @@ function parseLLMResponse(response, mainTextContent) {
 
     // 解析用户位置变动
     if (GameMode === 0 && response && response.用户 && response.用户.位置变动 && response.用户.位置变动 !== 'none') {
-        const userNewLocation = response.用户.位置变动;
+        const userNewLocation = galSceneResources.normalizeSectScene(response.用户.位置变动, locationNames);
         console.log(`用户位置变动：${userNewLocation}`);
         
         // 查找对应的地点ID
         let userLocationId = null;
         for (const [locId, locName] of Object.entries(locationNames)) {
-            if (locName === userNewLocation.trim()) {
+            if (locName === userNewLocation) {
                 userLocationId = locId;
                 break;
             }
@@ -597,11 +597,11 @@ function parseLLMResponse(response, mainTextContent) {
                 if (npcData.位置变动) {
                     // 支持多种格式："演武场|议事厅|后山" 或 "伙房"
                     const locations = npcData.位置变动.split('|').map(loc => loc.trim());
-                    const toLocation = locations[locations.length - 1]; // 取最后一个位置
+                    const toLocation = galSceneResources.normalizeSectScene(locations[locations.length - 1], locationNames); // 取最后一个位置
                     
                     let toLocationId = null;
                     for (const [locId, locName] of Object.entries(locationNames)) {
-                        if (locName === toLocation.trim()) {
+                        if (locName === toLocation) {
                             toLocationId = locId;
                             break;
                         }

@@ -11,6 +11,13 @@ var galSceneResources = (function () {
     function isValidSectScene(name, locations) {
         return name === '天山派' || isSectLocation(name, locations);
     }
+    // 只剥离门派前缀和方位后缀，剩余内容须完整命中子场景，不能从多地点描述中猜测。
+    function normalizeSectScene(raw, locations) {
+        var name = typeof raw === 'string' ? raw.trim() : '';
+        if (isValidSectScene(name, locations)) return name;
+        var local = name.replace(/^天山派[·・:：/\s-]*/, '').replace(/(?:附近|内|里)$/, '').trim();
+        return isSectLocation(local, locations) ? local : name;
+    }
     // 对齐世界地图预览，按实际目录名修正「沙州」及外堡的「市集」。
     var mapDefaults = Object.freeze({
         天山派外堡: '市集', 博格达峰: '冰川', 伊州: '街道', 哈密绿洲: '村落', 高昌: '街道',
@@ -111,5 +118,5 @@ var galSceneResources = (function () {
         var variant = context.cgVariant === undefined ? 1 : context.cgVariant;
         return {key:focus.id + ':' + frame.cg + ':' + variant, npc:focus.npc, variant:variant, url:asset('img/表情差分和CG/' + focus.npc + '/色图/' + frame.cg + variant + '.webp', context)};
     }
-    return Object.freeze({isSectLocation:isSectLocation, isValidSectScene:isValidSectScene, defaultScene:defaultScene, sceneFor:sceneFor, sceneCandidates:sceneCandidates, portraitCandidates:portraitCandidates, cgFor:cgFor});
+    return Object.freeze({normalizeSectScene:normalizeSectScene, isSectLocation:isSectLocation, isValidSectScene:isValidSectScene, defaultScene:defaultScene, sceneFor:sceneFor, sceneCandidates:sceneCandidates, portraitCandidates:portraitCandidates, cgFor:cgFor});
 })();
