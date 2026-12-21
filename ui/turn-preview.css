@@ -1,0 +1,65 @@
+/* 让等待动画、可滚动的行动卡和横屏阅读栏分配同一块视窗，避免覆盖中断键。 */
+body #stream-mask.active.has-turn-preview {
+    box-sizing:border-box; gap:clamp(5px,1.3vmin,12px); padding-top:10px;
+}
+#stream-mask.has-turn-preview .stream-spinner {
+    width:clamp(32px,7vmin,66px);height:clamp(32px,7vmin,66px);margin-top:auto;
+}
+#stream-mask.has-turn-preview #stream-log {flex:none;line-height:1.35}
+#stream-mask.has-turn-preview .stage-wait-footer {position:relative;order:2;width:100%;flex:none}
+#turn-preview {
+    --accent:#943b2a; --line:#bc9261;
+    display:flex;flex-direction:column;position:relative;z-index:1;min-height:0;
+    width:min(90%,32rem);max-height:48%;box-sizing:border-box;margin:0 auto auto;
+    font:clamp(14px,1.9vmin,17px)/1.55 var(--font-serif,serif);
+    color:#362618;background:#fcf3df;border:1px solid var(--line);
+    box-shadow:inset 0 0 0 3px #fcf3df,inset 0 0 0 4px #bc926166,0 5px 20px #24191050;
+    padding:6px 14px 8px;
+}
+#turn-preview strong {display:flex;align-items:center;gap:8px;color:var(--accent);font-size:.95em;min-height:26px;padding-right:32px}
+body:not(.ui-style-pixel) #turn-preview strong::after {content:'自动发送中…';margin-left:auto;font-size:.87em;font-weight:400}
+#turn-preview .turn-preview-close {
+    position:absolute;right:4px;top:1px;z-index:2;display:grid;place-items:center;
+    width:38px;height:38px;padding:0;margin:0;box-sizing:border-box;cursor:pointer;
+    background:transparent;border:0;box-shadow:none;color:var(--accent);font:24px/1 sans-serif;
+    touch-action:manipulation;
+}
+#turn-preview .turn-preview-close:is(:hover,:focus-visible) {background:#aa90662b}
+#turn-preview .turn-preview-close:focus-visible {outline:2px solid currentColor;outline-offset:-5px}
+#turn-preview .turn-preview-close:active {background:#aa90664d}
+#turn-preview > div {
+    border-top:1px solid var(--line);margin-top:3px;padding-top:3px;
+    overflow:auto;overscroll-behavior:contain;touch-action:pan-y;white-space:pre-wrap;overflow-wrap:anywhere;
+    user-select:text;scrollbar-width:thin;
+}
+body.ui-style-flat #turn-preview {
+    --accent:#245e86;--line:#c1d5e4;background:#f8fcff;color:#203545;
+    border-radius:12px;box-shadow:0 5px 20px #15233540;font-family:system-ui,sans-serif;
+}
+/* 切角边框和名签装饰与像素对白共用，见 pixel-landscape.css。 */
+body.ui-style-pixel #turn-preview {
+    --accent:#f3deb2;--line:#b7ac914d;border:0;box-shadow:none;
+    font-family:var(--rouge-font,sans-serif);line-height:1.42;
+}
+body.ui-style-pixel #turn-preview strong {font-weight:400;letter-spacing:.08em}
+body.ui-style-pixel #turn-preview strong::before {
+    content:'';width:7px;height:7px;transform:rotate(45deg);margin:0 3px;
+    background:#eacf94;box-shadow:0 0 0 2px #23211e,0 0 0 3px #998764;
+}
+body.ui-style-pixel #turn-preview .turn-preview-context {color:#c8c1af;font-size:.91em}
+body.ui-style-pixel #turn-preview .turn-preview-close {top:2px;font-size:0}
+body.ui-style-pixel #turn-preview .turn-preview-close::before {
+    content:'';position:absolute;inset:0;margin:auto;width:3px;height:3px;background:currentColor;
+    box-shadow:-3px -3px,3px 3px,-3px 3px,3px -3px,-6px -6px,6px 6px,-6px 6px,6px -6px;
+}
+body.ui-style-pixel #turn-preview .turn-preview-close::after {
+    content:'';position:absolute;inset:6px;border:1px solid #b7ac9177;
+}
+body.layout-portrait #turn-preview {max-height:61%}
+body.layout-portrait #stream-mask.has-turn-preview #stream-log {
+    color:#fff6e4;background:#231e1be0;padding:2px 10px;border-radius:12px;
+}
+@media (max-height:480px), (max-width:480px) {
+    #turn-preview {font-size:14px;line-height:1.4;padding:5px 10px 6px;width:min(94%,28rem)}
+    #stream-mask.has-turn-preview #stream-log {font-size:13px;min-height:0}
+}

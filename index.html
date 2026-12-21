@@ -106,6 +106,7 @@
     <link rel="stylesheet" href="module/dialog-panel.css?v=1">
     <link rel="stylesheet" href="module/side-quest-panel.css?v=4">
     <link rel="stylesheet" href="ui/profile-folio.css">
+    <link rel="stylesheet" href="ui/turn-preview.css?v=20261221-close">
     <link rel="stylesheet" href="ui/stage-story.css?v=20261218-inline">
     <link rel="stylesheet" href="ui/gal-portrait-effects.css?v=20261215-marks">
     <link rel="stylesheet" href="ui/speech/playback.css?v=20261218-inline">
@@ -114,7 +115,7 @@
     <link rel="stylesheet" href="module/scrollbar-skin.css?v=1">
     <link rel="stylesheet" href="module/game-styles-rouge.css?v=voice-label-1218">
     <link rel="stylesheet" href="module/npc-selection.css?v=20261203-proportional-type">
-    <link rel="stylesheet" href="module/pixel-landscape.css?v=20261218-inline">
+    <link rel="stylesheet" href="module/pixel-landscape.css?v=20261221-close">
     <link rel="stylesheet" href="module/pixel-icons.css?v=20261216-sect">
     <link rel="stylesheet" href="module/pixel-dialogs.css?v=20261218-river">
     <script defer src="module/pixel-landscape.js?v=20261218-inline"></script>
@@ -1288,9 +1289,9 @@
     <script src="module/gal-portrait-motion.js?v=20261213-gal-motion"></script>
     <script src="module/gal-portrait-marks.js?v=20261216-rays"></script>
     <script src="module/gal-portrait-effects.js?v=20261220-fallback"></script>
-    <script src="module/game-ui.js?v=20261220-fallback"></script>
+    <script src="module/game-ui.js?v=20261221-turn"></script>
     <script src="module/profile-folio.js?v=20261220-fallback"></script>
-    <script src="module/game-helpers.js?v=20261220-fallback"></script>
+    <script src="module/game-helpers.js?v=20261221-turn"></script>
     <script src="module/game-events.js?v=20261220-fallback"></script>
     <script src="module/special-event.js"></script>
     <script src="module/game-skills.js?v=stage-unify-20261118c"></script>
@@ -1330,7 +1331,7 @@
     <script src="module/side-quest-service.js?v=stage-unify-20261118c"></script>
     <script src="module/side-quest-runner.js?v=stage-unify-20261118c"></script>
     <script src="module/side-quest-panel.js?v=task-info-1"></script>
-    <script src="module/pipeline.js?v=20261220-fallback"></script>
+    <script src="module/pipeline.js?v=20261221-close"></script>
     
     <!-- UI 模块 -->
     <script src="ui/config-modal.js?v=ai-speech-settings-1201"></script>
@@ -3008,6 +3009,21 @@ const outPut = `
             switchScene(locationId);
         }
 
+        // lastUserMessage 是供重生成使用的完整消息；空输入只复用行动正文。
+        function previousFreeAction(message) {
+            let text = typeof message === 'string' ? message.trim() : '';
+            const header = /^时间：第\d+年第\d+月第\d+周<br>季节：[^<]*<br>地点：[^<]*<br>(?:随行|在场)NPC：[^<]*<br>[^<]*?自由行动："/;
+            const footer = /"(?:<br>特殊事件：遭遇(?:随机事件|战斗))?$/;
+            // 兼容旧存档中已被重复包装的行动；不推断系统消息或残缺的行动。
+            do {
+                const prefix = header.exec(text);
+                const suffix = footer.exec(text);
+                if (!prefix || !suffix) return '';
+                text = text.slice(prefix[0].length, suffix.index).trim();
+            } while (/^时间：第\d+年第\d+月第\d+周<br>/.test(text));
+            return text;
+        }
+
         // 发送自由行动
         async function sendFreeAction() {
             if(typeof speechService!=='undefined'&&!speechService.guardProgress())return;
@@ -3021,12 +3037,13 @@ const outPut = `
             const week = remainingWeeks % 4 + 1;
             
             if (!actionContent) {
-                if (lastUserMessage) {
+                const previousAction = previousFreeAction(lastUserMessage);
+                if (previousAction) {
                     showConfirmModal(
                         '输入为空',
-                        `当前输入为空，将默认发送上轮输入内容：<br><br><div style="text-align:left;padding:8px 12px;background:rgba(0,0,0,0.05);border-radius:4px;max-height:120px;overflow-y:auto;font-size:0.9em;line-height:1.5;word-break:break-all;">${lastUserMessage}</div>`,
+                        `是否再次发送上轮自由行动？<br><br><div style="text-align:left;padding:8px 12px;background:rgba(0,0,0,0.05);border-radius:4px;max-height:120px;overflow-y:auto;font-size:0.9em;line-height:1.5;word-break:break-all;white-space:pre-wrap;">${_escapeHtml(previousAction)}</div>`,
                         () => {
-                            inputElement.value = lastUserMessage;
+                            inputElement.value = previousAction;
                             sendFreeAction();
                         }
                     );

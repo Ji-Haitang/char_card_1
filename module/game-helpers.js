@@ -141,6 +141,7 @@ async function handleMessageOutput(message) {
         if (!getRenderFunction()) {
             try {
                 return await pipeline.runTurn(message, {
+                    previewMessage: unprocessed_message,
                     // 在整轮锁内准备快照，避免保存快照的异步间隙重复发送并覆盖回滚现场。
                     prepare: async function() {
                         newWeek = /行动选择:新的一周开始了/.test(message) ? 1 : 0;

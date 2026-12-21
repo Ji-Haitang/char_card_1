@@ -1201,11 +1201,19 @@ function updateStoryText(text, options) {
     if (typeof speechPlaybackUI !== 'undefined' && text !== currentStoryText) speechPlaybackUI.invalidate();
     storySpeechPages = [];
     const storyElement = document.getElementById('story-text');
+    // 按请求而不是正文字符串区分新回复：相同回复也从头读，流式追加则不抢回页码。
+    const turn = options?.turnReading;
+    const firstRender = turn && !turn.previous;
+    const restore = options?.restoreReading?.source === text ? options?.restoreReading : null;
+    if (firstRender) {
+        turn.previous = { source: currentStoryText, page: currentPage, expanded: isStoryExpanded,
+            scroll: storyElement?.parentElement?.scrollTop || 0 };
+    }
     currentStoryText = text;
     storyHistoryOffset = 0;  // 新文本到达：回看偏移归零，展开态始终落在最新回合
 
     // 保存当前页码和展开状态
-    const previousPage = currentPage;
+    const previousPage = firstRender ? 0 : currentPage;
     const previousExpanded = isStoryExpanded;
     
     // 两种 GameMode 都先解析为演出帧：GameMode 1 页=帧（同现状）；GameMode 0 有标记行时页=帧一一对应，
@@ -1353,7 +1361,14 @@ function updateStoryText(text, options) {
             if (old) old.remove();
         }
     } catch (e) {}
+    if (restore) {
+        isStoryExpanded = restore.expanded;
+        currentPage = restore.page < storyPages.length ? restore.page : 0;
+    }
     updateStoryDisplay();
+    if ((firstRender || restore) && storyElement?.parentElement) {
+        storyElement.parentElement.scrollTop = restore?.scroll ?? 0;
+    }
 }
 
 // 修改 updateStoryDisplay 函数

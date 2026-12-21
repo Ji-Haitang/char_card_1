@@ -692,6 +692,7 @@ var pipeline = (function() {
         }
 
         // === 提交阶段（有副作用，按顺序可控）===
+        _clearTurnPreview();
         return await _finishWithSpeech(preprocessed, rawText, isRegenerate);
     }
 
@@ -705,7 +706,7 @@ var pipeline = (function() {
                     ? stripInlineSpeechMarkers(previewMainText)
                     : previewMainText;
                 var _previewOpts = previewMainText !== _cleanPreview ? { rawSource: previewMainText } : undefined;
-                updateStoryText(_cleanPreview, _previewOpts);
+                updateStoryText(_cleanPreview, { ..._previewOpts, turnReading: _turnReading });
                 if (_stageTurnTicket && typeof stageStory !== 'undefined') {
                     stageStory.updateWaitPreview(_stageTurnTicket, _cleanPreview, previewMainText);
                 }
@@ -722,7 +723,7 @@ var pipeline = (function() {
                 if (!_speechRequest) return;
                 var _history = storageService.loadUIConversation();
                 if (_history.length !== _uiCountBefore) return;
-                if (typeof renderMainText === 'function') renderMainText(_getLastAssistantContent(_history));
+                if (typeof renderMainText === 'function') renderMainText(_getLastAssistantContent(_history), { restoreReading: _turnReading?.previous });
             };
             // 整轮配音要等合成：正文已就绪，先放开阅读，只在视窗右下角报进度。
             var _reading = !!(_speechRequest && _speechRequest.kind === 'round');
@@ -746,6 +747,17 @@ var pipeline = (function() {
             }
         }
         return await _commitResponse(preprocessed, rawText, isRegenerate);
+    }
+
+    // 非流式或首批正文只在完成回调才出现时，横屏也要从新回复开头进入；
+    // 已有流式预览时由 updateWaitPreview 保留玩家翻到的句位。
+    function _renderCompletedMainText(mainText) {
+        if (!mainText || typeof renderMainText !== 'function') return;
+        renderMainText(mainText, { turnReading: _turnReading });
+        if (_stageTurnTicket) {
+            var clean = typeof stripInlineSpeechMarkers === 'function' ? stripInlineSpeechMarkers(mainText) : mainText;
+            stageStory.updateWaitPreview(_stageTurnTicket, clean, mainText);
+        }
     }
 
     /**
@@ -780,8 +792,9 @@ var pipeline = (function() {
                         mainText = stripInlineSpeechMarkers(mainText, { streaming: true });
                     }
                     if (mainText && typeof updateStoryText === 'function') {
-                        updateStoryText(mainText);
+                        updateStoryText(mainText, { turnReading: _turnReading });
                         if (_stageTurnTicket) stageStory.updateWaitPreview(_stageTurnTicket, mainText, rawPreview);
+                        if (!_uiDiag.renders) _clearTurnPreview();
                         _uiDiag.renders++;
                         if (_uiDiag.firstRender == null) _uiDiag.firstRender = Date.now() - _uiDiag.t0;
                     }
@@ -840,7 +853,7 @@ var pipeline = (function() {
                         var cleaned = responseParser.removeThinkingContent(fullText);
                         var mainText = responseParser.extractMainText(cleaned);
                         // 配音开启时这里只补齐预览，正式渲染仍由提交阶段按配音编排后的正文完成。
-                        if (mainText && typeof renderMainText === 'function') renderMainText(mainText);
+                        _renderCompletedMainText(mainText);
                     } catch (e) {}
                     resolve({ text: fullText, aborted: aborted, thinking: accumulatedThinking });
                 },
@@ -894,9 +907,7 @@ var pipeline = (function() {
             try {
                 var cleaned = responseParser.removeThinkingContent(result.content);
                 var mainText = responseParser.extractMainText(cleaned);
-                if (mainText && typeof renderMainText === 'function') {
-                    renderMainText(mainText);
-                }
+                _renderCompletedMainText(mainText);
             } catch (e) {}
             return result.content;
         } catch (err) {
@@ -987,7 +998,7 @@ var pipeline = (function() {
 
             // 5. 最终渲染（完整解析后的 mainText）
             if (typeof renderMainText === 'function') {
-                renderMainText(parsed.mainText, { rawSource: _speakerRawSource, fallbackTime });
+                renderMainText(parsed.mainText, { rawSource: _speakerRawSource, fallbackTime, turnReading: _turnReading });
             }
             // 5.1 操作层表情立绘统一切换（仅 GameMode 0；取本次回复各 NPC 末次表情，仅 commit 路径应用一次）
             if (typeof updateNpcTurnEmotions === 'function' && typeof refreshNpcEmotionPortraits === 'function') {
@@ -1262,7 +1273,7 @@ var pipeline = (function() {
             if (typeof sideQuestRunner !== 'undefined') sideQuestRunner.cancel();
             storageService.restoreFromSnapshot();
             if (typeof renderMainText === 'function') {
-                renderMainText(_getLastAssistantContent(storageService.loadUIConversation()));
+                renderMainText(_getLastAssistantContent(storageService.loadUIConversation()), { restoreReading: _turnReading?.previous });
             }
             if (typeof showModal === 'function') {
                 showModal('状态保存异常，已恢复到发送前状态。建议重新生成。');
@@ -1385,7 +1396,7 @@ var pipeline = (function() {
     // 放行：停止生成；只读的正文翻页控件（左右箭头、页码点、正文点击区、展开态历史页码跳转）——
     // 它们只切换正文显示，不改游戏状态、不发请求（GM0 忙碌期间翻页不进演出，见 game-ui doGoToPage）。
     var _BUSY_READONLY_SELECTOR = '#story-prev-btn, #story-next-btn, #page-indicator, .story-content-wrapper, ' +
-        '#story-history-page-input, #story-history-jump-btn, #stream-mask .stage-wait-pages, #stream-mask .stage-wait-prose';
+        '#turn-preview, #story-history-page-input, #story-history-jump-btn, #stream-mask .stage-wait-pages, #stream-mask .stage-wait-prose';
     function _blockBusyInteraction(event) {
         if (!isBusy()) return;
         var target = event.target;
@@ -1396,6 +1407,50 @@ var pipeline = (function() {
             !target.closest('#viewport-dock-layer, #viewport-task-btn, .scene, #sect-3d-root')) return;
         event.preventDefault();
         event.stopImmediatePropagation();
+    }
+
+    // 仅展示玩家行动，不展示预处理后的模型提示词。复用整轮锁，收到正文即收起。
+    function _showTurnPreview(message) {
+        var mask = document.getElementById('stream-mask');
+        if (!mask || !message) return;
+        var card = document.createElement('section');
+        card.id = 'turn-preview';
+        card.ariaLabel = '正在发送以下内容';
+        var heading = document.createElement('strong');
+        heading.textContent = '正在发送以下内容';
+        var content = document.createElement('div');
+        content.tabIndex = 0;
+        var text = String(message).replace(/<br\s*\/?\s*>/gi, '\n');
+        // 小屏先看到所发行动；仅移动游戏生成的四行上下文，不改请求本身。
+        var action = /^(时间：[^\n]*\n季节：[^\n]*\n地点：[^\n]*\n(?:在场|随行)NPC：[^\n]*)\n([^\n]*?自由行动：[\s\S]*)$/.exec(text);
+        content.textContent = action ? action[2] : text;
+        if (action) {
+            var context = document.createElement('span');
+            context.className = 'turn-preview-context';
+            context.textContent = '\n' + action[1];
+            content.appendChild(context);
+        }
+        var close = document.createElement('button');
+        close.type = 'button';
+        close.className = 'turn-preview-close';
+        close.ariaLabel = close.title = '关闭预览，继续生成';
+        close.textContent = '×';
+        close.onclick = function(event) {
+            event.stopPropagation();
+            _clearTurnPreview();
+        };
+        card.appendChild(heading);
+        card.appendChild(close);
+        card.appendChild(content);
+        mask.appendChild(card);
+        mask.classList.add('has-turn-preview');
+    }
+
+    function _clearTurnPreview() {
+        var card = document.getElementById('turn-preview');
+        if (!card) return;
+        card.parentNode.classList.remove('has-turn-preview');
+        card.remove();
     }
 
     function _showStreamMask() {
@@ -1427,6 +1482,7 @@ var pipeline = (function() {
     }
 
     function _hideStreamMask() {
+        _clearTurnPreview();
         if (typeof document.removeEventListener === 'function') {
             document.removeEventListener('click', _blockBusyInteraction, true);
             document.removeEventListener('keydown', _blockBusyInteraction, true);
@@ -1663,7 +1719,7 @@ var pipeline = (function() {
 
             // 5. 渲染最终正文与操作层立绘/显示（在 appendUIConversation 之后，便于竖屏 speechPlaybackUI 立即绑定录音）
             if (parsed.mainText && typeof renderMainText === 'function') {
-                renderMainText(parsed.mainText, { rawSource: _speakerRawSource, fallbackTime });
+                renderMainText(parsed.mainText, { rawSource: _speakerRawSource, fallbackTime, turnReading: _turnReading });
             }
             if (typeof updateNpcTurnEmotions === 'function' && typeof refreshNpcEmotionPortraits === 'function') {
                 try {
@@ -1798,6 +1854,7 @@ var pipeline = (function() {
     var _sceneOperationActive = false;
     // 配音合成期：正文已生成完、只等声音，阅读放开但输入与场景操作仍锁定。
     var _speechPreparing = false;
+    var _turnReading = null; // 同一轮的流式增量、配音预览与正式提交共享首次定位标记
     var _stageTurnTicket = null;
     async function withSceneGuard(operation, args, previousView) {
         if (_externalBusyOverlay || _sceneOperationActive) {
@@ -1814,6 +1871,7 @@ var pipeline = (function() {
         // 操作层表情立绘回默认「平静」（仅 GameMode 0 生效）
         if (typeof resetNpcTurnEmotions === 'function') { try { resetNpcTurnEmotions(); } catch (e) {} }
         _sceneOperationActive = true;
+        _turnReading = {};
         _lastPresentationReceipt=null;_speechRequest=null;
         try {
             var expandBtn = document.getElementById('story-expand-btn');
@@ -1822,6 +1880,7 @@ var pipeline = (function() {
             _showStreamMask();
             if (typeof stageStory !== 'undefined') stageTurn = stageStory.beginWait(previousView);
             _stageTurnTicket = stageTurn;
+            if (operation === runTurn) _showTurnPreview(args[1]?.previewMessage ?? args[0]);
             _setStreamLog('施延年整理书案');
             if (bridge) bridge.setBusy(token, true);
             if((operation===runTurn||operation===handleSpecialEvent||operation===handleOpening)&&typeof speechService!=='undefined')_speechRequest=await speechService.beginTurn({background:true});
@@ -1832,6 +1891,7 @@ var pipeline = (function() {
             _speechRequest=null;
             // 异常路径兜底：配音期不得跨回合残留，否则阅读锁会一直放开。
             _endSpeechReading();
+            _turnReading = null;
             _stageTurnTicket = null;
             _sceneOperationActive = false;
             _hideStreamControls();

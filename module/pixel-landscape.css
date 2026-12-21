@@ -265,6 +265,8 @@ body.ui-style-pixel.layout-portrait .story-area .free-action-row .free-action-in
 }
 
 /* 竖屏对话：像素切角、对称菱纹与头像外环。 */
+/* 与行动预览共用阶梯切角、墨色底板和名签纹饰。 */
+body.ui-style-pixel #turn-preview,
 body.ui-style-pixel.layout-portrait .story-dialogue-bubble {
     --ink:#ece6d4;
     --rim:#b7ac91;
@@ -275,6 +277,7 @@ body.ui-style-pixel.layout-portrait .story-dialogue-bubble {
     padding:8px 12px;
     color:#f4f1e9; text-shadow:none;
 }
+body.ui-style-pixel #turn-preview::before,
 body.ui-style-pixel.layout-portrait .story-dialogue-bubble::before {
     content:''; position:absolute; inset:1px; z-index:-1; clip-path:var(--cut);
     background:var(--panel); box-shadow:inset 0 0 0 2px #101013;
@@ -284,6 +287,7 @@ body.ui-style-pixel.layout-portrait .story-dialogue-bubble .story-dialogue-speak
     color:var(--ink) !important; font-family:var(--rouge-font, sans-serif); font-weight:400; line-height:1.3;
     letter-spacing:.08em; white-space:nowrap; overflow-wrap:normal;
 }
+body.ui-style-pixel #turn-preview strong::after,
 body.ui-style-pixel.layout-portrait .story-dialogue-speaker::after {
     content:''; flex:1 1 40px; height:12px; opacity:.82;
     background:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 72 12' fill='none' stroke='%23b7ac91'><path d='M1 6H27M45 6H71M29 6L36 2L43 6L36 10Z'/><path fill='%23ece6d4' stroke='none' d='M33 6L36 4L39 6L36 8ZM22 6L24 4L26 6L24 8ZM46 6L48 4L50 6L48 8Z'/></svg>") left center/min(72px,100%) auto no-repeat,
