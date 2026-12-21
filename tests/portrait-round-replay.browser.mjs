@@ -17,7 +17,7 @@ await withPublicRound(lines, async (page, send) => {
             if (state.view === 'inline-replay' && state.phase === 'playing') heard.push(state.unitId);
         });
     });
-    const selector = '#story-text .story-dialogue-bubble > .speech-bubble-play';
+    const selector = '#story-text .story-dialogue-header > .speech-bubble-play';
     await page.waitForFunction(s => document.querySelectorAll(s).length === 2, {timeout:5000}, selector);
     assert.equal(await page.$('.speech-round-choices'), null);
     const buttons = await page.$$(selector);

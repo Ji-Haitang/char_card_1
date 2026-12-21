@@ -263,6 +263,7 @@ var speechInlinePlayer = (function () {
         var op = active;
         if (op?.roundControls) {
             for (const button of op.roundControls) {
+                if (button.tagName !== 'BUTTON') continue;
                 const playing = state.view === 'inline-replay' && state.turnId === op.roundTurn &&
                     state.unitId === button.dataset.unit && ['loading', 'playing'].includes(state.phase);
                 button.setAttribute('aria-pressed', String(playing));
@@ -345,31 +346,48 @@ var speechInlinePlayer = (function () {
     async function renderRoundChoices(op, record) {
         const plan = op.live?.readingPlan || presentationPlan.validate(record.content, record.presentationPlan);
         const binding = op.live || await speechRound.replay(record, plan, null);
-        if (!binding || !valid(op)) return;
-
-        // 原始帧号在合页、展开全文和历史回看时不变；不靠台词文本匹配。
+        if (!valid(op)) return;
+        const frames = new Set();
         const groups = new Map();
-        for (const unit of binding.units) {
-            if (op.live && !op.live.ready.has(unit.id + '/0')) continue;
+        // 同一帧可能有多段录音。未就绪的帧只有空占位，不创建按钮。
+        for (const unit of binding?.units || []) {
             const frame = plan.units[unit.readingIndex].frameIndex;
+            frames.add(frame);
             const row = op.root.querySelector(':scope > .story-dialogue-row[data-frame="' + frame + '"]');
             if (!row || row.dataset.speaker !== unit.speakerId) continue;
-            const bubble = row.querySelector(':scope > .story-dialogue-bubble');
-            if (!bubble) continue;
-            if (!groups.has(bubble)) groups.set(bubble, []);
-            groups.get(bubble).push(unit);
+            const header = row.querySelector(':scope > .story-dialogue-bubble > .story-dialogue-header');
+            if (!header) continue;
+            if (!groups.has(header)) groups.set(header, []);
+            if (!op.live || op.live.ready.has(unit.id + '/0')) groups.get(header).push(unit);
         }
+        if (!op.view.historyOffset) syncPortraitVoiceFrames(frames);
         if (!groups.size) return;
         op.roundTurn = binding.turnId;
         op.roundControls ??= new Set();
         op.bubbles ??= new Map();
-        for (const [bubble, units] of groups) {
-            const existing = op.bubbles.get(bubble);
+        op.pending ??= new Map();
+        for (const [header, units] of groups) {
+            const slot = op.pending.get(header);
+            if (!units.length) {
+                if (!slot) {
+                    const placeholder = createPortraitVoiceSlot();
+                    op.pending.set(header, placeholder);
+                    op.roundControls.add(placeholder);
+                    header.appendChild(placeholder);
+                }
+                continue;
+            }
+            if (slot) {
+                slot.remove();
+                op.pending.delete(header);
+                op.roundControls.delete(slot);
+            }
+            const existing = op.bubbles.get(header);
             if (existing) {
                 existing.splice(0, existing.length, ...units);
                 continue;
             }
-            op.bubbles.set(bubble, units);
+            op.bubbles.set(header, units);
             const button = document.createElement('button');
             button.type = 'button';
             button.className = 'speech-bubble-play';
@@ -400,7 +418,7 @@ var speechInlinePlayer = (function () {
                 playPart(0, units.slice());
             };
             op.roundControls.add(button);
-            bubble.prepend(button);
+            header.appendChild(button);
         }
     }
     async function render(root, view) {
@@ -541,6 +559,16 @@ var speechInlinePlayer = (function () {
         } else if (!preview && active?.live?.published && active.live.id === record?.roundSpeech?.draftId) {
             // Keep the existing buttons and in-flight manual playback on background completion.
             active.recordStamp = stamp(record);
+            for (const slot of active.pending?.values() || []) {
+                slot.remove();
+                active.roundControls.delete(slot);
+            }
+            active.pending?.clear();
+            if (!active.view.historyOffset) {
+                const {units, ready, readingPlan} = active.live;
+                syncPortraitVoiceFrames(new Set(units.filter(u => ready.has(u.id + '/0'))
+                    .map(u => readingPlan.units[u.readingIndex].frameIndex)));
+            }
             active.live = null;
         } else if (preview || active?.live) refresh();
     });

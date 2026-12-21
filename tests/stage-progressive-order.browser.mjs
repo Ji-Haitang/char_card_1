@@ -35,6 +35,16 @@ await withPublicRound(lines,async page=>{
         await page.click(selector);
         await page.waitForFunction(()=>inlinePlayed.length===1,{timeout:5000});
         assert.deepEqual(await page.evaluate(()=>[inlinePlayed[0],pipeline.isBusy(),publicRound.requests.length]),[ids[1],false,2]);
+        const pendingHeight=await page.$eval('#story-text .speech-bubble-slot', slot=>{
+            const row=slot.closest('.story-dialogue-row');
+            if (row.dataset.frame!=='2' || row.querySelector('button') || getComputedStyle(slot).visibility!=='hidden') return 0;
+            return row.getBoundingClientRect().height;
+        });
+        assert.ok(pendingHeight>0);
+        await release('秋');
+        await page.waitForFunction(()=>document.querySelectorAll('#story-text .speech-bubble-play').length===3);
+        assert.equal(await page.$('#story-text .speech-bubble-slot'),null);
+        assert.equal(await page.$eval('#story-text .story-dialogue-row[data-frame="2"]',row=>row.getBoundingClientRect().height),pendingHeight);
     } catch(error) {
         console.log(await page.evaluate(()=>[document.querySelector('#story-text')?.innerText,document.querySelectorAll('.story-dialogue-row').length,document.querySelectorAll('.speech-bubble-play').length,publicRound.plays,speechRound.preview(currentStoryText)?.ready.size]));throw error;
     } finally {await release('秋')}

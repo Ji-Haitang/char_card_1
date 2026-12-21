@@ -1142,7 +1142,7 @@ function _renderStoryBlockHtml(renderedHtml, speakerId, wrapPlain, frameIndex) {
         const avatar = face < 0 ? '' : ` style="--face-x:${(face % 4) * 100 / 3}%;--face-y:${Math.floor(face / 4) * 100 / 3}%"`;
         return `<div class="story-paragraph story-dialogue-row ${roleClass}" data-frame="${frameIndex}" data-speaker="${_escapeStoryHtml(speakerId)}">`
             + `<div class="story-dialogue-bubble">`
-            + (label ? `<div class="story-dialogue-speaker${face < 0 ? '' : ' story-face'}"${avatar} title="${_escapeStoryHtml(label)}">${_escapeStoryHtml(label)}</div>` : '')
+            + (label ? `<div class="story-dialogue-header"><div class="story-dialogue-speaker${face < 0 ? '' : ' story-face'}"${avatar} title="${_escapeStoryHtml(label)}">${_escapeStoryHtml(label)}</div></div>` : '')
             + `<div class="story-dialogue-body">${renderedHtml}</div>`
             + `</div></div>`;
     }
@@ -1449,6 +1449,21 @@ function portraitFrameForPage(pageIndex) {
     return portraitSpread.views[at] || null;
 }
 
+// 仅使用当前正文中实际绑定的帧号；同一批录音逐句就绪不改变布局。
+let portraitVoicePages = null;
+function syncPortraitVoiceFrames(frames) {
+    const key = Array.from(frames).join(',');
+    if (portraitVoicePages?.source === storyPages && portraitVoicePages.key === key) return;
+    portraitVoicePages = { source:storyPages, frames, key };
+    window.dispatchEvent(new Event('portrait-voice-layout'));
+}
+function createPortraitVoiceSlot() {
+    const slot = document.createElement('span');
+    slot.className = 'speech-bubble-slot';
+    slot.setAttribute('aria-hidden', 'true');
+    return slot;
+}
+
 function layoutPortraitSpread(element, wrapper) {
     if (isStoryExpanded || !document.body.classList.contains('layout-portrait')) return null;
     if (storyPages.length < 2 || storySpeechPages.length !== storyPages.length || !slgModeData.length) return null;
@@ -1460,13 +1475,14 @@ function layoutPortraitSpread(element, wrapper) {
     const height = wrapper.clientHeight - parseFloat(paper.paddingTop) - parseFloat(paper.paddingBottom);
     if (!(width > 0 && height > 0)) return null;
     const uiStyleClass = Array.from(document.body.classList).find(c => c.startsWith('ui-style-')) || '';
-    const latestTurn = _getAssistantTurns().at(-1);
-    const hasVoice = ['ready','background'].includes(latestTurn?.roundSpeech?.status) && latestTurn.content === currentStoryText;
-    const geometry = [GameMode, cgContentEnabled, hasVoice, portraitFontEpoch, uiStyleClass, _storySpeakerLabel('USER'),
+    const voice = portraitVoicePages?.source === storyPages ? portraitVoicePages : null;
+    const voiceKey = voice?.key || '';
+    const geometry = [GameMode, cgContentEnabled, portraitFontEpoch, uiStyleClass, _storySpeakerLabel('USER'),
         width, height, style.fontFamily, style.fontSize,
         style.lineHeight, style.letterSpacing, style.fontWeight, style.textIndent].join('|');
     if (portraitSpread?.source === storyPages && portraitSpread.frames === slgModeData &&
-        portraitSpread.speech === storySpeechPages && portraitSpread.geometry === geometry) return portraitSpread.pages;
+        portraitSpread.speech === storySpeechPages && portraitSpread.geometry === geometry &&
+        portraitSpread.voiceKey === voiceKey) return portraitSpread.pages;
 
     // 只测纯文本，避免分页时加载图片或注册游戏控件。
     const probe = document.createElement('div');
@@ -1489,7 +1505,6 @@ function layoutPortraitSpread(element, wrapper) {
     // 按玩家当前字号尽量排满一页，末尾留半行呼吸空间，不强制固定行数。
     const heightBudget = height - line / 2;
     const rows = [];
-    if (hasVoice) probe.className = 'story-voice-probe';
     wrapper.append(probe);
     try {
         for (const [index, entry] of storySpeechPages.entries()) {
@@ -1499,10 +1514,8 @@ function layoutPortraitSpread(element, wrapper) {
             if (entry.dialogue && entry.speakerId) {
                 const body = _escapeStoryHtml(plainText).replace(/\n/g, '<br>');
                 probe.innerHTML = _renderStoryBlockHtml(`<p>${body}</p>`, entry.speakerId, true, index);
-                if (hasVoice && entry.speakerId !== 'UNKNOWN' && entry.speakerId !== 'USER') {
-                    const slot = document.createElement('span');
-                    slot.className = 'speech-bubble-play';
-                    probe.querySelector('.story-dialogue-bubble')?.prepend(slot);
+                if (voice?.frames.has(index)) {
+                    probe.querySelector('.story-dialogue-header')?.appendChild(createPortraitVoiceSlot());
                 }
             } else {
                 probe.textContent = plainText;
@@ -1520,8 +1533,17 @@ function layoutPortraitSpread(element, wrapper) {
         probe.remove();
     }
     const pages = groupPortraitFrames(rows, heightBudget);
+    // 重测若未改变分组，不替换已挂载的播放控件或打断手动播放。
+    if (displayedPortraitSpread?.geometry === geometry && displayedPortraitSpread.source === storyPages &&
+        displayedPortraitSpread.frames === slgModeData &&
+        displayedPortraitSpread.speech === storySpeechPages && displayedPortraitSpread.pages.length === pages.length &&
+        pages.every((page, i) => page.last === displayedPortraitSpread.pages[i].last)) {
+        displayedPortraitSpread.voiceKey = voiceKey;
+        portraitSpread = displayedPortraitSpread;
+        return portraitSpread.pages;
+    }
     portraitSpread = {
-        source: storyPages, frames: slgModeData, speech: storySpeechPages, geometry, pages,
+        source: storyPages, frames: slgModeData, speech: storySpeechPages, geometry, voiceKey, pages,
         views: buildPortraitPresentations(rows, pages),
     };
     return pages;
@@ -1544,6 +1566,7 @@ function observePortraitLayout() {
         });
     };
     window.addEventListener('resize', schedule);
+    window.addEventListener('portrait-voice-layout', schedule);
     if (typeof ResizeObserver === 'function') {
         const observer = new ResizeObserver(schedule);
         observer.observe(wrapper);

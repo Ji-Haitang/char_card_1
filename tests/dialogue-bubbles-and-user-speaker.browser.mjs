@@ -133,6 +133,7 @@ try {
         assert.match(anon.bodyText, /借过/);
         assert.ok(Math.abs(anon.bubbleRect.left - npcRow.bubbleRect.left) < 2);
         assert.equal(npcRow.isNpc, true, `${themeName}: NPC row has npc class`);
+        assert.equal(await page.$('#story-text :is(.speech-bubble-play,.speech-bubble-slot)'), null, `${themeName}: unvoiced bubbles have no audio control or spacer`);
         assert.equal(npcRow.speakerText, '萧白瑚', `${themeName}: NPC bubble labeled with NPC name`);
         assert.equal(npc2Row.speakerText, '洞庭君', `${themeName}: second NPC bubble labeled with second NPC name`);
         assert.equal(userRow.isUser, true, `${themeName}: USER row has user class`);

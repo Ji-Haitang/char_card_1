@@ -304,7 +304,7 @@ body.layout-landscape .map-registration {display:block;position:absolute;left:ca
    横屏全文展开时还原为普通通栏段落，避免改变横屏阅读面貌。 */
 body.layout-landscape .story-dialogue-row {display:block;margin:0;padding:0}
 body.layout-landscape .story-dialogue-bubble {display:contents}
-body.layout-landscape .story-dialogue-speaker {display:none}
+body.layout-landscape .story-dialogue-header {display:none}
 body.layout-landscape .story-dialogue-body {display:contents}
 
 body.layout-portrait .story-dialogue-row {
@@ -336,12 +336,17 @@ body.layout-portrait .story-dialogue-bubble {
     word-break:break-word;
     overflow-wrap:anywhere;
 }
-body.layout-portrait .story-dialogue-user .story-dialogue-speaker {align-self:flex-end}
+/* 点播键只参与名签栏布局，正文始终独立撑开气泡。 */
+body.layout-portrait .story-dialogue-header {
+    display:flex; align-self:stretch; align-items:center; justify-content:space-between;
+    flex:none; min-width:0; gap:6px; margin-bottom:.22em;
+}
+body.layout-portrait .story-dialogue-user .story-dialogue-header {flex-direction:row-reverse}
 body.layout-portrait .story-dialogue-speaker {
     display:inline-flex;
     align-items:center;
     max-width:100%;
-    margin:0 0 .22em;
+    margin:0; min-width:0;
     font-size:1.08em;
     line-height:1.25;
     white-space:nowrap;
@@ -350,7 +355,7 @@ body.layout-portrait .story-dialogue-speaker {
     user-select:none;
 }
 body.layout-portrait .story-dialogue-body {
-    width:100%;
+    align-self:stretch; flex:none; min-width:0;
     text-indent:0;
 }
 body.layout-portrait .story-dialogue-body p {
