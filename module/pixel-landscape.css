@@ -68,7 +68,8 @@ body.ui-style-pixel #main-viewport .stage-bubble:is(.stage-full,.stage-editing) 
 /* 流式和逐句共用同一锚点，画布尾部的树影可延伸到工具栏下方。 */
 body.ui-style-pixel.layout-landscape #stream-mask .stage-wait-pages > .px-river,
 body.ui-style-pixel.layout-landscape #main-viewport > .stage-bubble:not(.stage-full,.stage-editing) > .px-river {
-    height:min(calc(180% - 21.6px),19.8vmin,172.8px);
+    /* 按手机横屏单行台词的比例定宽，沿用 3:1 画幅，不随换行缩放。 */
+    width:27%; height:auto;
     bottom:100%;right:calc(clamp(24px,8cqh,36px) + 1px);
     /* 288×96 底稿：正殿檐尖止于 x=260，距图标约 2px；藏经阁地面 y=74 对齐气泡上沿。 */
     transform:translate(calc(100% * 28 / 288),calc(100% * 22 / 96 + 1px));
