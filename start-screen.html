@@ -637,10 +637,10 @@
             modalBody.innerHTML = `
                 <div class="custom-origin-wrap">
                     <div>
-                        <div class="origin-section-label">出身背景描述 <span style="font-size:0.8em;opacity:0.55;font-family:'ZCOOL XiaoWei',sans-serif">（必填，5～150字）</span></div>
-                        <textarea class="origin-desc-textarea" maxlength="150"
+                        <div class="origin-section-label">出身背景描述 <span style="font-size:0.8em;opacity:0.55;font-family:'ZCOOL XiaoWei',sans-serif">（必填，5～500字）</span></div>
+                        <textarea class="origin-desc-textarea" maxlength="500"
                             placeholder="描述角色的出身背景，将作为AI叙事参考。例如：出身江湖世家，父亲早年游历西域，在敦煌一带定居……">${state.customDesc || ''}</textarea>
-                        <div class="origin-desc-count">${(state.customDesc || '').length} / 150</div>
+                        <div class="origin-desc-count">${(state.customDesc || '').length} / 500</div>
                     </div>
                     <div>
                         <div class="origin-section-label">初始资产</div>
@@ -659,7 +659,7 @@
             const countEl = modalBody.querySelector('.origin-desc-count');
             textarea.addEventListener('input', function() {
                 state.customDesc = this.value;
-                countEl.textContent = this.value.length + ' / 150';
+                countEl.textContent = this.value.length + ' / 500';
                 _checkNext();
             });
             setTimeout(() => textarea.focus(), 50);
