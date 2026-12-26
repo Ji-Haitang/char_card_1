@@ -709,7 +709,7 @@ var speechUI = (function () {
                 '</div>' +
                 '<div id="speech-api"><label class="speech-field">Fish API Key<input name="apiKey" type="password" autocomplete="new-password" placeholder="填写 Fish Audio API Key"></label></div>' +
                 '<div class="speech-grid-2">' +
-                '<label class="speech-field">语速（0.5～2，默认 1）<input name="speed" type="number" min="0.5" max="2" step="0.05"></label>' +
+                '<label class="speech-field">语速（0.5～2，默认 1）<input name="speed" type="number" min="0.5" max="2" step="0.05"><small id="speech-free-speed" hidden>免费模型仅支持默认语速 1.0</small></label>' +
                 '<label class="speech-field"><span>并发合成路数（1～8，留空默认 <span id="speech-default-concurrency"></span>）</span><input name="concurrency" type="number" min="1" max="8" step="1" placeholder="自动"></label>' +
                 '</div>' +
                 '<div id="speech-route-option"><label class="speech-checkbox-row"><input id="speech-scene-d3" name="sceneD3" type="checkbox"><span>亲密指导开启时整轮优先使用 Drama 3（含暧昧 BGM 触发）；其余回合优先使用所选模型。按当前渠道规则计费。</span></label></div>' +
@@ -766,6 +766,7 @@ var speechUI = (function () {
             field('sceneD3').checked = settings.provider.sceneD3 === true;
             field('model').onchange = () => {
                 selectedModels[field('channel').value] = field('model').value;
+                updateSpeed();
                 showPrice();
             };
             field('sceneD3').onchange = showPrice;
@@ -777,6 +778,15 @@ var speechUI = (function () {
             field('speed').value = String(settings.provider.speed || 1);
             field('concurrency').value = settings.provider.concurrency ? String(settings.provider.concurrency) : '';
             const panel = root.querySelector('#speech-mcp');
+            let apiSpeed = field('speed').value;
+            function updateSpeed() {
+                const speed = field('speed');
+                const free = field('model').value === 's3-pro-free';
+                if (!speed.disabled) apiSpeed = speed.value;
+                speed.disabled = free || field('channel').value === 'mcp';
+                speed.value = speed.disabled ? '1' : apiSpeed;
+                root.querySelector('#speech-free-speed').hidden = !free;
+            }
             function displayChannel() {
                 const channel = field('channel').value;
                 const mcp = channel === 'mcp';
@@ -795,7 +805,7 @@ var speechUI = (function () {
                 root.querySelector('#speech-api-note').hidden = mcp;
                 root.querySelector('#speech-connection-status').textContent = connection?.message || '';
                 root.querySelector('details').hidden = mcp || connection.mode === 'android-native';
-                field('speed').disabled = mcp;
+                updateSpeed();
                 root.querySelector('#speech-default-concurrency').textContent = !mcp && connection.mode === 'android-native' ? '2 路' : '4 路';
                 refreshAccount();
                 showPrice();
@@ -907,7 +917,7 @@ var speechUI = (function () {
                         kind: 'fish-drama3',
                         channel: field('channel').value,
                         apiKey: field('apiKey').value.trim(),
-                        speed: Number(field('speed').value),
+                        speed: Number(field('speed').disabled ? apiSpeed : field('speed').value),
                         model: field('model').value,
                         apiModel: selectedModels.api,
                         sceneD3: ['s3-pro', 's3-pro-free'].includes(field('model').value) && field('sceneD3').checked,

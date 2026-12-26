@@ -11,7 +11,7 @@ var speechService = (function () {
         UNSAVED_LIMIT = 8,
         // 已合成但尚未落盘的片段按 pendingKey 暂存：暂停后继续时不再为同一句重复付费。
         unsaved = new Map();
-    // 按游戏角色校准新录音，换模型仍用同一补偿；回听不再叠加增益。
+    // 按游戏角色校准新录音，免费模型只在本地播放时补偿，其他模型由服务端处理。
     const volumeDbBySpeaker = Object.freeze({
         D: -3,   // 萧白瑚
         H: -2.5, // 雨烛
@@ -287,6 +287,7 @@ var speechService = (function () {
                 check();
                 var voice = settings.voices[unit.speakerId];
                 const model = turn.model;
+                const localGain = model === 's3-pro-free';
                 const volumeDb = volumeDbBySpeaker[unit.speakerId] ?? 0;
                 var spoken = speechDrama3.composeText(unit.text, unit.emotion || '');
                 var cacheKey = await speechPlan.hash(
@@ -297,8 +298,8 @@ var speechService = (function () {
                         identities.get(unit.speakerId),
                         voice.version,
                         spoken,
-                        provider.speed,
-                        ...(volumeDb ? [volumeDb] : []),
+                        localGain ? 1 : provider.speed,
+                        ...(!localGain && volumeDb ? [volumeDb] : []),
                         'mp3',
                         44100,
                     ]),
@@ -380,6 +381,7 @@ var speechService = (function () {
                         cacheKey: cacheKey,
                         speakerId: unit.speakerId,
                         blob: pending.blob,
+                        ...(localGain && volumeDb ? { playbackDb: volumeDb } : {}),
                     });
                     check();
                     if (!saved.retained) throw new Error('本轮已超出语音保留范围，未发布声音');

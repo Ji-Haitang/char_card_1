@@ -356,9 +356,12 @@ var speechDrama3 = (function () {
                     format: FORMAT,
                     sample_rate: SAMPLE_RATE,
                     latency: 'normal',
-                    prosody: { speed: settings.speed },
                 };
-                if (request.volumeDb) body.prosody.volume = request.volumeDb;
+                // 免费模型拒绝自定义语速和音量；按本轮实际模型判断（含场景切换）。
+                if (settings.model !== 's3-pro-free') {
+                    body.prosody = { speed: settings.speed };
+                    if (request.volumeDb) body.prosody.volume = request.volumeDb;
+                }
                 var contentType = 'application/json';
                 if (voice.referenceId) {
                     body.reference_id = voice.referenceId;

@@ -30,10 +30,38 @@ var speechPlayer = (function () {
             function (url) {
                 URL.revokeObjectURL(url);
             };
+        let context;
+        async function applyGain(entry, blob) {
+            const db = typeof speechStore !== 'undefined' && speechStore.playbackDb?.(blob);
+            if (!db) return;
+            const factor = 10 ** (db / 20);
+            // 不把音轨接到被浏览器挂起的上下文，避免自动播放时整句无声。
+            try {
+                const AudioCtx = globalThis.AudioContext || globalThis.webkitAudioContext;
+                if (!context || context.state === 'closed') context = new AudioCtx();
+                if (context.state !== 'running') {
+                    await Promise.race([context.resume(), new Promise(resolve => setTimeout(resolve, 150))]);
+                    if (current !== entry) return;
+                }
+                if (context.state === 'running') {
+                    entry.gain = context.createGain();
+                    entry.gain.gain.value = factor;
+                    entry.gain.connect(context.destination);
+                    entry.source = context.createMediaElementSource(entry.audio);
+                    entry.source.connect(entry.gain);
+                    return;
+                }
+            } catch (_) { /* 不支持 Web Audio 时仍可原声播放。 */ }
+            if (factor < 1) {
+                try { entry.audio.volume = factor; } catch (_) {}
+            }
+        }
         function release(entry) {
             if (!entry) return;
             entry.audio.onended = entry.audio.onerror = null;
             entry.audio.pause();
+            entry.source?.disconnect();
+            entry.gain?.disconnect();
             entry.audio.removeAttribute('src');
             entry.audio.load();
             revokeURL(entry.url);
@@ -59,6 +87,8 @@ var speechPlayer = (function () {
                 var audio = makeAudio(),
                     entry = { audio: audio, url: makeURL(blob) };
                 current = entry;
+                await applyGain(entry, blob);
+                if (ticket !== generation) return false;
                 audio.src = entry.url;
                 audio.onended = function () {
                     if (ticket === generation) {

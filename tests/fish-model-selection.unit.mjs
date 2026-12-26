@@ -39,6 +39,7 @@ test('S3 Pro、S3 Pro Free 与 Drama 3 分别发送精确模型头，非法模�
     const request = {
         text: '公开模型选择测试。',
         direction: '平静',
+        volumeDb: -2.5,
         voice: { kind: 'fish-drama3', referenceId: 'public-model-selection-voice' },
     };
 
@@ -46,7 +47,7 @@ test('S3 Pro、S3 Pro Free 与 Drama 3 分别发送精确模型头，非法模�
     for (const model of provider.models) {
         let sent;
         const result = await provider.synthesize(
-            { kind: 'fish-drama3', apiKey: PUBLIC_KEY, model },
+            { kind: 'fish-drama3', apiKey: PUBLIC_KEY, model, speed: 1.25 },
             request,
             {
                 fetch: async (url, options) => {
@@ -57,6 +58,9 @@ test('S3 Pro、S3 Pro Free 与 Drama 3 分别发送精确模型头，非法模�
         );
         assert.equal(sent.url, 'https://api.fish.audio/v1/tts');
         assert.equal(sent.options.headers.model, model);
+        const body = JSON.parse(sent.options.body);
+        if (model === 's3-pro-free') assert.ok(!('prosody' in body));
+        else assert.deepEqual(body.prosody, { speed: 1.25, volume: -2.5 });
         assert.equal(result.model, model);
     }
 

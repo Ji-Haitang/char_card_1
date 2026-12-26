@@ -1,6 +1,8 @@
 /** 本机语音缓存：每Workspace最多10条有音频的正文；与剧情存档/角色声音配置分离。 */
 var speechStore = (function () {
     'use strict';
+    // 保持各播放入口的 Blob 接口；旧片段没有此标记，不重复补偿。
+    const gains = new WeakMap();
     var opening,
         LIMIT = 10;
     function notify(workspaceId, turnId) {
@@ -96,6 +98,7 @@ var speechStore = (function () {
             cacheKey: clip.cacheKey,
             speakerId: clip.speakerId,
             blob: clip.blob,
+            playbackDb: clip.playbackDb,
         };
         var turnKey = key(turn.workspaceId, turn.turnId);
         if (
@@ -152,6 +155,7 @@ var speechStore = (function () {
                     speakerId: clip.speakerId || null,
                     blob: clip.blob,
                     bytes: clip.blob.size,
+                    ...(clip.playbackDb ? { playbackDb: clip.playbackDb } : {}),
                 });
                 var all = turns.getAll();
                 all.onsuccess = function () {
@@ -261,8 +265,12 @@ var speechStore = (function () {
         getTurn: function (workspaceId, turnId) {
             return read('turns', key(workspaceId, turnId));
         },
-        getClip: function (workspaceId, turnId, unitId) {
-            return read('clips', key(workspaceId, turnId, unitId));
+        playbackDb: blob => gains.get(blob) || 0,
+        getClip: async function (workspaceId, turnId, unitId) {
+            const clip = await read('clips', key(workspaceId, turnId, unitId));
+            if (clip?.blob instanceof Blob && Number.isFinite(clip.playbackDb) && Math.abs(clip.playbackDb) <= 6)
+                gains.set(clip.blob, clip.playbackDb);
+            return clip;
         },
         getSetting: async function (id) {
             var record = await read('settings', id);
