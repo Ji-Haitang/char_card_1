@@ -85,7 +85,7 @@
     <link rel="stylesheet" href="module/game-styles-beautify.css?v=ui-click-title-2" id="beautify-css">
     <link rel="stylesheet" href="module/scene3d-host.css?v=20261212-corner-uniform">
     <!-- 布局迭代层：视窗右下角控制面板、文本区输入栏、横屏（左右分栏）布局 -->
-    <link rel="stylesheet" href="module/game-styles-layout.css?v=20261212-dock-level6">
+    <link rel="stylesheet" href="module/game-styles-layout.css?v=20261226-dock-footer">
     <link rel="stylesheet" href="module/mobile-density-overrides.css?v=20261212-dock-gear3">
     <!-- 字体文件较大且 file:// 协议下会被浏览器 CORS 拦截，故仅在线/WebView 环境加载（双击打开时回退本地楷体） -->
     <script>
@@ -5135,9 +5135,6 @@ function buildSaveName() {
             if (!dock) return;
             const open = (typeof force === 'boolean') ? force : !dock.classList.contains('open');
             dock.classList.toggle('open', open);
-            // 面板展开时按钮压到与齿轮等高，文本区底部那一行会被盖住半截；
-            // 同步到 body 上，由 CSS 把露出来的中部控件藏掉。
-            document.body.classList.toggle('viewport-dock-open', open);
             const gear = document.getElementById('viewport-dock-gear');
             if (gear) gear.setAttribute('aria-expanded', open ? 'true' : 'false');
             if (!open) {

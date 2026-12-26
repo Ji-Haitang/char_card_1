@@ -131,13 +131,6 @@ body.ui-style-ancient #main-viewport #viewport-dock-menu .control-btn {
     font-size: clamp(12px, calc(var(--dock-btn-size) * .42), 16px) !important;
 }
 
-/* 面板展开时四枚按钮压到与齿轮等高（原来是 3.5:1 撑出的 80px），文本区底部那一行不再被整个盖住，
-   中部的「展开全文 / 页码框 / 跳转」会从按钮缝里露出半截；展开期间把它们藏掉。
-   两侧翻页箭头不在按钮行范围内，保留可点。visibility 保留占位，文本区不会跳。 */
-body.viewport-dock-open .story-expand-bar > :not(.story-nav-btn) {
-    visibility: hidden;
-}
-
 /* 「跳过一周 / 返回门派」包一层 wrapper，与下拉按钮同构：
    让带 aspect-ratio 的印章按钮以「width:100% + 定高由比例推出」的方式排版。 */
 .dock-btn-wrap > .control-btn {
