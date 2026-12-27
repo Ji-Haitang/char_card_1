@@ -109,7 +109,7 @@ var speechStore = (function () {
             !(clip.blob instanceof Blob) ||
             !clip.blob.size ||
             clip.blob.size > 16 * 1024 * 1024 ||
-            clip.blob.type !== 'audio/mpeg'
+            !(globalThis.speechDrama3?.isSupportedAudioMime?.(clip.blob.type) ?? (clip.blob.type === 'audio/mpeg'))
         )
             throw new Error('语音记录无效或音频超过16MB');
         var database = await db();

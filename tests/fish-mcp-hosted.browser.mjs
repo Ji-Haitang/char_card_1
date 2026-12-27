@@ -9,6 +9,12 @@ const host = 'https://jxz-cors-proxy.nicholaswuai.workers.dev';
 const target = 'https://api.fish.audio/mcp';
 const calls = [], unexpected = [], downloads = [];
 const mp3 = await readFile(new URL('./scene3d/fixtures/audio/silence.mp3',import.meta.url));
+// 100 ms silent PCM, deliberately served as MPEG like an older relay.
+const wav = Buffer.alloc(1644);
+wav.write('RIFF'); wav.write('WAVEfmt ',8); wav.write('data',36);
+for (const [offset,value] of [[4,1636],[16,16],[24,8000],[28,16000],[40,1600]]) wav.writeUInt32LE(value,offset);
+for (const [offset,value] of [[20,1],[22,1],[32,2],[34,16]]) wav.writeUInt16LE(value,offset);
+let sendWav = false;
 const recording = i => `https://platform.r2.fish.audio/${i}.mp3?fixture=private`;
 let deny = 'initialize', preflights = 0, credits = 42;
 async function upstream(url, {headers, body, method:verb, redirect}) {
@@ -18,7 +24,9 @@ async function upstream(url, {headers, body, method:verb, redirect}) {
         assert.equal(body,undefined);
         downloads.push(url);
         if (url === recording(35) && downloads.filter(x=>x===url).length <= 2) return new Response(null,{status:503});
-        return new Response(mp3,{headers:{'content-type':'audio/mpeg'}});
+        const bytes = sendWav ? wav : mp3;
+        sendWav = false;
+        return new Response(bytes,{headers:{'content-type':'audio/mpeg'}});
     }
     assert.equal(url, target);
     assert.equal(headers.get('authorization'), 'Bearer fixture');
@@ -141,6 +149,7 @@ try {
     });
     const creation={n:'林清风',d:'normal',t:{根骨:20,悟性:20,心性:20,魅力:20},bg:'A',inv:{},od:''};
     const count = downloads.length;
+    sendWav = true;
     await page.goto(origin+'/index.html?intent=newGame&creation='+encodeURIComponent(JSON.stringify(creation)),{timeout:30000});
     await page.waitForFunction(()=>document.querySelector('#speech-background')?.dataset.phase==='complete',{timeout:30000});
     assert.equal(downloads.length-count,35);
@@ -150,14 +159,24 @@ try {
     const replay = await page.evaluate(async()=>{
         const [opening] = storageService.loadUIConversation();
         const binding = await speechRound.replay(opening,opening.presentationPlan,null);
-        return Promise.all(binding.units.map(async unit=>(await speechRound.clip(binding,unit)).size));
+        const decoder = new OfflineAudioContext(1,1,8000);
+        return Promise.all(binding.units.map(async unit=>{
+            const clip = await speechRound.clip(binding,unit);
+            if (clip.type === 'audio/wav') {
+                await speechService.validateAudio(clip);
+                const decoded = await decoder.decodeAudioData(await clip.arrayBuffer());
+                if (decoded.length !== 800) throw Error('Unexpected decoded WAV length');
+            }
+            return [clip.type,clip.size];
+        }));
     });
     assert.equal(replay.length,35);
-    assert.ok(replay.every(n=>n===mp3.length));
+    assert.equal(replay.filter(([type,n])=>type==='audio/wav' && n===wav.length).length,1);
+    assert.equal(replay.filter(([type,n])=>type==='audio/mpeg' && n===mp3.length).length,34);
     assert.equal(downloads.length-count,35);
     assert.equal(calls.filter(x=>x==='text_to_speech').length,36);
     assert.deepEqual(unexpected,[]);
-    console.log('PASS opening MCP: 35/35 downloaded and restored, 0 extra submissions on reload');
+    console.log('PASS opening MCP: 34 MP3 + 1 mislabeled WAV restored and WAV decoded, 0 extra submissions on reload');
 } finally {
     await browser?.close();
     server.closeAllConnections();

@@ -66,7 +66,7 @@ var speechService = (function () {
                     finish();
                 };
                 audio.onerror = function () {
-                    finish(new Error('返回的MP3不能解码，未标记为就绪'));
+                    finish(new Error('返回的音频不能解码，未标记为就绪'));
                 };
                 audio.preload = 'metadata';
                 audio.src = url;
@@ -310,7 +310,7 @@ var speechService = (function () {
                 // 补配只补空缺：完整轮身份已核对，不能因服务密钥、声线版本等变化覆盖旧录音。
                 const retained = options.skipCached === true && prior && cached &&
                     cached.unitId === unit.id && cached.speakerId === unit.speakerId &&
-                    cached.blob instanceof Blob && cached.blob.type === 'audio/mpeg' &&
+                    cached.blob instanceof Blob && (globalThis.speechDrama3?.isSupportedAudioMime?.(cached.blob.type) ?? (cached.blob.type === 'audio/mpeg')) &&
                     cached.blob.size > 0 && cached.blob.size <= 16 * 1024 * 1024;
                 if (options.skipCached === true && cached && !retained)
                     throw new Error('已有录音片段身份或音频异常，未重新合成');

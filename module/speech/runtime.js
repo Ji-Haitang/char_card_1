@@ -608,7 +608,7 @@ var speechRound = (function () {
             typeof clip.cacheKey !== 'string' ||
             !clip.cacheKey.trim() ||
             !(clip.blob instanceof Blob) ||
-            clip.blob.type !== 'audio/mpeg' ||
+            !(globalThis.speechDrama3?.isSupportedAudioMime?.(clip.blob.type) ?? (clip.blob.type === 'audio/mpeg')) ||
             !clip.blob.size ||
             clip.blob.size > 16 * 1024 * 1024 ||
             clip.bytes !== clip.blob.size

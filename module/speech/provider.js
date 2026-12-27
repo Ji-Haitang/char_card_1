@@ -232,7 +232,26 @@ var speechDrama3 = (function () {
             } catch (_) {}
         }
     }
-    function looksLikeMp3(parts, total) {
+    const audioFormats = new Map([
+        ['audio/mpeg', 'mp3'], ['audio/wav', 'wav'], ['audio/ogg', 'ogg'],
+        ['audio/flac', 'flac'], ['audio/mp4', 'mp4'], ['audio/webm', 'webm'], ['audio/aac', 'aac'],
+    ]);
+    // The relay can claim MPEG even for WAV. Never accept an MCP payload on MIME alone.
+    function recordingMime(parts, total) {
+        const head = parts[0]; // coalesced below; first 64 KiB or entire recording
+        const at = (offset, text) => [...text].every((c, i) => head[offset + i] === c.charCodeAt(0));
+        if (total >= 44 && at(0, 'RIFF') && at(8, 'WAVE')) return 'audio/wav';
+        if (total >= 27 && at(0, 'OggS') && head[4] === 0) return 'audio/ogg';
+        if (total >= 42 && at(0, 'fLaC')) return 'audio/flac';
+        if (total >= 16 && at(4, 'ftyp')) return 'audio/mp4';
+        if (at(0, '\x1a\x45\xdf\xa3') && String.fromCharCode(...head.subarray(4, 256)).includes('webm')) return 'audio/webm';
+        if (total >= 7 && head[0] === 255 && (head[1] & 246) === 240 && ((head[2] >> 2) & 15) < 13) {
+            const length = ((head[3] & 3) << 11) | (head[4] << 3) | (head[5] >> 5);
+            if (length >= 7 && length <= total) return 'audio/aac';
+        }
+        return looksLikeMp3(parts, total, true) ? 'audio/mpeg' : null;
+    }
+    function looksLikeMp3(parts, total, mcp = false) {
         function byteAt(index) {
             for (var i = 0; i < parts.length; i++) {
                 if (index < parts[i].length) return parts[i][index];
@@ -243,15 +262,19 @@ var speechDrama3 = (function () {
         var start = 0;
         // Signature sanity only; full decode validation belongs to the existing Blob player.
         // ID3 metadata alone is not audio: skip its declared bytes and require an MPEG frame header.
-        if (byteAt(0) === 73 && byteAt(1) === 68 && byteAt(2) === 51) {
-            if (total < 10 || byteAt(3) < 2 || byteAt(3) > 4 || byteAt(4) === 255) return false;
+        let padding = 0, tags = 0;
+        while (true) {
+            while (mcp && padding < 4096 && byteAt(start) === 0) { start++; padding++; }
+            if (byteAt(start) !== 73 || byteAt(start + 1) !== 68 || byteAt(start + 2) !== 51) break;
+            if (++tags > (mcp ? 4 : 1) || total < start + 10 || byteAt(start + 3) < 2 ||
+                byteAt(start + 3) > 4 || byteAt(start + 4) === 255) return false;
             var tagSize = 0;
             for (var n = 6; n < 10; n++) {
-                var b = byteAt(n);
+                var b = byteAt(start + n);
                 if (b & 128) return false;
                 tagSize = tagSize * 128 + b;
             }
-            start = 10 + tagSize + (byteAt(3) === 4 && byteAt(5) & 16 ? 10 : 0);
+            start += 10 + tagSize + (byteAt(start + 3) === 4 && byteAt(start + 5) & 16 ? 10 : 0);
         }
         var second = byteAt(start + 1),
             third = byteAt(start + 2);
@@ -430,7 +453,7 @@ var speechDrama3 = (function () {
                 .split(';')[0]
                 .trim()
                 .toLowerCase();
-            if (mime !== 'audio/mpeg' && mime !== 'audio/mp3') throw fault('content_type');
+            if (settings.channel !== 'mcp' && mime !== 'audio/mpeg' && mime !== 'audio/mp3') throw fault('content_type');
             var declared = response.headers.get('Content-Length'),
                 expected = null;
             if (declared !== null && /^\d+$/.test(declared)) {
@@ -473,15 +496,23 @@ var speechDrama3 = (function () {
             if (block && used) parts.push(block.subarray(0, used));
             if (!total) throw fault('empty');
             if (expected !== null && total !== expected) throw fault('stream');
-            if (!looksLikeMp3(parts, total)) throw fault('content_type');
+            let type = 'audio/mpeg';
+            if (settings.channel === 'mcp') {
+                type = recordingMime(parts, total);
+                if (!type) {
+                    const error = fault('content_type');
+                    error.message = 'Fish 返回了无法识别或不完整的录音（' + total + ' 字节）';
+                    throw error;
+                }
+            } else if (!looksLikeMp3(parts, total)) throw fault('content_type');
             checkAbort();
-            var blob = new Blob(parts, { type: 'audio/mpeg' });
+            var blob = new Blob(parts, { type });
             successful = true;
             return {
                 blob: blob,
                 provider: PROVIDER,
                 model: settings.model,
-                format: FORMAT,
+                format: audioFormats.get(type),
                 sampleRate: SAMPLE_RATE,
                 billableBytes: billableBytes,
             };
@@ -515,6 +546,7 @@ var speechDrama3 = (function () {
         normalizeConfig: normalizeConfig,
         composeText: composeText,
         voiceIdentity: voiceIdentity,
+        isSupportedAudioMime: type => audioFormats.has(type),
         synthesize: synthesize,
         estimate: estimate,
     });

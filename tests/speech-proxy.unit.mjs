@@ -35,7 +35,7 @@ test('recording relay makes an anonymous GET, preserves MP3 bytes and returns no
             assert.equal(init.headers,undefined);assert.equal(init.body,undefined);
             return new Response(mp3,{headers:{'content-type':'application/octet-stream','set-cookie':TOKEN,'X-Echo':TOKEN}});
         }).fetch(audioRequest(link));
-        assert.equal(r.status,200);assert.equal(r.headers.get('content-type'),'audio/mpeg');
+        assert.equal(r.status,200);assert.equal(r.headers.get('content-type'),'application/octet-stream');
         assert.equal(r.headers.get('cache-control'),'no-store');assert.equal(r.headers.has('set-cookie'),false);
         assert.equal(r.headers.has('x-echo'),false);assert.deepEqual(Buffer.from(await r.arrayBuffer()),mp3);
     }

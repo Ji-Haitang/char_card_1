@@ -217,13 +217,20 @@ var fishMcp = (function () {
         const voice = ['voice_id','reference_id','voice'].find(k => props[k]);
         if (!voice || !props.text || !line.reference_id || !line.text?.trim()) fail('Fish 声线或文本参数不兼容');
         const args = {text:line.text, [voice]:line.reference_id};
-        const optional = {model:line.model, format:'mp3', output_format:'mp3', allow_api_fallback:false, allow_api_credit:false, allow_api_credits:false};
+        const optional = {model:line.model, format:'mp3', output_format:'mp3', audio_format:'mp3', response_format:'mp3', allow_api_fallback:false, allow_api_credit:false, allow_api_credits:false};
         for (const [key,value] of Object.entries(optional)) {
             const field = props[key];
             if (field && value != null && (!field.enum || field.enum.includes(value))) args[key] = value;
         }
         if (schema.required?.some(k => !(k in args))) fail('Fish 需要额外合成参数，已暂停');
         return args;
+    }
+    function recording(parts, header) {
+        // Keep the download untrusted until the provider checks its bytes.
+        const mime = String(header || '').split(';')[0].trim().toLowerCase();
+        if (/^(?:text\/(?:html|xml)|application\/(?:json|xml|problem\+json))$/.test(mime))
+            fail('Fish 下载返回了网页或错误信息，未取得录音');
+        return new Blob(parts, {type: /^audio\/[a-z0-9.+-]+$/.test(mime) ? mime : 'application/octet-stream'});
     }
     async function download(ctx, link) {
         ctx.stage = '下载录音';
@@ -239,11 +246,14 @@ var fishMcp = (function () {
             if (result.status >= 500 && result.status < 600) throw new Error('CDN');
             if (result.status !== 200 || typeof result.data !== 'string' || !result.data) fail('Fish 音频下载失败');
             if (result.data.length > maxAudio * 1.5) fail('Fish 音频过大');
-            const binary = atob(result.data);
+            let binary;
+            try { binary = atob(result.data.replace(/[\r\n\t ]/g, '')); }
+            catch (_) { fail('Fish 录音下载数据编码异常'); }
             if (!binary.length || binary.length > maxAudio) fail('Fish 音频长度异常');
             const bytes = new Uint8Array(binary.length);
             for (let i = 0; i < bytes.length; i++) bytes[i] = binary.charCodeAt(i);
-            return new Blob([bytes], {type:'audio/mpeg'});
+            const header = Object.entries(result.headers || {}).find(([k]) => k.toLowerCase() === 'content-type');
+            return recording([bytes], header?.[1]);
         }
         const knownCdn = url.hostname === 'platform.r2.fish.audio' || url.hostname === 'cdn.fish.audio';
         const audioRelay = localRelay && url.hostname === 'platform.r2.fish.audio' ? '/_fish/audio' :
@@ -271,7 +281,7 @@ var fishMcp = (function () {
             }
         } finally { reader.cancel().catch(() => {}); }
         if (!size) fail('Fish 音频为空');
-        return new Blob(parts, {type:'audio/mpeg'});
+        return recording(parts, response.headers.get('content-type'));
     }
     async function fetchRecording(ctx, key, link) {
         if (ctx.signal.aborted) fail('已取消', 'aborted');

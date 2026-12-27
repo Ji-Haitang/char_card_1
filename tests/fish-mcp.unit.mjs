@@ -24,12 +24,13 @@ test('Android uses native transport and reads package_balance independently of A
 });
 test('native recovery uses exact history and anonymous CDN request, no paid call',async()=>{
     const calls=[];
+    let download={status:200,data:'SUQz\nAw=='};
     const Capacitor={isNativePlatform:()=>true,getPlatform:()=>'android',Plugins:{CapacitorHttp:{request:async opt=>{
         if(opt.method==='GET') {
             assert.equal(opt.headers,undefined);
             assert.equal(opt.disableRedirects,true);
             assert.equal(opt.url,'https://platform.r2.fish.audio/test.mp3');
-            return {status:200,data:'SUQz\nAw=='};
+            return download;
         }
         const {id,method,params}=opt.data;
         if(method==='notifications/initialized')return {status:202};
@@ -41,6 +42,10 @@ test('native recovery uses exact history and anonymous CDN request, no paid call
     }}}};
     const api=vm.runInNewContext(source+'\nfishMcp',{Capacitor,fishAuth:{token:async()=>'fixture'},Response,AbortController,setTimeout,clearTimeout,TextEncoder,Blob,URL,atob});
     assert.equal((await api.synthesize(line)).size,4);
+    download={status:200,headers:{'CoNtEnt-TyPe':'text/html'},data:btoa('<html>private</html>')};
+    await assert.rejects(api.synthesize(line),e=>e.code==='mcp' && !e.message.includes('private'));
+    download={status:200,data:'!invalid!'};
+    await assert.rejects(api.synthesize(line),e=>e.code==='mcp');
     assert.deepEqual(calls,['list_speech_history']);
 });
 const line = {text:'你好', reference_id:'test-voice', model:'drama-3'};
@@ -51,7 +56,7 @@ function client({amount = 12, audio = 'https://cdn.fish.audio/test.mp3', lost = 
             assert.equal(opts.headers, undefined);
             assert.equal(url, audio);
             if (cdn) return cdn();
-            return new Response('ID3fixture');
+            return new Response('ID3fixture', {headers:{'Content-Type':'audio/mpeg'}});
         }
         assert.equal(opts.headers.Authorization, 'Bearer fixture');
         const {id, method, params} = JSON.parse(opts.body);
@@ -177,4 +182,38 @@ test('poll delayed job without resubmitting speech',async()=>{
     const {api,calls} = client({task:true});
     assert.equal(await (await api.synthesize(line)).text(),'ID3fixture');
     assert.deepEqual(calls,['get_credit_balance','text_to_speech','get_speech']);
+});
+
+function recordingProvider(fishMcp) {
+    const provider = vm.runInNewContext(readFileSync(new URL('../module/speech/provider.js',import.meta.url),'utf8')+'\nspeechDrama3',
+        {fishMcp,Blob,Response,TextEncoder,TextDecoder,Uint8Array,DataView,crypto:globalThis.crypto});
+    return () => provider.synthesize({kind:'fish-drama3',channel:'mcp'},
+        {text:'测试',voice:{kind:'fish-drama3',referenceId:'bf322df2096a46f18c579d0baa36f41d'}});
+}
+test('MCP uses bytes despite stale MPEG headers, including bounded padding and stacked tags',async()=>{
+    const tag = Buffer.from([73,68,51,4,0,0,0,0,0,0]);
+    const frame = Buffer.from([255,251,144,100]);
+    for (const [mime,bytes] of [
+        ['audio/wav',Buffer.concat([Buffer.from('RIFF0000WAVE'),Buffer.alloc(40)])],
+        ['audio/ogg',Buffer.concat([Buffer.from('OggS'),Buffer.alloc(24),Buffer.from('OpusHead')])],
+        ['audio/flac',Buffer.concat([Buffer.from('fLaC'),Buffer.alloc(40)])],
+        ['audio/mp4',Buffer.from('\0\0\0\x18ftypM4A     ')],
+        ['audio/webm',Buffer.from('1a45dfa34282847765626d','hex')],
+        ['audio/aac',Buffer.from('fff15080011ffc00','hex')],
+        ['audio/mpeg',Buffer.concat([tag,tag,Buffer.alloc(4096),frame])]
+    ]) {
+        const run = recordingProvider({connected:()=>true,synthesize:async()=>new Blob([bytes],{type:'audio/mpeg'})});
+        const {blob} = await run();
+        assert.equal(blob.type,mime);
+        assert.deepEqual(Buffer.from(await blob.arrayBuffer()),bytes);
+    }
+    for (const bytes of [tag,Buffer.concat([Buffer.alloc(4097),frame]),Buffer.concat([tag,tag,tag,tag,tag,frame]),Buffer.from('<html>secret</html>')]) {
+        const run = recordingProvider({connected:()=>true,synthesize:async()=>new Blob([bytes],{type:'audio/wav'})});
+        await assert.rejects(run(),e=>e.code==='content_type' && !e.message.includes('secret'));
+    }
+});
+test('MCP Web download rejects HTTP 200 error pages without charging twice',async()=>{
+    const {api,calls}=client({cdn:()=>new Response('<html>private</html>',{headers:{'content-type':'text/html; charset=utf-8'}})});
+    await assert.rejects(api.synthesize(line),/网页或错误信息/);
+    assert.equal(calls.filter(c=>c==='text_to_speech').length,1);
 });

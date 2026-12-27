@@ -163,7 +163,7 @@ var speechReplay = (function () {
         try {
             var size = Object.getOwnPropertyDescriptor(Blob.prototype, 'size').get.call(blob);
             var type = Object.getOwnPropertyDescriptor(Blob.prototype, 'type').get.call(blob);
-            return type === 'audio/mpeg' && size > 0 && size <= 16 * 1024 * 1024 ? size : 0;
+            return (globalThis.speechDrama3?.isSupportedAudioMime?.(type) ?? (type === 'audio/mpeg')) && size > 0 && size <= 16 * 1024 * 1024 ? size : 0;
         } catch (_) {
             return 0;
         }

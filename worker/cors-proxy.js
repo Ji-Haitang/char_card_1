@@ -128,7 +128,7 @@ async function fishRecording(request) {
     },
     cancel() { return stream.cancel(); },
   });
-  return new Response(body, {headers:{...headers, 'Content-Type':'audio/mpeg'}});
+  return new Response(body, {headers:{...headers, 'Content-Type':type || 'application/octet-stream'}});
 }
 
 export default {
